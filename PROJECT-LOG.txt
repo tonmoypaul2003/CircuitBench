@@ -809,3 +809,15 @@ entries for substantive historical mistakes.
     executable matches build/0.6/CircuitBench.exe by SHA-256.
     Delivery: v0.6 source update for GitHub main. Models and the verified
     executable are local.
+
+2026-12-01 — Desktop v0.6 handwritten review controls
+    Limited the construction preview to schematic editing. Removed the
+    marked import, detection, proposal review and sample labeling buttons
+    from the handwriting inspector. Construction continues to detect
+    imported sketches and pair drawing JSON with companion annotations.
+    Analysis and simulation remain in the main editor. The .cwb format
+    and the v0.6 version are unchanged.
+    Verification: 78 source tests and Windows smoke passed, including
+    insertion, editor-only review actions and main-window simulation.
+    SHA-256 matches for the versioned and root executables.
+    Delivery: source update for GitHub main, Windows executables local.

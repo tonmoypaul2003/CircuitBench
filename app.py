@@ -8,7 +8,7 @@ import sys
 import tempfile
 
 from PyQt6.QtCore import QEvent, QSignalBlocker, QItemSelectionModel, QPointF, QProcess, QSettings, Qt, QUrl
-from PyQt6.QtGui import QAction, QActionGroup, QColor, QDesktopServices, QFontDatabase, QIcon
+from PyQt6.QtGui import QAction, QActionGroup, QColor, QDesktopServices, QFontDatabase, QIcon, QKeySequence
 from PyQt6.QtWidgets import (
     QApplication, QCheckBox, QColorDialog, QComboBox, QDialog, QDialogButtonBox, QDockWidget, QFileDialog,
     QFormLayout, QInputDialog, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMainWindow, QAbstractItemView,
@@ -70,7 +70,7 @@ class MarkerList(QListWidget):
 
 
 class Editor(QMainWindow):
-    def __init__(self, *, allow_handwriting=True):
+    def __init__(self, *, editorial_only=False):
         super().__init__()
         self.handwriting_window = None
         self.project = Project()
@@ -149,7 +149,7 @@ class Editor(QMainWindow):
         for button in draw_buttons:
             button.setFixedSize(width,height)
         imports = self.menuBar().addMenu("&Import")
-        if allow_handwriting:
+        if not editorial_only:
             drawing = self.action(imports, "Handwritten circuit…", "Ctrl+Shift+H", self.open_handwritten)
             tools.addAction(drawing)
         self.action(imports, "Import model libraries…", "", self.open_library)
@@ -394,6 +394,41 @@ class Editor(QMainWindow):
         self.set_mode("Select")
         self.apply_theme()
         QApplication.styleHints().colorSchemeChanged.connect(self.apply_theme)
+        if editorial_only:
+            self.restrict_to_schematic_editing(tools, edit, draw, view)
+
+    def restrict_to_schematic_editing(self, tools, edit, draw, view):
+        editorial = {
+            edit: {"Undo", "Redo", "Rotate part", "Delete selection"},
+            draw: {"Select", "Wire", "Junction", "Part…", "Text annotation…"},
+            view: {"Canvas dots", "Fit schematic", "Reset zoom", self.library_dock.windowTitle(),
+                   self.properties_dock.windowTitle(), self.component_dock.windowTitle()},
+        }
+
+        def hide_action(action):
+            if action.menu():
+                for child in action.menu().actions():
+                    hide_action(child)
+            action.setShortcut(QKeySequence())
+            action.setEnabled(False)
+            action.setVisible(False)
+
+        for heading in self.menuBar().actions():
+            menu = heading.menu()
+            if menu not in editorial:
+                hide_action(heading)
+                continue
+            for action in menu.actions():
+                if action.text().replace("&", "") not in editorial[menu]:
+                    hide_action(action)
+        for action in tools.actions():
+            if action.text() not in {"Rotate", "Fit schematic"}:
+                hide_action(action)
+        for dock in (self.marker_dock, self.bias_dock, self.output_dock):
+            self.removeDockWidget(dock)
+            dock.hide()
+        self.bias_action.setChecked(False)
+
 
     def show_about(self):
         box = QMessageBox(self)
@@ -1491,7 +1526,7 @@ class Editor(QMainWindow):
             return
         if self.handwriting_window is None:
             from handwritten.drawing_window import DrawingWindow
-            window=DrawingWindow(self,lambda:Editor(allow_handwriting=False))
+            window=DrawingWindow(self,lambda:Editor(editorial_only=True))
             self.handwriting_window=window
             window.destroyed.connect(self.clear_handwriting_window)
         self.handwriting_window.show()

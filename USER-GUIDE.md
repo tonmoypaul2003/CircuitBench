@@ -182,8 +182,8 @@ Choose **View → Theme → Accent color** to tint the application, schematic an
 
 ## Handwritten circuits in v0.6
 
-Open **Import → Handwritten circuit** or press **Ctrl+Shift+H**. Draw on the canvas, import an image, or open a Studio drawing JSON. Choose **Construct circuit** to trace and recognize the circuit. The left pane shows the source and review points. The right pane uses the normal CircuitBench schematic editor so you can correct routes, values and models before continuing.
+Open **Import → Handwritten circuit** or press **Ctrl+Shift+H**. Draw on the canvas, import an image, or open a Studio drawing JSON. Choose **Construct circuit** to trace and recognize the circuit. The left pane shows the source and review points. The right pane uses CircuitBench’s schematic editing tools so you can correct routes, values and models before continuing. Analysis and simulation are available in the main editor.
 
 Choose **OK** to replace the main editor's schematic with the reviewed result. CircuitBench offers to save existing unsaved work before replacing it. Use **Save** and **Run** from the main editor as usual.
 
-For automatic symbol detection, place your exported ONNX file at `models/best.onnx` beside the application. For local TrOCR handwriting recognition, place its files in `models/handwriting`. These weights are supplied separately. You can also import annotation JSON or label the drawing manually.
+For automatic symbol detection, place your exported ONNX file at `models/best.onnx` beside the application. For local TrOCR handwriting recognition, place its files in `models/handwriting`. These weights are supplied separately. You can also open a Studio drawing with its companion annotation JSON or label the drawing manually with the Box tool.

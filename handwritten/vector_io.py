@@ -3,7 +3,6 @@ import math
 import re
 from collections import defaultdict
 from xml.etree.ElementTree import ParseError, fromstring
-from zipfile import BadZipFile, ZipFile
 
 from PyQt6.QtCore import QPointF
 from PyQt6.QtGui import QPainterPath
@@ -73,12 +72,6 @@ def split_outline(record):
 def individual(records):
     return [piece for record in records if record["kind"] in ART_KINDS
             for piece in (split_outline(record) if record["kind"] == "outline" else [record])]
-
-
-def bounds(records):
-    points = [point for record in records for ring in record["rings"] for point in ring]
-    xs, ys = zip(*points)
-    return min(xs), min(ys), max(xs), max(ys)
 
 
 def parse_path(data):
@@ -156,34 +149,3 @@ def read_svg(data, *, as_page=False):
                 record["width"] *= scale
         validate(records)
     return size, records
-
-
-def read_vectors(path):
-    if path.stat().st_size > MAX_BYTES:
-        raise ValueError("The artwork file is too large.")
-    if path.suffix.lower() != ".zip":
-        return read_svg(path.read_bytes())
-    try:
-        with ZipFile(path) as archive:
-            entries = [entry for entry in archive.infolist() if not entry.is_dir()]
-            if (not entries or len(entries) > 10_000
-                    or sum(entry.file_size for entry in entries) > MAX_BYTES
-                    or any(not entry.filename.lower().endswith(".svg") for entry in entries)):
-                raise ValueError("Choose an individual vector ZIP exported by Studio.")
-            return [record for entry in entries for record in read_svg(archive.read(entry))]
-    except (BadZipFile, RuntimeError, NotImplementedError) as error:
-        raise ValueError("Could not read the Studio vector ZIP.") from error
-
-
-def fit_records(records, size):
-    x1, y1, x2, y2 = bounds(records)
-    width, height = size
-    if 0 <= x1 <= x2 <= width and 0 <= y1 <= y2 <= height:
-        return records
-    scale = min(1, width / max(1, x2 - x1), height / max(1, y2 - y1))
-    for record in records:
-        record["rings"] = [[[(x - x1) * scale, (y - y1) * scale] for x, y in ring]
-                           for ring in record["rings"]]
-        if record["kind"] == "ink":
-            record["width"] *= scale
-    return records

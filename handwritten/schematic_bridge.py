@@ -190,9 +190,6 @@ class ConstructionWindow(QDialog):
         summary=QLabel(f"{len(graph['components'])} components · {len(graph['nets'])} proposed nets · "
                        f"{len(graph['issues'])} review items")
         layout.addWidget(summary)
-        self.netlist_status=QLabel()
-        self.netlist_status.setWordWrap(True)
-        layout.addWidget(self.netlist_status)
         split=QSplitter(self)
         layout.addWidget(split,1)
         source=QWidget()
@@ -224,7 +221,6 @@ class ConstructionWindow(QDialog):
         split.setStretchFactor(1,2)
         split.setSizes([440,950])
         self.initial_fit=True
-        self.check_netlist()
 
     def showEvent(self,event):
         super().showEvent(event)
@@ -233,20 +229,7 @@ class ConstructionWindow(QDialog):
             QTimer.singleShot(0,self.editor.fit_view)
 
 
-    def check_netlist(self):
-        try:
-            circuit.netlist(self.editor.project)
-        except (ValueError, KeyError) as error:
-            self.netlist_status.setText(f"Netlist blocked: {error}")
-        else:
-            self.netlist_status.setText(
-                "Netlist generated. Verify component values, placeholder models, and any inferred connections."
-            )
-
     def insert_schematic(self):
-        if self.editor.process is not None:
-            self.netlist_status.setText("Wait for the current simulation to finish.")
-            return
         snapshot=circuit.Project.load(self.editor.project.dump())
         if snapshot.parts and self.apply_project(snapshot):
             self.accept()

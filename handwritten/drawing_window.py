@@ -17,10 +17,9 @@ from PyQt6.QtWidgets import (
 from .drawing_inputs import annotation_payload, drawing_payload, png
 from .image_conversion import IMAGE_FILTER, IMAGE_SUFFIXES, read_image
 from .geometry import validate
-from .stroke_recognition import recognize
 from .schematic_bridge import ConstructionWindow
 from .vision import MODEL, detect_run, trace
-from .vector_io import fit_records, individual, read_svg, read_vectors, MAX_BYTES
+from .vector_io import individual, read_svg, MAX_BYTES
 
 INK = QColor("#182d39")
 PAPER = QColor("#fcfbf5")
@@ -427,24 +426,17 @@ class DrawingWindow(QMainWindow):
         for check in (self.invert, self.reference, self.annotations):
             layout.addWidget(check)
         self.button(layout, "Trace image", self.vectorize)
-        self.button(layout, "Import vector artwork", self.import_vectors)
         layout.addSpacing(14)
         form = QFormLayout()
         layout.addLayout(form)
         self.confidence = self.spin(form, "Confidence %", 1, 99, 25)
         self.detect_button = self.button(layout, "Detect on canvas", lambda: self.run_detection("canvas"))
-        self.detect_source = self.button(layout, "Detect on imported image", lambda: self.run_detection("import"))
-        self.button(layout, "Import AI annotations", self.import_ai_annotations)
         self.construct_button = self.button(layout, "Construct circuit", self.construct_circuit)
         self.model_status = QLabel()
         self.model_status.setWordWrap(True)
         layout.addWidget(self.model_status)
-        self.button(layout, "Accept selected proposals", lambda: self.review("accepted"))
-        self.button(layout, "Reject selected proposals", lambda: self.review("rejected"))
         self.button(layout, "Rename annotation or note", self.rename)
         self.button(layout, "Redraw selected box", self.redraw)
-        self.button(layout, "Label selected ink as component", self.group_ink)
-        self.button(layout, "Recognize selected ink", self.recognize_ink)
         layout.addStretch()
         self.summary = QLabel()
         self.summary.setWordWrap(True)
@@ -574,17 +566,6 @@ class DrawingWindow(QMainWindow):
         self.board.scene().clearSelection()
         self.refresh()
 
-    def review(self, verdict):
-        matches = [self.records[i] for i in self.selected()
-                   if self.records[i]["kind"] == "component"]
-        if not matches:
-            self.statusBar().showMessage("Select one or more component boxes first.", 5000)
-            return
-        self.remember()
-        for record in matches:
-            record["review"] = verdict
-        self.refresh()
-
     def redraw(self):
         choices = [self.records[i] for i in self.selected() if self.records[i]["kind"] == "component"]
         if len(choices) != 1:
@@ -629,42 +610,6 @@ class DrawingWindow(QMainWindow):
             self.refresh()
             return
         self.statusBar().showMessage("Click near an interior point on a pen stroke.", 5000)
-
-    def selected_ink(self):
-        return [self.records[i] for i in sorted(self.selected()) if self.records[i]["kind"] == "ink"]
-
-    def group_ink(self):
-        members = self.selected_ink()
-        if not members:
-            self.statusBar().showMessage("Lasso or select the pen strokes first.", 5000)
-            return
-        label, ok = QInputDialog.getText(self, "Label selected ink", "Component class")
-        if ok and label.strip():
-            self.add_component_group(members, label.strip(), "accepted")
-
-    def recognize_ink(self):
-        members = self.selected_ink()
-        if not members:
-            self.statusBar().showMessage("Lasso or select the pen strokes first.", 5000)
-            return
-        result = recognize(members, self.records)
-        if result is None:
-            self.statusBar().showMessage(
-                "No clear stroke match. Label an example or review this group manually.", 7000)
-            return
-        label, distance = result
-        self.add_component_group(members, label, "pending", distance)
-        self.statusBar().showMessage(f"Stroke match suggested {label}. Select the box to review.", 7000)
-
-    def add_component_group(self, members, label, review, distance=None):
-        points = [point for member in members for point in member["rings"][0]]
-        xs, ys = zip(*points)
-        record = {"kind": "component", "label": label,
-                  "rings": [[[min(xs) - 2, min(ys) - 2], [max(xs) + 2, max(ys) + 2]]],
-                  "member_ids": [r["id"] for r in members], "review": review}
-        if distance is not None:
-            record["recognition"] = {"method": "stroke_examples_v1", "distance": distance}
-        self.add(record)
 
     def selected(self):
         return {item.data(0) for item in self.board.scene().selectedItems()}
@@ -1050,24 +995,6 @@ class DrawingWindow(QMainWindow):
         validate(records)
         return records
 
-    def import_ai_annotations(self):
-        filename,_=QFileDialog.getOpenFileName(self,"Import AI annotations","","Annotation JSON (*.json)")
-        if not filename:
-            return
-        try:
-            records=self.annotation_records(Path(filename))
-        except (OSError,ValueError,TypeError,KeyError) as error:
-            self.error(str(error))
-            return
-        if records:
-            self.remember()
-            self.records=[r for r in self.records if not (
-                r.get("origin")=="annotation-json" and r.get("review")=="pending")]
-            self.records.extend(records)
-            self.annotations.setChecked(True)
-            self.refresh()
-        self.statusBar().showMessage(f"Imported {len(records)} annotation boxes.", 6000)
-
     def construct_circuit(self):
         if self.worker is not None or self.construction_job is not None:
             self.statusBar().showMessage("Wait for the active analysis to finish.", 5000)
@@ -1158,8 +1085,7 @@ class DrawingWindow(QMainWindow):
         self.worker.result.connect(on_result or self.accept_detections)
         self.worker.failed.connect(self.error)
         self.worker.finished.connect(self.detection_finished)
-        for button in (self.detect_button, self.detect_source):
-            button.setEnabled(False)
+        self.detect_button.setEnabled(False)
         self.statusBar().showMessage("Detecting components…")
         self.worker.start()
 
@@ -1192,22 +1118,7 @@ class DrawingWindow(QMainWindow):
     def detection_finished(self):
         self.worker.deleteLater()
         self.worker = None
-        for button in (self.detect_button, self.detect_source):
-            button.setEnabled(True)
-
-    def import_vectors(self):
-        name, _ = QFileDialog.getOpenFileName(
-            self, "Import vector artwork", "", "Studio vector artwork (*.svg *.zip)"
-        )
-        if not name:
-            return
-        try:
-            incoming = fit_records(individual(read_vectors(Path(name))), self.size_px)
-        except (OSError, ValueError) as error:
-            self.error(str(error))
-            return
-        self.insert_objects([{**record, "id": uuid4().hex} for record in incoming])
-        self.statusBar().showMessage(f"Imported {len(incoming)} editable vector objects.", 6000)
+        self.detect_button.setEnabled(True)
 
     def insert_objects(self, incoming):
         self.remember()

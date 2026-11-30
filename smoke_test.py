@@ -54,6 +54,11 @@ def verify_handwritten(window, application):
     review=next((w for w in sketch.findChildren(ConstructionWindow) if w.isVisible()),None)
     if review is None or len(review.graph["nets"])!=3:
         raise RuntimeError("Handwritten schematic reconstruction failed")
+    headings={a.text().replace("&","") for a in review.editor.menuBar().actions() if a.isVisible()}
+    if headings!={"Edit","Draw","View"} or review.editor.run_action.isEnabled():
+        raise RuntimeError("The construction preview exposes non-editing actions")
+    if not window.run_action.isEnabled():
+        raise RuntimeError("The main editor's simulator was disabled")
     resistor=next(part for part in review.editor.project.parts if part.kind=="R")
     resistor.value="4.7k"
     review.insert_schematic()
