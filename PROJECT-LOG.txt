@@ -795,3 +795,17 @@ entries for substantive historical mistakes.
     the current desktop controls. Retained earlier release notes
     under a historical heading. No application or format changes.
     Delivery: documentation for GitHub main.
+
+2026-12-01 — Desktop v0.6 handwritten circuit input
+    Added a handwriting window for drawing, tracing image imports and opening
+    Studio drawing data. Reused the Studio detector, OCR, connectivity and
+    orthogonal routing with a side-by-side CircuitBench schematic review.
+    OK transfers the reviewed schematic into the main editor through the
+    existing save/discard flow. Existing .cwb projects retain their format.
+    Model weights are local and separately supplied.
+    Verification: all 78 source tests passed. An ONNX-recognized sketch was
+    edited, inserted, saved and run in ngspice. The Windows package passed
+    its smoke test, including local ONNX and schematic insertion. The root
+    executable matches build/0.6/CircuitBench.exe by SHA-256.
+    Delivery: v0.6 source update for GitHub main. Models and the verified
+    executable are local.

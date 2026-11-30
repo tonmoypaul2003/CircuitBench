@@ -1,6 +1,8 @@
 {
   "frozen": true,
-  "platform": "windows",
+  "platform": "offscreen",
+  "local_model_checked": true,
+  "handwritten_insert": true,
   "qucs_models_imported": 121,
   "midpoint_volts": 5.0,
   "ac_samples": 201,
@@ -10,6 +12,6 @@
   "noise_samples": 201,
   "status": "passed",
   "source_tests_passed": 78,
-  "executable_path": "build/0.5.3-beta/CircuitBench.exe",
-  "executable_sha256": "9901646aa23bbae03ed7e6c7622797209679ff42ffaea36b6cc58ae5630d7595"
+  "executable_path": "build/0.6/CircuitBench.exe",
+  "executable_sha256": "45799a1144f7dfd02603d86b06598c6be79dd19476aa4f42fff14df80ca0cf20"
 }

@@ -179,3 +179,11 @@ For any part, open **Properties → Selection appearance…** and enable **Show 
 ### Accent color
 
 Choose **View → Theme → Accent color** to tint the application, schematic and default traces from one saved color. Light and dark modes derive their own shades. **Reset accent color** restores the stylesheet palette. Per-plot and per-component color overrides continue to take precedence. Individual parameter labels use abbreviated names on the canvas, while editing dialogs retain the full parameter names.
+
+## Handwritten circuits in v0.6
+
+Open **Import → Handwritten circuit** or press **Ctrl+Shift+H**. Draw on the canvas, import an image, or open a Studio drawing JSON. Choose **Construct circuit** to trace and recognize the circuit. The left pane shows the source and review points. The right pane uses the normal CircuitBench schematic editor so you can correct routes, values and models before continuing.
+
+Choose **OK** to replace the main editor's schematic with the reviewed result. CircuitBench offers to save existing unsaved work before replacing it. Use **Save** and **Run** from the main editor as usual.
+
+For automatic symbol detection, place your exported ONNX file at `models/best.onnx` beside the application. For local TrOCR handwriting recognition, place its files in `models/handwriting`. These weights are supplied separately. You can also import annotation JSON or label the drawing manually.

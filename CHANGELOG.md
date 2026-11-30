@@ -1,5 +1,10 @@
 # CircuitBench releases
 
+## 0.6
+
+- Open **Import → Handwritten circuit** to draw or import a circuit sketch. Review reconstructed wiring and OCR values beside the source, then choose **OK** to open the result in the main schematic editor.
+- Handwriting recognition loads optional model files from the local `models` folder. Existing `.cwb` files use the same format.
+
 ## 0.2 beta
 
 - CircuitBench Simulation adds zoom in and out, a fit-to-data view, linear and logarithmic X axes, selectable X signals for V–I plots, and stacked or two-column subplots.

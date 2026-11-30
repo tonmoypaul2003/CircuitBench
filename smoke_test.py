@@ -9,7 +9,7 @@ import traceback
 
 from PyQt6.QtCore import QEventLoop, QTimer
 
-from circuit import Profile, example
+from circuit import Profile, Project, example, netlist
 
 
 def run_profile(window, application, folder, profile):
@@ -31,6 +31,40 @@ def run_profile(window, application, folder, profile):
     return window.wave.plot
 
 
+def verify_handwritten(window, application):
+    from handwritten.schematic_bridge import ConstructionWindow
+    from handwritten.vision import MODEL, detect_run
+
+    window.open_handwritten()
+    sketch = window.handwriting_window
+    sketch.load((320,240),sketch.source,[
+        {"kind":"ink","width":3,"rings":[[[65,50],[250,50],[250,170],[65,170],[65,50]]]},
+        {"kind":"component","label":"resistor","rings":[[[130,38],[170,62]]]},
+        {"kind":"component","label":"capacitor-unpolarized","rings":[[[238,90],[262,130]]]},
+        {"kind":"component","label":"voltage-dc","rings":[[[48,90],[82,130]]]},
+    ],None)
+    if MODEL.is_file():
+        detect_run(sketch.canvas_image(),.25)
+    sketch.construct_circuit()
+    deadline=time.monotonic()+20
+    while sketch.construction_job is not None and time.monotonic()<deadline:
+        loop=QEventLoop()
+        QTimer.singleShot(25,loop.quit)
+        loop.exec()
+    review=next((w for w in sketch.findChildren(ConstructionWindow) if w.isVisible()),None)
+    if review is None or len(review.graph["nets"])!=3:
+        raise RuntimeError("Handwritten schematic reconstruction failed")
+    resistor=next(part for part in review.editor.project.parts if part.kind=="R")
+    resistor.value="4.7k"
+    review.insert_schematic()
+    application.processEvents()
+    if "4.7k" not in netlist(window.project):
+        raise RuntimeError("The reviewed schematic was not inserted in the main window")
+    window.project=Project()
+    window.saved=window.project.dump()
+    return MODEL.is_file()
+
+
 def verify(application, window, report):
     result = {"frozen": bool(getattr(sys, "frozen", False)), "platform": application.platformName()}
     try:
@@ -41,6 +75,8 @@ def verify(application, window, report):
             raise RuntimeError("The solver was resolved outside the application payload")
         if application.windowIcon().isNull() or window.canvas.grab().isNull():
             raise RuntimeError("The application icon or drawing canvas failed to load")
+        result["local_model_checked"]=verify_handwritten(window,application)
+        result["handwritten_insert"]=True
         window.import_starter_pack()
         count, issues = window.import_library_files([payload / "models" / "qucs-diodes.lib"])
         if issues or count == 0 or "IRFP240" not in window.project.device_models or "OP07" not in window.project.subcircuits:

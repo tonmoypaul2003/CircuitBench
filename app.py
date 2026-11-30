@@ -28,7 +28,7 @@ from spice_library import MODEL_PORTS, read_library
 from subcircuit_designer import SubcircuitDesigner
 
 
-VERSION = "0.5.3-beta"
+VERSION = "0.6"
 
 RUNTIME = Path(__file__).resolve().parent / "runtime"
 BUNDLED_SOLVER = RUNTIME / "ngspice" / "bin" / "ngspice_con.exe"
@@ -70,8 +70,9 @@ class MarkerList(QListWidget):
 
 
 class Editor(QMainWindow):
-    def __init__(self):
+    def __init__(self, *, allow_handwriting=True):
         super().__init__()
+        self.handwriting_window = None
         self.project = Project()
         self.path = None
         self.saved = self.project.dump()
@@ -148,6 +149,9 @@ class Editor(QMainWindow):
         for button in draw_buttons:
             button.setFixedSize(width,height)
         imports = self.menuBar().addMenu("&Import")
+        if allow_handwriting:
+            drawing = self.action(imports, "Handwritten circuit…", "Ctrl+Shift+H", self.open_handwritten)
+            tools.addAction(drawing)
         self.action(imports, "Import model libraries…", "", self.open_library)
         self.action(draw, "Build reusable subcircuit…", "", self.build_reusable_subcircuit)
         self.action(imports, "Import CircuitBench subcircuit…", "", self.import_reusable_subcircuit)
@@ -1480,6 +1484,22 @@ class Editor(QMainWindow):
         self.set_mode("Select")
         self.reset_view()
         self.refresh()
+
+    def open_handwritten(self):
+        if self.process is not None:
+            self.statusBar().showMessage("Wait for the current simulation to finish.", 5000)
+            return
+        if self.handwriting_window is None:
+            from handwritten.drawing_window import DrawingWindow
+            window=DrawingWindow(self,lambda:Editor(allow_handwriting=False))
+            self.handwriting_window=window
+            window.destroyed.connect(self.clear_handwriting_window)
+        self.handwriting_window.show()
+        self.handwriting_window.raise_()
+        self.handwriting_window.activateWindow()
+
+    def clear_handwriting_window(self):
+        self.handwriting_window=None
 
     def open_project(self):
         name, _ = QFileDialog.getOpenFileName(self, "Open schematic", filter="Workbench schematic (*.cwb)")

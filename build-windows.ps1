@@ -1,3 +1,5 @@
+param([string]$Python = "python")
+
 $ErrorActionPreference = 'Stop'
 $project = $PSScriptRoot
 $work = Join-Path $project '.build'
@@ -22,9 +24,10 @@ try {
         '--add-data', "$(Join-Path $project 'LICENSE');.",
         '--add-data', "$(Join-Path $project 'README.md');.",
         '--add-data', "$(Join-Path $project 'CircuitBench.qss');.",
+        '--add-data', "$(Join-Path $project 'handwritten/windows_ocr.ps1');handwritten",
         (Join-Path $project 'app.py')
     )
-    & python @arguments
+    & $Python @arguments
     if ($LASTEXITCODE -ne 0) {
         throw "PyInstaller failed with exit code $LASTEXITCODE."
     }
