@@ -821,3 +821,16 @@ entries for substantive historical mistakes.
     insertion, editor-only review actions and main-window simulation.
     SHA-256 matches for the versioned and root executables.
     Delivery: source update for GitHub main, Windows executables local.
+
+2026-12-01 — Standalone Studio desktop and paired web canvas
+    Inspected OneNote's Draw ribbon and added pen presets, highlighting
+    and a 45-degree straightedge to Studio. Grouped the browser tools and
+    gave Pencil input priority over provisional touch gestures. Pencil only
+    is the default. Smart ink and Finger ink remain available for touch.
+    Existing drawings open as before. New highlights use an optional
+    drawing-record flag and are excluded from circuit detection and tracing.
+    Verification: local Chromium pairing test passed with simulated pen and
+    touch events. Qt highlight rendering, SVG round trip, raster exclusion
+    and straightedge checks passed. Physical iPad input was not tested.
+    Delivery: standalone Studio changes are local. This entry records them
+    in the CircuitBench source timeline.
