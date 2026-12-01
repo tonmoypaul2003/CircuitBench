@@ -845,3 +845,13 @@ entries for substantive historical mistakes.
     priority and ink synchronization. Inspected the landscape rendering.
     Physical Safari testing was outside this verification.
     Delivery: standalone Studio changes are local.
+
+2026-12-01 — Standalone Studio web touch and stylus input
+    Extended pinch zoom and one-finger panning to the full drawing area
+    and preserved navigation after lifting one finger. Added temporary
+    stylus erasing when the browser reports a pen secondary button or
+    eraser end. Pairing and drawing formats require no migration.
+    Verification: paired Chromium checks passed for touch zoom, one-finger
+    pan, palm rejection, pen ink and simulated pen-button erasing. Apple
+    Pencil and S Pen hardware were outside this verification.
+    Delivery: standalone Studio changes are local.
