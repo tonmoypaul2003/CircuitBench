@@ -130,6 +130,11 @@ def read_svg(data, *, as_page=False):
                 if attrs.get("fill") == "none" and not closed:
                     records.append({"kind": "ink", "rings": rings,
                                     "width": float(attrs["stroke-width"])})
+                    color = attrs.get("stroke", "")
+                    if re.fullmatch(r"#[0-9a-fA-F]{6}", color):
+                        records[-1]["color"] = color
+                    if attrs.get("stroke-opacity") == "0.35":
+                        records[-1]["highlight"] = True
                 elif attrs.get("fill-rule") == "evenodd" and closed:
                     records.append({"kind": "outline", "rings": rings})
                 else:

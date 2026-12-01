@@ -84,6 +84,14 @@ Double-click a node in **Readings** to edit its display name. Circuit connectivi
 
 **Diagnostics** shows the run name, analysis settings, solver messages, failures, and selected readings. **Results** shows scalar values, Fourier harmonics, measurements, and a waveform channel summary. Both panes have a **Clear** button. Open a plot or export CSV to inspect the full waveform samples.
 
+## Draw on a paired tablet
+
+1. In the Windows editor, choose **Handwritten circuit → Share canvas**. Connect both devices to the same trusted network, then scan the QR code or open the link on the tablet. Bookmark it to reuse it while your PC keeps the same local address.
+2. Draw on the tablet with Apple Pencil, S Pen, or a finger. In **Pencil only** mode, one finger pans the zoomed page and two fingers pinch to zoom. Strokes, annotations, and edits appear on both screens.
+3. Use **Circuit and annotation tools** on the tablet for **Trace image**, **Detect on canvas**, or **Construct circuit**. Construction opens a review on Windows. Confirm **Insert schematic** there, then simulate in the main editor.
+
+Use **Save** in the Windows handwriting window to keep an editable sketch, or save the inserted schematic as a CircuitBench project. **Stop sharing** disconnects the tablet. Closing the handwriting window also ends sharing.
+
 ## Tests
 
 Run `python -m unittest -v`. Core tests need only Python. The electrical tests run with ngspice and cover the divider operating point, RC step response and AC cutoff, and diode current. The offscreen PyQt tests exercise editing, undo/redo, rendering, and the Run action through waveform loading and persistence.

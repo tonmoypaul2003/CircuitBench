@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 from uuid import uuid4
 
-from PyQt6.QtCore import QBuffer, QIODevice, QMimeData, QPointF, QRectF, QThread, Qt, pyqtSignal
+from PyQt6.QtCore import QBuffer, QIODevice, QMimeData, QPointF, QRectF, QSettings, QThread, QTimer, Qt, pyqtSignal
 from PyQt6.QtGui import QAction, QColor, QImage, QKeySequence, QPainter, QPainterPath, QPainterPathStroker, QPen, QPixmap
 from PyQt6.QtWidgets import (
     QApplication, QCheckBox, QFileDialog, QFormLayout, QFrame, QGraphicsItem,
@@ -14,6 +14,8 @@ from PyQt6.QtWidgets import (
     QPushButton, QScrollArea, QSpinBox, QSplitter, QToolBar, QVBoxLayout,
 )
 
+from .canvas_sharing import CanvasSharing
+from .ink_tools import erase_segments
 from .drawing_inputs import annotation_payload, drawing_payload, png
 from .image_conversion import IMAGE_FILTER, IMAGE_SUFFIXES, read_image
 from .geometry import validate
@@ -64,7 +66,7 @@ def rasterize_drawing(drawing):
         for record in drawing["records"]:
             if record["kind"] == "outline":
                 painter.fillPath(shape(record), INK)
-            elif record["kind"] == "ink":
+            elif record["kind"] == "ink" and not record.get("highlight"):
                 painter.strokePath(shape(record), pen(INK, record["width"]))
     return image
 
@@ -337,7 +339,7 @@ class ConstructionJob(QThread):
             self.failed.emit(str(error))
 
 
-class DrawingWindow(QMainWindow):
+class DrawingWindow(CanvasSharing, QMainWindow):
     def __init__(self,host,editor_factory):
         super().__init__(host,Qt.WindowType.Window)
         self.host,self.editor_factory=host,editor_factory
@@ -356,6 +358,15 @@ class DrawingWindow(QMainWindow):
         self.worker = None
         self.construction_job = None
         self.file = None
+        self.page_id = uuid4().hex
+        self.share = None
+        self.share_photo = (None, None)
+        self.web_status = ""
+        self.review_window = None
+        self.settings = QSettings("CircuitBench", "CircuitBench")
+        self.share_timer = QTimer(self)
+        self.share_timer.setInterval(80)
+        self.share_timer.timeout.connect(self.receive_web_edits)
         self.saved = copy.deepcopy(self.project())
         self.zoom_label = QLabel("100%")
         self.zoom_label.setAccessibleName("Canvas zoom")
@@ -376,6 +387,12 @@ class DrawingWindow(QMainWindow):
             action.setShortcut(QKeySequence(shortcut))
             action.triggered.connect(callback)
             toolbar.addAction(action)
+
+        self.share_action = toolbar.addAction("Share canvas")
+        self.share_action.triggered.connect(self.toggle_canvas_share)
+        self.pair_action = toolbar.addAction("Pairing code")
+        self.pair_action.triggered.connect(self.show_pairing)
+        self.pair_action.setEnabled(False)
 
         panel = QFrame()
         panel.setObjectName("inspector")
@@ -538,11 +555,15 @@ class DrawingWindow(QMainWindow):
             self.history.append(self.snapshot())
             self.restore(self.redo_history.pop())
 
-    def erase(self, path):
+    def erase_web_path(self, points, width, partial):
+        self.erase(shape({"kind":"ink","rings":[points]}),width,partial)
+
+    def erase(self, path, width=None, partial=None):
         stroker = QPainterPathStroker()
         stroker.setCapStyle(Qt.PenCapStyle.RoundCap)
         stroker.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
-        stroker.setWidth(self.eraser_width.value())
+        width=self.eraser_width.value() if width is None else width
+        stroker.setWidth(width)
         area = stroker.createStroke(path)
         fragments = {}
         for item in self.board.scene().items(area):
@@ -550,11 +571,16 @@ class DrawingWindow(QMainWindow):
             if index is None:
                 continue
             record = self.records[index]
-            if record["kind"] == "outline":
+            if record["kind"] == "outline" and partial is not False:
                 pieces = erase_outline(record, shape(record), area)
                 fragments[record["id"]] = [{**piece, "id": uuid4().hex} for piece in pieces]
-            elif record["kind"] in ("ink", "note"):
-                fragments[record["id"]] = []
+            elif record["kind"]=="ink" and partial:
+                stroker.setWidth(width+record["width"])
+                pieces=erase_segments(record["rings"][0],stroker.createStroke(path),max(1,width/8))
+                if pieces is not None:
+                    fragments[record["id"]]=[{**record,"id":uuid4().hex,"rings":[piece]} for piece in pieces]
+            elif record["kind"] in ("ink","outline") or (record["kind"]=="note" and partial is None):
+                fragments[record["id"]]=[]
         self.replace_erased_fragments(fragments)
 
     def replace_erased_fragments(self, fragments):
@@ -691,7 +717,7 @@ class DrawingWindow(QMainWindow):
         ids = {r["id"]: uuid4().hex for r in originals}
         copies = []
         for original in originals:
-            record = {key: original[key] for key in ("kind", "width", "label", "review")
+            record = {key: original[key] for key in ("kind", "width", "color", "highlight", "label", "review")
                       if key in original}
             record["id"] = ids[original["id"]]
             record["rings"] = [[[x + 12, y + 12] for x, y in ring] for ring in original["rings"]]
@@ -736,17 +762,18 @@ class DrawingWindow(QMainWindow):
         if not moved:
             return
         self.remember()
-        moved_ids = {self.records[item.data(0)]["id"] for item in moved}
+        self.translate_objects([(self.records[item.data(0)],item.x(),item.y()) for item in moved])
+        self.refresh()
+
+    def translate_objects(self, moves):
+        moved_ids = {record["id"] for record,_,_ in moves}
+        for record,dx,dy in moves:
+            if record["kind"] == "component" and not record.get("member_ids"):
+                record["review"] = "accepted"
+            record["rings"] = [[[x+dx,y+dy] for x,y in ring] for ring in record["rings"]]
         for record in self.records:
             if moved_ids.intersection(record.get("member_ids", [])):
                 record["review"] = "pending"
-        for item in moved:
-            record = self.records[item.data(0)]
-            if record["kind"] == "component" and not record.get("member_ids"):
-                record["review"] = "accepted"
-            dx, dy = item.x(), item.y()
-            record["rings"] = [[[x + dx, y + dy] for x, y in ring] for ring in record["rings"]]
-        self.refresh()
 
     def refresh(self):
         scene = self.board.scene()
@@ -769,7 +796,9 @@ class DrawingWindow(QMainWindow):
             elif kind == "outline":
                 item = scene.addPath(shape(record), QPen(Qt.PenStyle.NoPen), INK)
             elif kind == "ink":
-                item = scene.addPath(shape(record), pen(INK, record["width"]))
+                item = scene.addPath(shape(record), pen(QColor(record.get("color",INK)), record["width"]))
+                if record.get("highlight"):
+                    item.setOpacity(.35)
             elif self.annotations.isChecked():
                 pending = record.get("review") == "pending"
                 color = QColor("#996122") if pending else ACCENT
@@ -795,6 +824,8 @@ class DrawingWindow(QMainWindow):
         self.summary.setText(f"{w} × {h} px  |  {len(self.records) - count} vectors  |  {count} annotations")
         self.model_status.setText("Model found · models/best.onnx" if MODEL.is_file()
                                   else "Add models/best.onnx to enable detection.")
+        if self.share is not None:
+            self.publish_canvas()
 
     def project(self):
         return {"version": 2, "size": list(self.size_px), "records": self.records,
@@ -822,12 +853,14 @@ class DrawingWindow(QMainWindow):
 
     def closeEvent(self, event):
         if self.can_replace():
+            self.stop_sharing()
             event.accept()
         else:
             event.ignore()
 
     def load(self, size, source, records, filename, runs=None, trace_settings=None):
         self.source, self.file = source, filename
+        self.page_id = uuid4().hex
         self.records = [{"id": uuid4().hex, **r} for r in records]
         for record in self.records:
             if "confidence" in record and "review" not in record:
@@ -874,11 +907,11 @@ class DrawingWindow(QMainWindow):
         if name:
             self.open_path(Path(name))
 
-    def open_path(self, path):
-        if not self.can_replace():
+    def open_path(self, path, *, via_web=False):
+        if not via_web and not self.can_replace():
             return
         if path.suffix.lower() in (".svg", ".json"):
-            self.open_vector_page(path)
+            self.open_vector_page(path,via_web=via_web)
             return
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
@@ -901,11 +934,13 @@ class DrawingWindow(QMainWindow):
                     if not all(key in prediction for key in ("id", "label", "class_id", "confidence")):
                         raise ValueError("Incomplete inference prediction.")
         except (ValueError, OSError, TypeError, KeyError, IndexError) as error:
+            if via_web:
+                raise
             self.error(str(error))
             return
-        self.load(size, source, records, str(path), runs, data.get("trace"))
+        self.load(size, source, records, None if via_web else str(path), runs, data.get("trace"))
 
-    def open_vector_page(self, path):
+    def open_vector_page(self, path, *, via_web=False):
         try:
             if path.stat().st_size > MAX_BYTES:
                 raise ValueError("The vector page is too large.")
@@ -922,6 +957,8 @@ class DrawingWindow(QMainWindow):
             else:
                 size, records = read_svg(path.read_bytes(), as_page=True)
         except (OSError, ValueError, AttributeError, TypeError, KeyError) as error:
+            if via_web:
+                raise
             self.error(str(error))
             return
         pieces = individual(records)
@@ -1016,11 +1053,11 @@ class DrawingWindow(QMainWindow):
     def canvas_image(self):
         return rasterize_drawing(self.reconstruction_drawing())
 
-    def annotation_records(self, path):
+    def annotation_records(self, path, *, size=None):
         if path.stat().st_size > MAX_BYTES:
             raise ValueError("The annotation file is too large.")
         data=json.loads(path.read_text(encoding="utf-8-sig"))
-        if not isinstance(data,dict) or data.get("size")!=list(self.size_px):
+        if not isinstance(data,dict) or data.get("size")!=list(self.size_px if size is None else size):
             raise ValueError("The annotation page size must match the drawing.")
         records=[]
         for entry in data["annotations"]:
@@ -1038,7 +1075,7 @@ class DrawingWindow(QMainWindow):
         if self.worker is not None or self.construction_job is not None:
             self.statusBar().showMessage("Wait for the active analysis to finish.", 5000)
             return
-        if not any(r["kind"] in ("ink","outline") for r in self.records):
+        if not any(r["kind"] in ("ink","outline") and not r.get("highlight") for r in self.records):
             if self.trace_settings is not None:
                 self.statusBar().showMessage("Draw or trace ink before constructing the circuit.", 5000)
                 return
@@ -1063,6 +1100,7 @@ class DrawingWindow(QMainWindow):
         self.construction_job.finished.connect(self.finish_construction)
         self.construct_button.setEnabled(False)
         self.statusBar().showMessage("Constructing schematic and tracing nets…")
+        self.report_web("Constructing schematic on the desktop…")
         self.construction_job.start()
 
     def show_construction(self, graph):
@@ -1090,8 +1128,15 @@ class DrawingWindow(QMainWindow):
         except (ImportError,ValueError,OSError,AttributeError) as error:
             self.error(str(error))
             return
+        self.review_window=window
+        window.finished.connect(self.finish_review)
         window.show()
+        self.report_web("Schematic ready for review on the desktop.")
         self.statusBar().showMessage("Schematic draft ready for review.", 6000)
+
+    def finish_review(self):
+        self.review_window=None
+        self.report_web("")
 
     def insert_in_editor(self,project):
         if self.host.process is not None:
@@ -1110,6 +1155,7 @@ class DrawingWindow(QMainWindow):
     def finish_construction(self):
         self.construction_job.deleteLater()
         self.construction_job=None
+        self.report_web(self.web_status)
         self.construct_button.setEnabled(True)
 
     def run_detection(self, origin, *, on_result=None):
@@ -1118,7 +1164,7 @@ class DrawingWindow(QMainWindow):
         if not MODEL.is_file() or (origin == "import" and self.source.isNull()):
             self.statusBar().showMessage("Add models/best.onnx and import an image for source detection.", 7000)
             return
-        if origin == "canvas" and not any(r["kind"] in ("ink", "outline") for r in self.records):
+        if origin == "canvas" and not any(r["kind"] in ("ink", "outline") and not r.get("highlight") for r in self.records):
             self.statusBar().showMessage("Draw or trace some ink before detecting on canvas.", 7000)
             return
         image = self.source if origin == "import" else self.canvas_image()
@@ -1128,6 +1174,7 @@ class DrawingWindow(QMainWindow):
         self.worker.finished.connect(self.detection_finished)
         self.detect_button.setEnabled(False)
         self.statusBar().showMessage("Detecting components…")
+        self.report_web("Detecting components…")
         self.worker.start()
 
     def accept_detections(self, run):
@@ -1154,12 +1201,14 @@ class DrawingWindow(QMainWindow):
         self.refresh()
         found = len(run["predictions"])
         self.statusBar().showMessage(f"{found} component proposals found.", 10000)
+        self.report_web(f"{found} component proposals found.")
         return True
 
     def detection_finished(self):
         self.worker.deleteLater()
         self.worker = None
         self.detect_button.setEnabled(True)
+        self.report_web(self.web_status)
 
     def insert_objects(self, incoming):
         self.remember()

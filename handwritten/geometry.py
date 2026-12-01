@@ -1,4 +1,5 @@
 """Validate handwritten page geometry."""
+import re
 
 
 def validate(records):
@@ -22,6 +23,11 @@ def validate(records):
             raise ValueError("Strokes and boxes must have one path.")
         if kind == "ink" and (type(record["width"]) not in (int, float) or not 0 < record["width"] <= 30):
             raise ValueError("Invalid pen width.")
+        if kind=="ink" and "color" in record and (
+                not isinstance(record["color"],str) or not re.fullmatch(r"#[0-9a-fA-F]{6}",record["color"])):
+            raise ValueError("Invalid ink color.")
+        if "highlight" in record and (kind != "ink" or not isinstance(record["highlight"], bool)):
+            raise ValueError("Invalid highlighter flag.")
         if kind in ("component", "terminal", "note") and (
                 len(rings) != 1 or len(rings[0]) != minimum or not isinstance(record["label"], str)):
             raise ValueError("Invalid annotation.")

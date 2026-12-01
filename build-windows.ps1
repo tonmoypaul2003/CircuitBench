@@ -25,6 +25,7 @@ try {
         '--add-data', "$(Join-Path $project 'README.md');.",
         '--add-data', "$(Join-Path $project 'CircuitBench.qss');.",
         '--add-data', "$(Join-Path $project 'handwritten/windows_ocr.ps1');handwritten",
+        '--add-data', "$(Join-Path $project 'handwritten/web_canvas.html');handwritten",
         (Join-Path $project 'app.py')
     )
     & $Python @arguments

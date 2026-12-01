@@ -898,3 +898,19 @@ entries for substantive historical mistakes.
     Verification: restarted sharing through separate Studio instances
     and checked URL reuse, fresh state and single-device authorization.
     Delivery: standalone Studio changes are local.
+
+2026-12-01 — Desktop v0.6 paired handwriting canvas
+    Added reusable QR pairing for one local device on port 8766. The
+    tablet can draw, edit, open a sketch, trace an image, run detection
+    and request schematic construction. Review, insertion, saving and
+    simulation stay on Windows. Desktop sharing has no dataset exports
+    or automatic dataset saves. Studio can keep using its own port.
+    Existing drawing and schematic files require no migration.
+    Verification: 78 Desktop tests and packaged smoke passed. Local
+    Chromium pairing exercised tablet gestures, shared edits and sketch
+    upload through schematic insertion. A separate run verified remote
+    ONNX detection and synchronized proposals. The Windows package
+    contains the web canvas and offline QR dependencies. Root and
+    versioned executables match by SHA-256. Physical tablet testing was
+    outside this verification.
+    Delivery: Desktop source for GitHub main. Windows executables local.
