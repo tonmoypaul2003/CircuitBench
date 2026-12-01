@@ -143,6 +143,7 @@ def build_project(graph):
                                          *point,"" if net=="0" else net))
 
     route_nets(project,endpoints,part_boxes,label_part,trace_guides(graph,placement))
+    circuit.center_generated_schematic(project)
     return project
 
 

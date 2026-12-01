@@ -271,6 +271,39 @@ class Profile:
         return name
 
 
+def schematic_bounds(project):
+    """Grid bounds of symbols, routed wires and junctions."""
+    points = [point for wire in project.wires for point in wire]
+    points.extend(project.junctions)
+    for part in project.parts:
+        points.extend(part.pins())
+        if part.port_sides:
+            half_width, half_height, _ = symbol_geometry(part.port_sides)
+            if part.rotation % 2:
+                half_width, half_height = half_height, half_width
+        else:
+            half_width = half_height = 1
+        points.extend(((part.x-half_width, part.y-half_height),
+                       (part.x+half_width, part.y+half_height)))
+    if not points:
+        return None
+    xs, ys = zip(*points)
+    return min(xs), min(ys), max(xs), max(ys)
+
+
+def center_generated_schematic(project):
+    bounds = schematic_bounds(project)
+    if bounds is None:
+        return
+    left, top, right, bottom = bounds
+    dx, dy = -(left+right)//2, -(top+bottom)//2
+    for part in project.parts:
+        part.x += dx
+        part.y += dy
+    project.wires = [((a[0]+dx,a[1]+dy),(b[0]+dx,b[1]+dy)) for a,b in project.wires]
+    project.junctions = [(x+dx,y+dy) for x,y in project.junctions]
+
+
 @dataclass
 class Project:
     parts: list[Part] = field(default_factory=list)

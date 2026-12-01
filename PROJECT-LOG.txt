@@ -864,3 +864,15 @@ entries for substantive historical mistakes.
     pan with broad contacts, plus pen and palm rejection regressions.
     Physical iPad Safari was outside this verification.
     Delivery: standalone Studio changes are local.
+
+2026-12-01 — Desktop v0.6 and Studio source direction and sheet placement
+    Used current arrowheads, DC polarity marks and battery plate lengths
+    to resolve 180-degree source ambiguity and swap pin assignments with
+    the rotation. Kept manual review for ambiguous marks. Centered new
+    schematics with their routes and expanded the sheet for larger circuits.
+    Existing drawing JSON and .cwb files require no migration.
+    Verification: 24 source-orientation cases, screenshot symbol crops,
+    routed netlist checks, 78 Desktop tests, and source and packaged smoke
+    tests passed. Versioned and root Windows executables match by SHA-256.
+    Delivery: Desktop source for GitHub main. The Windows executables and
+    standalone Studio source changes are local.

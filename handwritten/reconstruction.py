@@ -6,6 +6,7 @@ import numpy as np
 
 from .component_values import assign_values, read_regions
 from .vision import pixels
+from .source_orientation import source_rotation
 
 # Pin order matches CircuitBench's native symbols.
 SYMBOLS = {
@@ -319,6 +320,7 @@ def recover(image, records, text_image=None):
             continue
         l,t,r,b=rect
         generic=name not in SYMBOLS
+        oriented_source=False
         if generic:
             kind="X"
             names=[]
@@ -369,12 +371,20 @@ def recover(image, records, text_image=None):
                         str(value[1]) for value in matches if value[1]).values())
                     options.append((-matched,score+duplicates*(tolerance+1),steps,matches))
             _,_,rotation,matches=min(options,key=lambda value:value[:2])
+            if kind in ("V","I"):
+                inferred=source_rotation(original_mask,rect,name,rotation)
+                if inferred is not None:
+                    oriented_source=True
+                    if inferred!=rotation:
+                        rotation,matches=inferred,list(reversed(matches))
             sides=None
         counts[kind]+=1
         ref=f"{kind}{counts[kind]}"
         if kind in ("V","I","D","C","Q","X"):
             if kind in ("V","I","D","Q","X") or name=="capacitor-polarized":
-                issues.append({"at":[l,t],"message":f"{ref}: verify pin order, orientation and model/value."})
+                message = ("verify the source model/value." if oriented_source else
+                           "verify pin order, orientation and model/value.")
+                issues.append({"at":[l,t],"message":f"{ref}: {message}"})
         if kind in ("R","L") or (kind=="C" and name!="capacitor-polarized"):
             issues.append({"at":[l,t],"message":f"{ref}: verify the component value."})
         if kind=="Q":

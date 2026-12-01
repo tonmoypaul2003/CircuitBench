@@ -5,7 +5,7 @@ from PyQt6.QtCore import QPointF, QRectF, Qt
 from PyQt6.QtGui import QPolygonF, QColor, QPainter, QPen
 from PyQt6.QtWidgets import QApplication, QWidget
 
-from circuit import MODELED_SYMBOLS, Part, COMPONENT_SYMBOLS as SYMBOLS, connectivity, on_wire, part_parameters, symbol_geometry
+from circuit import schematic_bounds, MODELED_SYMBOLS, Part, COMPONENT_SYMBOLS as SYMBOLS, connectivity, on_wire, part_parameters, symbol_geometry
 from desktop_theme import desktop_colors
 from device_symbols import draw_device
 from spice_library import MODEL_PORTS
@@ -84,8 +84,14 @@ class Canvas(QWidget):
         painter = QPainter(self)
         painter.fillRect(self.rect(), self.ink("#edf2f0"))
         origin = self.origin()
-        sheet = QRectF(origin.x()-26*self.cell, origin.y()-17*self.cell,
-                       52*self.cell, 34*self.cell)
+        bounds = schematic_bounds(self.editor.project)
+        left, top, right, bottom = -26, -17, 26, 17
+        if bounds:
+            x0, y0, x1, y1 = bounds
+            left, top = min(left,x0-4), min(top,y0-3)
+            right, bottom = max(right,x1+4), max(bottom,y1+3)
+        sheet = QRectF(origin.x()+left*self.cell, origin.y()+top*self.cell,
+                       (right-left)*self.cell, (bottom-top)*self.cell)
         painter.fillRect(sheet, self.ink("#fcfdfc"))
         painter.setPen(self.ink("#cbd9d1"))
         x = origin.x() % self.cell
