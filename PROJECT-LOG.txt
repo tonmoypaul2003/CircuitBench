@@ -876,3 +876,16 @@ entries for substantive historical mistakes.
     tests passed. Versioned and root Windows executables match by SHA-256.
     Delivery: Desktop source for GitHub main. The Windows executables and
     standalone Studio source changes are local.
+
+2026-12-01 — Desktop v0.6 and Studio editable image traces
+    Split new traces into selectable filled regions and kept the source
+    photo available as a separately hidden reference. The eraser now
+    removes part of a trace and lets disconnected pieces be edited
+    independently. Construction detection uses the edited canvas.
+    Existing drawing and schematic formats require no migration.
+    Verification: Qt editing, hole retention, SVG export and undo/redo
+    passed in both apps. Paired Chromium trace editing and undo/redo
+    synced. All 78 Desktop tests and packaged smoke passed. The root
+    and versioned Windows executables match by SHA-256.
+    Delivery: Desktop source for GitHub main. Studio source and both
+    Windows executables are local.

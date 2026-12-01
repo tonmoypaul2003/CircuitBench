@@ -69,6 +69,19 @@ def split_outline(record):
     return [{**record, "rings": pieces[i]} for i in sorted(pieces)]
 
 
+def erase_outline(record, path, area):
+    """Subtract an eraser path and return individually selectable regions."""
+    remaining = path.subtracted(area).simplified()
+    rings = []
+    for polygon in remaining.toSubpathPolygons():
+        points = [[point.x(), point.y()] for point in polygon]
+        if points and points[0] == points[-1]:
+            points.pop()
+        if len(points) >= 3:
+            rings.append(points)
+    return split_outline({**record, "rings": rings}) if rings else []
+
+
 def individual(records):
     return [piece for record in records if record["kind"] in ART_KINDS
             for piece in (split_outline(record) if record["kind"] == "outline" else [record])]

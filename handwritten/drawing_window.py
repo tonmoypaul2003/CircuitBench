@@ -19,7 +19,7 @@ from .image_conversion import IMAGE_FILTER, IMAGE_SUFFIXES, read_image
 from .geometry import validate
 from .schematic_bridge import ConstructionWindow
 from .vision import MODEL, detect_run, trace
-from .vector_io import individual, read_svg, MAX_BYTES
+from .vector_io import erase_outline, individual, read_svg, MAX_BYTES
 
 INK = QColor("#182d39")
 PAPER = QColor("#fcfbf5")
@@ -510,10 +510,11 @@ class DrawingWindow(QMainWindow):
         self.board.viewport().setCursor(cursor)
 
     def snapshot(self):
-        return copy.deepcopy(self.records), list(self.runs), self.trace_settings
+        return copy.deepcopy(self.records), list(self.runs), self.trace_settings, self.reference.isChecked()
 
     def restore(self, state):
-        self.records, self.runs, self.trace_settings = state
+        self.records, self.runs, self.trace_settings, visible = state
+        self.set_reference_visible(visible)
         self.board.scene().clearSelection()
         self.refresh()
 
@@ -539,12 +540,42 @@ class DrawingWindow(QMainWindow):
 
     def erase(self, path):
         stroker = QPainterPathStroker()
+        stroker.setCapStyle(Qt.PenCapStyle.RoundCap)
+        stroker.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
         stroker.setWidth(self.eraser_width.value())
         area = stroker.createStroke(path)
-        indices = {item.data(0) for item in self.board.scene().items(area)
-                   if item.data(0) is not None
-                   and self.records[item.data(0)]["kind"] in ("ink", "note")}
-        self.remove_indices(indices)
+        fragments = {}
+        for item in self.board.scene().items(area):
+            index = item.data(0)
+            if index is None:
+                continue
+            record = self.records[index]
+            if record["kind"] == "outline":
+                pieces = erase_outline(record, shape(record), area)
+                fragments[record["id"]] = [{**piece, "id": uuid4().hex} for piece in pieces]
+            elif record["kind"] in ("ink", "note"):
+                fragments[record["id"]] = []
+        self.replace_erased_fragments(fragments)
+
+    def replace_erased_fragments(self, fragments):
+        if not fragments:
+            return
+        self.remember()
+        records=[]
+        for record in self.records:
+            if record["id"] in fragments:
+                records.extend(fragments[record["id"]])
+                continue
+            members=record.get("member_ids",[])
+            if set(members)&fragments.keys():
+                record["member_ids"]=[ident for member in members
+                                      for ident in ([item["id"] for item in fragments[member]]
+                                                    if member in fragments else [member])]
+                record["review"]="pending"
+            records.append(record)
+        self.records=records
+        self.board.scene().clearSelection()
+        self.refresh()
 
     def remove_indices(self, indices):
         if not indices:
@@ -803,6 +834,8 @@ class DrawingWindow(QMainWindow):
                 record.update(review="pending", score=record["confidence"])
         self.runs = runs or []
         self.trace_settings = trace_settings
+        self.set_reference_visible(trace_settings is None and not any(
+            record["kind"] == "outline" for record in records))
         self.size_px = tuple(size)
         self.history.clear()
         self.redo_history.clear()
@@ -958,14 +991,20 @@ class DrawingWindow(QMainWindow):
         return {"threshold": self.threshold.value(), "min_area": self.detail.value(),
                 "invert": self.invert.isChecked()}
 
+    def set_reference_visible(self, visible):
+        was_blocked = self.reference.blockSignals(True)
+        self.reference.setChecked(visible)
+        self.reference.blockSignals(was_blocked)
+
     def vectorize(self):
         outlines = self.trace_source()
         if not outlines:
             return False
         self.remember()
         self.trace_settings = self.current_trace_settings()
-        self.records = [{"id": uuid4().hex, **outline} for outline in outlines] + [
+        self.records = [{"id": uuid4().hex, **outline} for outline in individual(outlines)] + [
             record for record in self.records if record["kind"] != "outline"]
+        self.set_reference_visible(False)
         self.board.scene().clearSelection()
         self.refresh()
         return True
@@ -1000,14 +1039,16 @@ class DrawingWindow(QMainWindow):
             self.statusBar().showMessage("Wait for the active analysis to finish.", 5000)
             return
         if not any(r["kind"] in ("ink","outline") for r in self.records):
+            if self.trace_settings is not None:
+                self.statusBar().showMessage("Draw or trace ink before constructing the circuit.", 5000)
+                return
             if not self.vectorize():
                 return
         if any(r["kind"]=="component" and r.get("review") not in ("rejected","superseded")
                for r in self.records):
             self.start_construction()
         else:
-            use_source=not self.source.isNull() and not any(r["kind"]=="ink" for r in self.records)
-            self.run_detection("import" if use_source else "canvas", on_result=self.construct_after_detection)
+            self.run_detection("canvas", on_result=self.construct_after_detection)
 
     def construct_after_detection(self, run):
         if self.accept_detections(run):
