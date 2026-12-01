@@ -855,3 +855,12 @@ entries for substantive historical mistakes.
     pan, palm rejection, pen ink and simulated pen-button erasing. Apple
     Pencil and S Pen hardware were outside this verification.
     Delivery: standalone Studio changes are local.
+
+2026-12-01 — Standalone Studio finger navigation correction
+    Added direct touch handling for Pencil only and Pan. Broad finger
+    contacts can navigate while ink still uses palm filtering. Pinching
+    can span the page and margin. Drawing data and pairing are unchanged.
+    Verification: paired Chromium checks passed for pinch and one-finger
+    pan with broad contacts, plus pen and palm rejection regressions.
+    Physical iPad Safari was outside this verification.
+    Delivery: standalone Studio changes are local.
