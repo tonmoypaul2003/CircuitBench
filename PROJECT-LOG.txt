@@ -889,3 +889,12 @@ entries for substantive historical mistakes.
     and versioned Windows executables match by SHA-256.
     Delivery: Desktop source for GitHub main. Studio source and both
     Windows executables are local.
+
+2026-12-01 — Standalone Studio reusable paired-canvas URL
+    Fixed the sharing port and retained the local pairing token and
+    preferred address across Studio restarts. Bookmarks work while the
+    desktop LAN address stays the same. Existing session links must be
+    replaced once. Drawing and annotation files require no migration.
+    Verification: restarted sharing through separate Studio instances
+    and checked URL reuse, fresh state and single-device authorization.
+    Delivery: standalone Studio changes are local.
