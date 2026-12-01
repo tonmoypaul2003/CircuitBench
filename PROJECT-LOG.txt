@@ -834,3 +834,14 @@ entries for substantive historical mistakes.
     and straightedge checks passed. Physical iPad input was not tested.
     Delivery: standalone Studio changes are local. This entry records them
     in the CircuitBench source timeline.
+
+2026-12-01 — Standalone Studio paired web canvas for iPad
+    Reworked the browser canvas around a compact touch toolbar and quick
+    pen color and width controls. Moved file, circuit, and view controls
+    into panels and added a Fit width option for closer drawing.
+    Existing drawing files and desktop pairing require no migration.
+    Verification: paired Chromium checks passed at emulated landscape,
+    portrait and narrow split-view sizes, including panels, zoom, Pencil
+    priority and ink synchronization. Inspected the landscape rendering.
+    Physical Safari testing was outside this verification.
+    Delivery: standalone Studio changes are local.
