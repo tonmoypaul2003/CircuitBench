@@ -1,5 +1,10 @@
 # CircuitBench releases
 
+## 0.6.5 beta
+
+- Added schematic and Simulation shortcuts, including Space to run from the canvas and Space to pin in the active subplot.
+- **Help → Keyboard shortcuts** and **F1** list both sets. Plot shortcuts preserve typing in expression fields.
+
 ## 0.6.4 beta
 
 - The **Results** view groups Table, Text, Clear, Copy selected, and Export CSV on one row. Table actions appear in Table view.

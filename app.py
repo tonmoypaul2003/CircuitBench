@@ -8,7 +8,7 @@ import sys
 import tempfile
 
 from PyQt6.QtCore import QEvent, QSignalBlocker, QItemSelectionModel, QPointF, QProcess, QSettings, QTimer, Qt, QUrl
-from PyQt6.QtGui import QAction, QActionGroup, QColor, QDesktopServices, QFontDatabase, QIcon, QKeySequence
+from PyQt6.QtGui import QAction, QActionGroup, QColor, QDesktopServices, QFontDatabase, QIcon, QKeySequence, QShortcut
 from PyQt6.QtWidgets import (
     QApplication, QCheckBox, QColorDialog, QComboBox, QDialog, QDialogButtonBox, QDockWidget, QFileDialog,
     QFormLayout, QGroupBox, QInputDialog, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMainWindow, QAbstractItemView,
@@ -22,6 +22,7 @@ from circuit import (GENERIC_MODELS, Profile, Project, SOURCE_DEFAULTS, COMPONEN
                      diode_model, example, marker_node, netlist, number, on_wire, part_parameters, source_tokens,
                      source_value, translate_selection, reusable_subcircuit)
 from inspector import SourcePreview
+from keyboard_commands import SCHEMATIC_KEYS, apply_shortcuts, install_plot_shortcuts, show_shortcut_reference
 from engineering_table import EngineeringTable
 from plotting import PlotReportPage, ToolbarGroups, Waveform
 from qucs_library import import_diodes
@@ -30,7 +31,7 @@ from spice_library import MODEL_PORTS, read_library
 from subcircuit_designer import SubcircuitDesigner
 
 
-VERSION = "0.6.4-beta"
+VERSION = "0.6.5-beta"
 
 RUNTIME = Path(__file__).resolve().parent / "runtime"
 BUNDLED_SOLVER = RUNTIME / "ngspice" / "bin" / "ngspice_con.exe"
@@ -148,8 +149,9 @@ class Editor(QMainWindow):
             self.mode_actions[mode] = action
             draw.addAction(action)
         drawing_tools.addAction(self.action(draw, "Part…", "P", self.focus_library))
-        self.action(drawing_tools, "Ground", "", lambda: self.set_mode("G"))
-        self.action(drawing_tools, "Label", "", lambda: self.set_mode("N"))
+        for title, kind, shortcut in (("Ground", "G", "ground"), ("Label", "N", "label")):
+            action = self.action(drawing_tools, title, shortcut, lambda kind=kind: self.set_mode(kind))
+            draw.addAction(action)
         draw_buttons = [drawing_tools.widgetForAction(action) for action in drawing_tools.actions()]
         width = max(button.sizeHint().width() for button in draw_buttons)
         height = max(button.sizeHint().height() for button in draw_buttons)
@@ -157,7 +159,7 @@ class Editor(QMainWindow):
             button.setFixedSize(width,height)
         imports = self.menuBar().addMenu("&Import")
         if not editorial_only:
-            drawing = self.action(imports, "Handwritten circuit…", "Ctrl+Shift+H", self.open_handwritten)
+            drawing = self.action(imports, "Handwritten circuit…", "handwriting", self.toggle_handwritten)
             tools.addAction(drawing)
         self.action(imports, "Import model libraries…", "", self.open_library)
         self.action(draw, "Build reusable subcircuit…", "", self.build_reusable_subcircuit)
@@ -171,9 +173,9 @@ class Editor(QMainWindow):
         self.action(tools, "Rotate", "", self.rotate)
         from analysis_setup import setup, export_canvas, annotation
         analysis = self.menuBar().addMenu("&Analysis")
-        self.action(analysis,"Analysis setup…","",lambda: setup(self))
+        analysis_setup_action = self.action(analysis,"Analysis setup…","analysis",lambda: setup(self))
         self.action(exports,"Schematic diagram…","",lambda: export_canvas(self))
-        self.action(draw,"Text annotation…","",lambda: annotation(self))
+        self.action(draw,"Text annotation…","annotation",lambda: annotation(self))
         view = self.menuBar().addMenu("&View")
         dots = view.addAction("Canvas dots")
         dots.setCheckable(True)
@@ -182,7 +184,7 @@ class Editor(QMainWindow):
             self.show_dots = enabled
             self.canvas.update()
         dots.toggled.connect(toggle_dots)
-        view.addAction(self.action(tools, "Fit schematic", "F", self.fit_view))
+        view.addAction(self.action(tools, "Fit schematic", "fit", self.fit_view))
         self.action(view, "Reset zoom", "", self.reset_view)
         theme_menu = view.addMenu("Theme")
         self.theme_settings = QSettings("CircuitBench", "CircuitBench")
@@ -196,11 +198,11 @@ class Editor(QMainWindow):
         self.action(theme_menu,"Reset accent color","",self.reset_accent_color)
         self.set_theme(self.theme_settings.value("theme", "System"))
         tools.addSeparator()
-        self.action(tools, "Analysis setup…", "", lambda: setup(self))
-        self.action(tools, "Netlist", "", self.preview)
-        self.run_action = self.action(tools, "Run", "F5", self.run)
+        tools.addAction(analysis_setup_action)
+        self.action(tools, "Netlist", "netlist", self.preview)
+        self.run_action = self.action(tools, "Run", "run", self.run)
         tools.widgetForAction(self.run_action).setObjectName("runButton")
-        self.cancel_action = self.action(tools, "Cancel run", "", self.cancel)
+        self.cancel_action = self.action(tools, "Cancel run", "cancel", self.cancel)
         self.cancel_action.setEnabled(False)
         simulation = self.menuBar().addMenu("&Simulation")
         self.action(simulation, "New profile…", "", self.new_profile)
@@ -208,7 +210,7 @@ class Editor(QMainWindow):
         self.action(simulation, "Remove active profile", "", self.remove_profile)
         simulation.addSeparator()
         self.action(simulation, "Choose ngspice executable…", "", self.choose_solver)
-        self.action(simulation, "Session History…", "", self.open_run_history)
+        self.action(simulation, "Session History…", "history", self.open_run_history)
         self.action(simulation, "Show plot", "F6", self.open_plots)
         self.action(imports, "Open saved waveform…", "", self.open_waveform)
         self.action(exports, "CSV data…", "", self.export_waveform)
@@ -219,9 +221,9 @@ class Editor(QMainWindow):
         from design_studies import install_design_tools
         install_design_tools(self,edit,simulation)
         markers = self.menuBar().addMenu("&Markers")
-        for mode, title, key in (("Mark V", "Voltage", "Ctrl+M"),
-                                 ("Mark VD", "Differential voltage", "Ctrl+Shift+M"),
-                                 ("Mark I", "Current into pin", "Ctrl+Alt+I"), ("Mark P","Power into component","Ctrl+Alt+P")):
+        for mode, title, key in (("Mark V", "Voltage", "voltage"),
+                                 ("Mark VD", "Differential voltage", "differential"),
+                                 ("Mark I", "Current into pin", "current"), ("Mark P","Power into component","power")):
             self.action(markers, title, key, lambda mode=mode: self.set_mode(mode))
         markers.addSeparator()
         show = self.action(markers, "Show markers", "", self.toggle_markers)
@@ -230,6 +232,7 @@ class Editor(QMainWindow):
         self.action(markers, "Remove last marker", "", self.remove_last_marker)
         self.action(markers, "Clear all markers", "", self.clear_markers)
         help_menu = self.menuBar().addMenu("&Help")
+        self.action(help_menu, "Keyboard shortcuts…", "F1", lambda: show_shortcut_reference(self))
         self.action(help_menu, "About CircuitBench…", "", self.show_about)
 
         library = QWidget()
@@ -390,10 +393,8 @@ class Editor(QMainWindow):
         self.plot_window.setWindowFlag(Qt.WindowType.WindowMinimizeButtonHint, True)
         self.plot_window.setWindowFlag(Qt.WindowType.WindowContextHelpButtonHint, False)
         self.plot_window.resize(1060, 670)
-        schematic_shortcut = QAction("Return to schematic",self.plot_window)
-        schematic_shortcut.setShortcuts(["F6","Shift+F6"])
-        schematic_shortcut.triggered.connect(self.return_to_schematic)
-        self.plot_window.addAction(schematic_shortcut)
+        plot_help = QShortcut(QKeySequence("F1"), self.plot_window)
+        plot_help.activated.connect(lambda: show_shortcut_reference(self.plot_window, simulation=True))
         plots_layout = QVBoxLayout(self.plot_window)
         button = QPushButton("Add plot page")
         button.clicked.connect(self.duplicate_plot_page)
@@ -420,6 +421,7 @@ class Editor(QMainWindow):
         self.plot_pages = QTabWidget()
         self.plot_pages.setTabsClosable(True)
         self.plot_pages.currentChanged.connect(self.sync_plot_page_tools)
+        install_plot_shortcuts(self.plot_window, self.plot_pages, self.run_plot_command)
         self.plot_pages.tabCloseRequested.connect(self.close_plot_page)
         self.plot_pages.tabBarDoubleClicked.connect(self.rename_plot_page)
         plots_layout.addWidget(self.plot_pages,1)
@@ -450,7 +452,9 @@ class Editor(QMainWindow):
         self.bias_action.setCheckable(True)
         self.bias_action.setChecked(True)
         tools.addAction(self.bias_action)
+        apply_shortcuts(self.bias_action, SCHEMATIC_KEYS["readings"])
         self.flow_action = QAction("Show current flow", self, checkable=True)
+        apply_shortcuts(self.flow_action, SCHEMATIC_KEYS["flow"])
         self.flow_action.setToolTip("Animate measured operating-point current at component terminals")
         self.flow_action.toggled.connect(self.update_current_flow)
         simulation.addAction(self.flow_action)
@@ -483,6 +487,7 @@ class Editor(QMainWindow):
         self.select(None)
         self.refresh()
         self.set_mode("Select")
+        self.canvas.setFocus()
         self.apply_theme()
         QApplication.styleHints().colorSchemeChanged.connect(self.apply_theme)
         if editorial_only:
@@ -875,8 +880,25 @@ class Editor(QMainWindow):
         if title in icons:
             action.setIcon(self.style().standardIcon(getattr(QStyle.StandardPixmap,icons[title])))
             action.setIconVisibleInMenu(True)
-        if key:
+        if key in SCHEMATIC_KEYS:
+            apply_shortcuts(action, SCHEMATIC_KEYS[key])
+        elif key:
             action.setShortcut(key)
+            action.setAutoRepeat(False)
+        # Single-letter, Space and Escape commands apply to schematic editing.
+        if key in ("fit", "ground", "label", "voltage", "analysis", "run", "annotation",
+                   "F", "R", "P", "W", "J", "Esc", "Del"):
+            self.canvas.addAction(action)
+            action.setShortcutContext(Qt.ShortcutContext.WidgetShortcut)
+            if key in ("run", "voltage"):
+                canonical = "F5" if key == "run" else "Ctrl+M"
+                action.setShortcuts(action.shortcuts()[:1])
+                alias = QAction(self)
+                alias.setShortcut(QKeySequence(canonical))
+                alias.setAutoRepeat(False)
+                alias.triggered.connect(action.trigger)
+                action.changed.connect(lambda: alias.setEnabled(action.isEnabled() and action.isVisible()))
+                self.addAction(alias)
         action.triggered.connect(lambda checked=False: callback())
         menu.addAction(action)
         return action
@@ -1900,6 +1922,12 @@ class Editor(QMainWindow):
         self.reset_view()
         self.refresh()
 
+    def toggle_handwritten(self):
+        if self.handwriting_window is not None and self.handwriting_window.isVisible():
+            self.handwriting_window.close()
+        else:
+            self.open_handwritten()
+
     def open_handwritten(self):
         if self.process is not None:
             self.statusBar().showMessage("Wait for the current simulation to finish.", 5000)
@@ -1909,6 +1937,9 @@ class Editor(QMainWindow):
             window=DrawingWindow(self,lambda:Editor(editorial_only=True))
             self.handwriting_window=window
             window.destroyed.connect(self.clear_handwriting_window)
+            close_shortcut = QShortcut(QKeySequence("Ctrl+H"), window)
+            close_shortcut.setAutoRepeat(False)
+            close_shortcut.activated.connect(window.close)
         self.handwriting_window.show()
         self.handwriting_window.raise_()
         self.handwriting_window.activateWindow()
@@ -2467,6 +2498,34 @@ class Editor(QMainWindow):
         self.plot_window.show()
         self.plot_window.raise_()
         self.plot_window.activateWindow()
+        page = self.plot_pages.currentWidget()
+        if isinstance(page, PlotReportPage):
+            page.wave.setFocus()
+        else:
+            self.plot_pages.setFocus()
+
+    def run_plot_command(self, command):
+        if command == "return":
+            self.return_to_schematic()
+            return
+        tabs = self.plot_pages
+        index = tabs.currentIndex()
+        if command == "add_page":
+            self.duplicate_plot_page()
+        elif command == "close_page":
+            self.close_plot_page(index)
+        elif command in ("next_page", "previous_page") and tabs.count():
+            step = 1 if command == "next_page" else -1
+            tabs.setCurrentIndex((index + step) % tabs.count())
+        else:
+            page = tabs.currentWidget()
+            if not isinstance(page, PlotReportPage):
+                return
+            page.run_keyboard_command(command)
+            return
+        page = tabs.currentWidget()
+        if isinstance(page, PlotReportPage):
+            page.wave.setFocus()
 
     def sync_plot_page_tools(self,index):
         page = self.plot_pages.widget(index)

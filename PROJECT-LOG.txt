@@ -1000,3 +1000,75 @@ entries for substantive historical mistakes.
     passed. Root and versioned executables matched by SHA-256 and remain
     local. The build verification record includes the executable path and hash.
     Delivery: source and verification pushed to GitHub main.
+
+2026-12-05 — Desktop v0.6.5 beta keyboard workflows
+    Added scoped schematic and active-subplot commands plus an F1 reference.
+    Existing F5 Run and legacy measurement shortcuts remain available.
+    Single keys respect text editors and native button activation. There are
+    no schematic or saved-run format changes.
+    Schematic shortcuts:
+      F / Shift+F — Fit schematic
+      G — Place ground
+      L — Place net label
+      M / Ctrl+M — Place voltage marker
+      Ctrl+Shift+M — Place differential voltage marker
+      Ctrl+I / Ctrl+Alt+I — Place current marker
+      Ctrl+P / Ctrl+Alt+P — Place power marker
+      A — Analysis setup
+      Space / F5 — Run simulation
+      Shift+F5 — Cancel active simulation
+      Ctrl+H / Ctrl+Shift+H — Open or close handwritten circuit window
+      F6 — Open Simulation window
+      Ctrl+L — Preview netlist
+      Esc — Select / cancel drawing mode
+      W — Draw wire
+      J — Place junction
+      P — Find component
+      R — Rotate selected part
+      Delete — Delete selection
+      Shift+T — Add text annotation
+      Alt+Return — Edit selection properties
+      Ctrl+Shift+R — Toggle schematic readings
+      Ctrl+Shift+F — Toggle operating-point current flow
+      Ctrl+Shift+Y — Open Session History
+      Ctrl+N — New schematic
+      Ctrl+O — Open schematic
+      Ctrl+S — Save schematic
+      Ctrl+Shift+S — Save schematic as
+      Ctrl+Z — Undo
+      Ctrl+Y — Redo
+      Arrow keys — Move selection
+      F1 — Keyboard shortcut reference
+    Simulation shortcuts:
+      F / Shift+F — Fit axes
+      C — Toggle cursor
+      G — Toggle grid
+      T — Add trace
+      Space — Pin the cursor point
+      Ctrl+Space — Set or clear A
+      Ctrl+Shift+Space — Arm or clear B
+      Shift+C — Cursor setup
+      L — Axis limits
+      P — Manage pinned points
+      I — Find intersections
+      Esc — Clear cursor readings
+      + / = — Zoom in
+      - — Zoom out
+      Ctrl+Shift+N — Add subplot
+      Shift+F11 — Toggle focused subplot
+      Alt+Down — Select next subplot
+      Alt+Up — Select previous subplot
+      Ctrl+N — Add plot page
+      Ctrl+W — Close plot page
+      Ctrl+Tab — Select next plot page
+      Ctrl+Shift+Tab — Select previous plot page
+      Ctrl+E — Focus expression input
+      Ctrl+Shift+E — Export active plot
+      F6 / Shift+F6 — Return to schematic
+      Left / Right — Step the live cursor, A, or B
+      F1 — Keyboard shortcut reference
+    Verification: 80 source tests passed. Regression tests cover active
+    subplot routing, expression input isolation and the handwriting toggle.
+    Focused checks also exercised marker keys, Space and F5 for Run, plot
+    cursor and grid toggles, pinning, Set A/B, and return to schematic.
+    Delivery: source prepared for GitHub main. Windows verification follows.

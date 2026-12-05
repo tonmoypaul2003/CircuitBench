@@ -21,6 +21,39 @@ except ModuleNotFoundError as error:
 
 @unittest.skipUnless(QApplication, "Install PyQt6 to run GUI tests")
 class GuiTests(unittest.TestCase):
+    def test_plot_shortcuts_target_active_subplot_and_preserve_text_input(self):
+        editor = self.window
+        page = editor.add_plot_page(Plot("Transient", ["time", "v(out)"], ["time", "voltage"],
+                                         [[0, 0], [1, 2], [2, 0]]), None, [1])
+        page.add_subplot([1])
+        editor.open_plots()
+        self.application.processEvents()
+        first, second = page.subplots
+        QTest.keyClick(second.wave, Qt.Key.Key_G)
+        self.assertTrue(first.wave.grid_visible)
+        self.assertFalse(second.wave.grid_visible)
+        QTest.keyClick(second.wave, Qt.Key.Key_E, Qt.KeyboardModifier.ControlModifier)
+        self.assertTrue(page.expression.hasFocus())
+        QTest.keyClicks(page.expression, "g c")
+        self.assertEqual(page.expression.text(), "g c")
+        self.assertFalse(second.wave.grid_visible)
+        self.assertTrue(second.wave.cursor_enabled)
+
+    def test_handwriting_shortcut_can_close_the_window_it_opens(self):
+        editor = self.window
+        editor.show()
+        editor.activateWindow()
+        editor.canvas.setFocus()
+        self.application.processEvents()
+        QTest.keyClick(editor.canvas, Qt.Key.Key_H, Qt.KeyboardModifier.ControlModifier)
+        self.application.processEvents()
+        drawing = editor.handwriting_window
+        self.assertIsNotNone(drawing)
+        self.assertTrue(drawing.isVisible())
+        QTest.keyClick(drawing.focusWidget() or drawing, Qt.Key.Key_H, Qt.KeyboardModifier.ControlModifier)
+        self.application.processEvents()
+        self.assertTrue(editor.handwriting_window is None or not drawing.isVisible())
+
     def test_study_forms_select_temperature_without_code(self):
         from unittest.mock import patch
         from PyQt6.QtWidgets import QDialog, QDialogButtonBox, QLineEdit, QPlainTextEdit

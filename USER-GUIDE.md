@@ -4,6 +4,79 @@
 
 [Download for Windows x64](https://github.com/tonmoypaul2003/CircuitBench/releases/download/v0.5.3-beta/CircuitBench.exe) · [Release notes](https://github.com/tonmoypaul2003/CircuitBench/releases/tag/v0.5.3-beta)
 
+## Desktop v0.6.5 beta
+
+Open **Help → Keyboard shortcuts** or press **F1** for the in-app reference. Click the canvas to use schematic drawing shortcuts. Plot controls apply to the active subplot. When typing in an input field, ordinary keys remain available for editing.
+
+### Schematic shortcuts
+
+| Shortcut | Action |
+|---|---|
+| `F` / `Shift+F` | Fit schematic |
+| `G` | Place ground |
+| `L` | Place net label |
+| `M` / `Ctrl+M` | Place voltage marker |
+| `Ctrl+Shift+M` | Place differential voltage marker |
+| `Ctrl+I` / `Ctrl+Alt+I` | Place current marker |
+| `Ctrl+P` / `Ctrl+Alt+P` | Place power marker |
+| `A` | Analysis setup |
+| `Space` / `F5` | Run simulation |
+| `Shift+F5` | Cancel active simulation |
+| `Ctrl+H` / `Ctrl+Shift+H` | Open or close handwritten circuit window |
+| `F6` | Open Simulation window |
+| `Ctrl+L` | Preview netlist |
+| `Esc` | Select / cancel drawing mode |
+| `W` | Draw wire |
+| `J` | Place junction |
+| `P` | Find component |
+| `R` | Rotate selected part |
+| `Delete` | Delete selection |
+| `Shift+T` | Add text annotation |
+| `Alt+Return` | Edit selection properties |
+| `Ctrl+Shift+R` | Toggle schematic readings |
+| `Ctrl+Shift+F` | Toggle operating-point current flow |
+| `Ctrl+Shift+Y` | Open Session History |
+| `Ctrl+N` | New schematic |
+| `Ctrl+O` | Open schematic |
+| `Ctrl+S` | Save schematic |
+| `Ctrl+Shift+S` | Save schematic as |
+| `Ctrl+Z` | Undo |
+| `Ctrl+Y` | Redo |
+| `Arrow keys` | Move selected items |
+| `F1` | Shortcut reference |
+
+### Simulation shortcuts
+
+| Shortcut | Action |
+|---|---|
+| `F` / `Shift+F` | Fit axes |
+| `C` | Toggle cursor |
+| `G` | Toggle grid |
+| `T` | Add trace |
+| `Space` | Pin the cursor point |
+| `Ctrl+Space` | Set or clear A |
+| `Ctrl+Shift+Space` | Arm or clear B |
+| `Shift+C` | Cursor setup |
+| `L` | Axis limits |
+| `P` | Manage pinned points |
+| `I` | Find intersections |
+| `Esc` | Clear cursor readings |
+| `+` / `=` | Zoom in |
+| `-` | Zoom out |
+| `Ctrl+Shift+N` | Add subplot |
+| `Shift+F11` | Toggle focused subplot |
+| `Alt+Down` | Select next subplot |
+| `Alt+Up` | Select previous subplot |
+| `Ctrl+N` | Add plot page |
+| `Ctrl+W` | Close plot page |
+| `Ctrl+Tab` | Select next plot page |
+| `Ctrl+Shift+Tab` | Select previous plot page |
+| `Ctrl+E` | Focus expression input |
+| `Ctrl+Shift+E` | Export active plot |
+| `F6` / `Shift+F6` | Return to schematic |
+| `Left / Right` | Step the live cursor, A, or B |
+| `F1` | Shortcut reference |
+
 ## Desktop v0.6.4 beta
 
 - The **Results** view groups Table, Text, Clear, Copy selected, and Export CSV on one row. Table actions appear in Table view.

@@ -4,6 +4,8 @@ import re
 from pathlib import Path
 
 from PyQt6.QtCore import QIODevice, QPointF, QRectF, QSaveFile, QSize, Qt, pyqtSignal
+from keyboard_commands import PLOT_KEYS
+
 from PyQt6.QtGui import QColor, QImage, QPageSize, QShortcut, QKeySequence, QPainter, QPainterPath, QPdfWriter, QPen, QPolygonF
 from PyQt6.QtWidgets import (QApplication, QAbstractItemView, QColorDialog, QComboBox, QDialog, QDialogButtonBox, QFileDialog,
                              QBoxLayout, QCheckBox, QDoubleSpinBox, QFormLayout, QGridLayout, QHBoxLayout, QInputDialog, QLabel, QLineEdit,
@@ -799,6 +801,21 @@ class PlotPage(QWidget):
         pin_tools.addStretch()
         right_layout.addLayout(pin_tools)
         tool_layout.addWidget(ToolbarGroups(left_tools,right_tools))
+        self.keyboard_actions = {
+            "fit": fit.click, "cursor": self.cursor_button.click, "grid": self.grid_button.click,
+            "trace": add.click, "pin": self.auto_pin_button.click, "cursor_a": anchor.click,
+            "cursor_b": set_b.click, "setup": precise.click, "limits": self.limits_button.click,
+            "pins": manage.click, "intersections": crossing.click,
+        }
+        for name, button in (
+            ("fit", fit), ("cursor", self.cursor_button), ("grid", self.grid_button),
+            ("trace", add), ("pin", self.auto_pin_button), ("cursor_a", anchor),
+            ("cursor_b", set_b), ("setup", precise), ("limits", self.limits_button),
+            ("pins", manage), ("intersections", crossing),
+        ):
+            label, keys = PLOT_KEYS[name]
+            button.setToolTip(f"{button.toolTip() or label} ({' / '.join(keys)})")
+
         content = QHBoxLayout()
         content.addWidget(self.traces)
         chart = QGridLayout()
@@ -868,6 +885,20 @@ class PlotPage(QWidget):
         if visible:
             self.traces.setCurrentItem(item)
         self.update_plot()
+
+    def run_keyboard_command(self, command):
+        if command == "clear_cursor":
+            self.wave.reference = self.wave.fixed_b = None
+            self.wave.b_active = False
+            self.wave.clear_cursor()
+        elif command == "zoom_in":
+            self.zoom_in_button.click()
+        elif command == "zoom_out":
+            self.zoom_out_button.click()
+        elif command in self.keyboard_actions:
+            if command in ("cursor_a", "cursor_b", "setup") and not self.cursor_button.isEnabled():
+                return
+            self.keyboard_actions[command]()
 
     def update_pin_button(self):
         self.auto_pin_button.setEnabled(self.wave.cursor is not None
@@ -1510,6 +1541,24 @@ class PlotReportPage(QWidget):
         self.add_subplot(selected)
         for button in self.findChildren(QPushButton):
             button.setAutoDefault(False)
+
+    def run_keyboard_command(self, command):
+        if command == "add_subplot":
+            self.add_subplot()
+        elif command == "focus_subplot":
+            self.focus_plot.toggle()
+        elif command in ("next_subplot", "previous_subplot") and self.subplots:
+            step = 1 if command == "next_subplot" else -1
+            self.active.setCurrentIndex((self.active.currentIndex() + step) % len(self.subplots))
+        elif command == "expression":
+            self.expression.setFocus()
+            return
+        elif command == "export":
+            self.choose_export(False)
+        elif self.subplots:
+            self.subplots[self.active.currentIndex()].run_keyboard_command(command)
+        if self.subplots:
+            self.wave.setFocus()
 
     def show_notice(self, message, action, callback):
         self.notice_text.setText(message)
