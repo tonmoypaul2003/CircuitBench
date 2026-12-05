@@ -21,6 +21,45 @@ except ModuleNotFoundError as error:
 
 @unittest.skipUnless(QApplication, "Install PyQt6 to run GUI tests")
 class GuiTests(unittest.TestCase):
+    def test_escape_cancels_placement_from_ribbon_focus(self):
+        from PyQt6.QtWidgets import QToolButton
+        editor = self.window
+        editor.show()
+        editor.activateWindow()
+        self.application.processEvents()
+        for name, mode in (("Ground", "G"), ("Label", "N"), ("Wire", "Wire"), ("Junction", "Junction")):
+            button = next(control for control in editor.workspace_ribbon.findChildren(QToolButton)
+                          if control.defaultAction() and control.defaultAction().text() == name)
+            button.setFocus()
+            QTest.mouseClick(button, Qt.MouseButton.LeftButton, pos=button.rect().center())
+            self.assertEqual(editor.mode, mode)
+            QTest.keyClick(self.application.focusWidget(), Qt.Key.Key_Escape)
+            self.assertEqual(editor.mode, "Select")
+
+    def test_annotation_is_created_and_edited_in_place(self):
+        from PyQt6.QtCore import QPointF
+        from analysis_setup import annotation
+        editor = self.window
+        editor.show()
+        editor.activateWindow()
+        self.application.processEvents()
+        canvas = editor.canvas
+        point = canvas.origin().toPoint()
+        anchor = canvas.grid(QPointF(point))
+        annotation(editor)
+        QTest.mouseClick(canvas, Qt.MouseButton.LeftButton, pos=point)
+        self.assertEqual(editor.project.annotations, [])
+        QTest.keyClicks(canvas.annotation_editor, "Filter")
+        QTest.keyClick(canvas.annotation_editor, Qt.Key.Key_Return)
+        self.assertEqual(editor.project.annotations, [[*anchor, "Filter"]])
+        QTest.mouseDClick(canvas, Qt.MouseButton.LeftButton, pos=point + QPoint(4, -4))
+        self.assertEqual(canvas.annotation_editor.text(), "Filter")
+        QTest.keyClicks(canvas.annotation_editor, "Discarded")
+        QTest.keyClick(canvas.annotation_editor, Qt.Key.Key_Escape)
+        self.assertEqual(editor.project.annotations, [[*anchor, "Filter"]])
+        self.assertIsNone(canvas.annotation_editor)
+        self.assertEqual(editor.mode, "Select")
+
     def test_workspace_ribbon_reuses_commands_and_restores_classic_tools(self):
         from PyQt6.QtGui import QAction
         from PyQt6.QtWidgets import QToolButton

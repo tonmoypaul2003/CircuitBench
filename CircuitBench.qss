@@ -84,3 +84,15 @@ QWidget#inspectorBody { background: @panel@; color: @ink@; }
 QWidget#inspectorBody QGroupBox { color: @ink@; }
 QWidget#inspectorBody QCheckBox { color: @ink@; }
 QFrame#workspaceGroup { background: @panel@; border: 0; border-right: 1px solid @line@; }
+
+QWidget#inspectorBody { background: @well@; }
+QWidget#inspectorSection { border-top: 1px solid @line@; }
+QToolButton#inspectorSectionHeader {
+    background: @well@; border: 1px solid transparent; border-radius: 4px;
+    text-align: left; padding: 6px 5px; font-weight: 600;
+}
+QToolButton#inspectorSectionHeader:hover { background: @hover@; }
+QToolButton#inspectorSectionHeader:focus { border-color: @focus@; }
+QWidget#inspectorSectionBody { background: @well@; }
+QLabel#inspectorHint { color: @mute@; padding: 3px 0 7px; }
+QLineEdit#inlineAnnotation { border: 1px solid @focus@; background: @well@; }

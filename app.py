@@ -22,6 +22,7 @@ from circuit import (GENERIC_MODELS, Profile, Project, SOURCE_DEFAULTS, COMPONEN
                      diode_model, example, marker_node, netlist, number, on_wire, part_parameters, source_tokens,
                      source_value, translate_selection, reusable_subcircuit)
 from inspector import SourcePreview
+from inspector_section import InspectorSection
 from keyboard_commands import SCHEMATIC_KEYS, apply_shortcuts, install_plot_shortcuts, show_shortcut_reference
 from engineering_table import EngineeringTable
 from plotting import PlotReportPage, ToolbarGroups, Waveform
@@ -31,7 +32,7 @@ from spice_library import MODEL_PORTS, read_library
 from subcircuit_designer import SubcircuitDesigner
 
 
-VERSION = "0.6.6-beta"
+VERSION = "0.6.7-beta"
 
 RUNTIME = Path(__file__).resolve().parent / "runtime"
 BUNDLED_SOLVER = RUNTIME / "ngspice" / "bin" / "ngspice_con.exe"
@@ -143,7 +144,8 @@ class Editor(QMainWindow):
         self.action(edit, "Create or edit diode model…", "", self.edit_model)
         draw = self.menuBar().addMenu("&Draw")
         for mode, shortcut in (("Select", "Esc"), ("Wire", "W"), ("Junction", "J")):
-            action = self.action(drawing_tools, mode, shortcut, lambda mode=mode: self.set_mode(mode))
+            action = self.action(drawing_tools, mode, shortcut,
+                                 self.cancel_placement if mode == "Select" else lambda mode=mode: self.set_mode(mode))
             action.setCheckable(True)
             self.mode_group.addAction(action)
             self.mode_actions[mode] = action
@@ -268,23 +270,16 @@ class Editor(QMainWindow):
         self.inspector_symbol.setAccessibleName("Schematic symbol")
         self.inspector_symbol.hide()
         inspector_layout.addWidget(self.inspector_title)
-        parameters = QGroupBox("Parameters")
-        self.parameter_section = parameters
-        parameters.setCheckable(True)
-        parameters.toggled.connect(lambda visible: parameter_fields.setVisible(visible))
-        parameter_layout = QVBoxLayout(parameters)
-        parameter_fields = QWidget()
-        parameter_layout.addWidget(parameter_fields)
-        form = QFormLayout(parameter_fields)
-        inspector_layout.addWidget(parameters)
-        appearance = QGroupBox("Appearance and placement")
-        appearance.setCheckable(True)
-        appearance_group = QVBoxLayout(appearance)
-        appearance_fields = QWidget()
-        appearance_group.addWidget(appearance_fields)
-        appearance.toggled.connect(appearance_fields.setVisible)
-        appearance_layout = QVBoxLayout(appearance_fields)
-        inspector_layout.addWidget(appearance)
+        self.inspector_hint = QLabel("Select a component, marker, or annotation to inspect it.")
+        self.inspector_hint.setObjectName("inspectorHint")
+        self.inspector_hint.setWordWrap(True)
+        inspector_layout.addWidget(self.inspector_hint)
+        self.parameter_section = InspectorSection("Parameters")
+        form = QFormLayout(self.parameter_section.body)
+        inspector_layout.addWidget(self.parameter_section)
+        self.appearance_section = InspectorSection("Appearance and placement")
+        appearance_layout = QVBoxLayout(self.appearance_section.body)
+        inspector_layout.addWidget(self.appearance_section)
         self.inspector_readings = QLabel()
         self.inspector_readings.setWordWrap(True)
         self.inspector_readings.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
@@ -292,11 +287,9 @@ class Editor(QMainWindow):
         self.inspector_summary.setWordWrap(True)
         self.inspector_summary.setStyleSheet("font-weight: 600")
         inspector_layout.insertWidget(1, self.inspector_summary)
-        self.reading_section = QGroupBox("Pin readings")
-        self.reading_section.setCheckable(True)
-        readout_layout = QVBoxLayout(self.reading_section)
+        self.reading_section = InspectorSection("Pin readings")
+        readout_layout = QVBoxLayout(self.reading_section.body)
         readout_layout.addWidget(self.inspector_readings)
-        self.reading_section.toggled.connect(self.inspector_readings.setVisible)
         inspector_layout.insertWidget(2, self.reading_section)
         self.source_panel = QWidget()
         self.source_panel_layout = QVBoxLayout(self.source_panel)
@@ -503,10 +496,15 @@ class Editor(QMainWindow):
                        self.output_dock, self.session_tree.parentWidget())
         panels = {dock.windowTitle(): dock.toggleViewAction() for dock in panel_docks}
         actions = {}
-        for surface in (tools, drawing_tools, view, *menus):
+        def collect(surface):
             for action in surface.actions():
                 if not action.isSeparator() and action.text():
                     actions.setdefault(action.text().replace("&", ""), action)
+                    if action.menu() is not None:
+                        collect(action.menu())
+
+        for surface in (tools, drawing_tools, view, *menus):
+            collect(surface)
         ribbon = WorkspaceRibbon(self, actions, panels)
         self.workspace_ribbon = ribbon
         self.addToolBar(Qt.ToolBarArea.TopToolBarArea, ribbon)
@@ -610,6 +608,8 @@ class Editor(QMainWindow):
         QApplication.instance().setProperty("circuitbenchDark", self.dark_theme)
         accent = self.theme_settings.value("accent_color","",type=str)
         apply_desktop_theme(self,self.dark_theme,accent)
+        if self.selected is not None:
+            self.inspector_symbol.setPixmap(self.canvas.symbol_thumbnail(self.selected))
         self.canvas.update()
 
     def eventFilter(self, watched, event):
@@ -735,7 +735,7 @@ class Editor(QMainWindow):
         self.inspector_summary.setVisible(bool(summary))
         self.inspector_readings.setText("\n".join(lines))
         self.reading_section.setVisible(bool(lines))
-        self.inspector_readings.setVisible(bool(lines) and self.reading_section.isChecked())
+        self.inspector_readings.setVisible(bool(lines))
 
     def toggle_live_dc(self, enabled):
         self.live_timer.stop()
@@ -921,7 +921,7 @@ class Editor(QMainWindow):
             action.setAutoRepeat(False)
         # Single-letter, Space and Escape commands apply to schematic editing.
         if key in ("fit", "ground", "label", "voltage", "analysis", "run", "annotation",
-                   "F", "R", "P", "W", "J", "Esc", "Del"):
+                   "F", "R", "P", "W", "J", "Del"):
             self.canvas.addAction(action)
             action.setShortcutContext(Qt.ShortcutContext.WidgetShortcut)
             if key in ("run", "voltage"):
@@ -1220,6 +1220,14 @@ class Editor(QMainWindow):
             self.plot_pages.setTabText(index, page.title + suffix)
         self.canvas.update()
 
+    def cancel_placement(self):
+        self.canvas.finish_annotation(save=False)
+        self.canvas.drag = None
+        self.canvas.label_drag = None
+        self.canvas.move_preview = None
+        self.set_mode("Select")
+        self.canvas.setFocus()
+
     def set_mode(self, mode):
         self.mode = mode
         self.placement_model = None
@@ -1228,11 +1236,12 @@ class Editor(QMainWindow):
         for key, action in self.mode_actions.items():
             action.setChecked(key == mode)
         self.canvas.begin = None
-        if mode in SYMBOLS:
+        if mode in SYMBOLS or mode == "Text":
             self.canvas.setCursor(Qt.CursorShape.CrossCursor)
         else:
             self.canvas.unsetCursor()
-        messages = {"Select": "Drag empty space to box-select · Shift-drag extends · drag a selection to move",
+        messages = {"Text": "Click the schematic and type. Enter to keep it, Escape to cancel.",
+                    "Select": "Drag empty space to box-select · Shift-drag extends · drag a selection to move",
                     "Mark V": "Click a wire or pin to mark its voltage relative to ground",
                     "Mark VD": "Click the positive wire or pin, then the negative wire or pin",
                     "Mark P": "Click a two-terminal component to measure power",
@@ -1267,18 +1276,14 @@ class Editor(QMainWindow):
         self.set_selection(parts, {wire} if wire is not None else set(), set())
 
     def set_selection(self, parts, wires, junctions, *, markers=None):
+        self.canvas.annotation_index = None
         self.selected_markers = markers if markers is not None else set()
         self.highlight_markers()
         self.selected_parts, self.selected_wires, self.selected_junctions = parts, wires, junctions
         count = len(parts)+len(wires)+len(junctions)+len(self.selected_markers)
         part = self.project.parts[next(iter(parts))] if count == 1 and parts else None
         self.selected = part
-        self.inspector_title.setText(
-            f"{part.ref} · {SYMBOLS[part.kind][0]}" if part else
-            "Marker" if self.selected_markers and count == 1 else
-            "Wire" if wires and count == 1 else
-            "Junction" if junctions and count == 1 else
-            f"{count} items selected" if count else "No selection")
+        self.update_inspector_heading()
         self.inspector_symbol.setVisible(part is not None)
         if part is not None:
             self.inspector_symbol.setPixmap(self.canvas.symbol_thumbnail(part))
@@ -1323,6 +1328,20 @@ class Editor(QMainWindow):
         self.value.setVisible(bool(part and part.kind != "G" and not is_source))
         self.value_caption.setVisible(bool(part and part.kind != "G" and not is_source))
         self.canvas.update()
+
+    def update_inspector_heading(self):
+        part = self.selected
+        count = sum(map(len, (self.selected_parts, self.selected_wires,
+                              self.selected_junctions, self.selected_markers)))
+        note = getattr(self.canvas, "annotation_index", None) is not None
+        self.inspector_title.setText(
+            f"{part.ref} · {SYMBOLS[part.kind][0]}" if part else
+            "Text annotation" if note else "Marker" if count == 1 and self.selected_markers else
+            "Wire" if count == 1 and self.selected_wires else
+            "Junction" if count == 1 and self.selected_junctions else
+            f"{count} items selected" if count else "No selection")
+        self.inspector_hint.setVisible(not (count or note))
+        self.appearance_section.setVisible(bool(part or note or self.selected_markers))
 
     def schematic_context_menu(self, point, position):
         canvas = self.canvas
@@ -1902,6 +1921,7 @@ class Editor(QMainWindow):
                         colors[f"text:{i-(i>index)}"] = v
             self.project.element_colors = colors
             self.canvas.annotation_index = None
+            self.update_inspector_heading()
             self.refresh()
             return
         if self.selected_parts or self.selected_wires or self.selected_junctions or self.selected_markers:

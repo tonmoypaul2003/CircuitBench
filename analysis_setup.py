@@ -208,10 +208,8 @@ def buttons(dialog,form):
 
 
 def annotation(editor):
-    text,ok = QInputDialog.getText(editor,"Text annotation","Text to place")
-    if ok and text.strip():
-        editor.pending_text = text.strip()
-        editor.statusBar().showMessage("Click the schematic to place the annotation")
+    editor.set_mode("Text")
+    editor.canvas.setFocus()
 
 
 def export_canvas(editor):

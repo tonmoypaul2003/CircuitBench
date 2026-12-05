@@ -1,6 +1,6 @@
 """Compact command ribbon for the desktop schematic workspace."""
 from PyQt6.QtCore import QSize, Qt
-from PyQt6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QScrollArea, QStackedWidget,
+from PyQt6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QSizePolicy, QScrollArea, QStackedWidget,
                              QTabBar, QToolBar, QToolButton, QVBoxLayout, QWidget)
 
 
@@ -18,20 +18,20 @@ class WorkspaceRibbon(QToolBar):
         layout.setSpacing(3)
         header = QHBoxLayout()
         header.setSpacing(4)
-        for name in ("New", "Open…", "Save", "Run"):
+        for name in ("New", "Open…", "Save", "Analysis setup…", "Netlist", "Run"):
             header.addWidget(self.command(actions[name], compact=True))
         self.tabs = QTabBar()
         self.tabs.setObjectName("workspaceTabs")
         self.tabs.setAccessibleName("Workspace commands")
         self.tabs.setExpanding(False)
         header.addWidget(self.tabs)
-        header.addStretch(1)
         self.analysis = QLabel()
         self.analysis.setObjectName("analysisMode")
         self.analysis.setTextFormat(Qt.TextFormat.PlainText)
         self.analysis.setMaximumWidth(280)
+        self.analysis.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         self.analysis.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        header.addWidget(self.analysis)
+        header.addWidget(self.analysis, 1)
         self.expand = QToolButton()
         self.expand.setText("Collapse")
         self.expand.setAccessibleName("Collapse or expand command ribbon")
@@ -51,15 +51,17 @@ class WorkspaceRibbon(QToolBar):
                 ("Library", ("Component library", "Inserted components")),
             )),
             ("Simulate", (
-                ("Setup", ("Analysis setup…", "Netlist")),
+                ("Setup", ("Analysis setup…", "Netlist", "Simulation options…")),
                 ("Run", ("Run", "Cancel run", "Show plot")),
                 ("Measurements", ("Voltage", "Differential voltage", "Current into pin", "Power into component")),
-                ("Results", ("Simulation output", "Session History…")),
+                ("Results", ("Simulation output", "Session History…", "Export simulation report")),
+                ("Studies", ("Automatic waveform measurements…", "Compare saved runs")),
             )),
             ("View", (
                 ("Canvas", ("Fit schematic", "Reset zoom", "Canvas dots")),
                 ("Readings", ("Show schematic readings", "Show current flow", "Live DC")),
-                ("Panels", ("Component library", "Inspector", "Simulation output", "Session Tree")),
+                ("Panels", ("Component library", "Inspector", "Inserted components", "Simulation output", "Session Tree")),
+                ("Appearance", ("Light", "Dark", "Accent color…")),
             )),
         )
         for tab, sections in groups:

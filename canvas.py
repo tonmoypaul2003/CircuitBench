@@ -2,8 +2,8 @@
 import math
 
 from PyQt6.QtCore import QPointF, QRectF, Qt
-from PyQt6.QtGui import QPolygonF, QColor, QPainter, QPen, QPixmap
-from PyQt6.QtWidgets import QApplication, QWidget
+from PyQt6.QtGui import QPolygonF, QColor, QFontMetrics, QPainter, QPen, QPixmap
+from PyQt6.QtWidgets import QApplication, QLineEdit, QWidget
 
 from circuit import schematic_bounds, MODELED_SYMBOLS, Part, COMPONENT_SYMBOLS as SYMBOLS, connectivity, on_wire, part_parameters, symbol_geometry
 from desktop_theme import desktop_colors
@@ -64,6 +64,9 @@ class Canvas(QWidget):
         self.setMouseTracking(True)
         self.flow_currents = ()
         self.flow_phase = 0.0
+        self.annotation_editor = None
+        self.annotation_draft = None
+        self.annotation_index = None
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
 
     def origin(self):
@@ -116,6 +119,8 @@ class Canvas(QWidget):
         painter.scale(self.cell, self.cell)
         project = self.editor.project
         for i,note in enumerate(project.annotations):
+            if self.annotation_draft is not None and i == self.annotation_draft[1]:
+                continue
             x,y,text = note[:3]
             style = note[3] if len(note)>3 else {}
             painter.save()
@@ -746,12 +751,6 @@ class Canvas(QWidget):
         self.setFocus()
         pos = event.position()
         point = self.grid(pos)
-        if getattr(self.editor,"pending_text",None) and event.button()==Qt.MouseButton.LeftButton:
-            self.editor.checkpoint()
-            self.editor.project.annotations.append([*point,self.editor.pending_text])
-            self.editor.pending_text = None
-            self.editor.refresh()
-            return
         self.pointer = point
         modifiers = event.modifiers()
         if (event.button() == Qt.MouseButton.MiddleButton
@@ -760,7 +759,7 @@ class Canvas(QWidget):
             return
         if event.button() == Qt.MouseButton.RightButton:
             if self.editor.mode != "Select":
-                self.editor.set_mode("Select")
+                self.editor.cancel_placement()
                 return
             menu = self.editor.schematic_context_menu(point, pos)
             menu.aboutToHide.connect(menu.deleteLater)
@@ -769,7 +768,11 @@ class Canvas(QWidget):
         if event.button() != Qt.MouseButton.LeftButton:
             return
         editor = self.editor
+        if editor.mode == "Text":
+            self.begin_annotation(point)
+            return
         self.annotation_index = None
+        editor.update_inspector_heading()
         if editor.mode=="Select":
             for key, hit in reversed(getattr(self,"label_hits",[])):
                 if key[1]>=0 and hit.contains(pos):
@@ -781,21 +784,15 @@ class Canvas(QWidget):
                     self.label_drag = key,pos,QPointF()
                     self.update()
                     return
-            for i,note in reversed(list(enumerate(editor.project.annotations))):
-                x,y,text = note[:3]
-                anchor = self.origin()+QPointF(x,y)*self.cell
-                from PyQt6.QtGui import QFontMetrics
-                font = self.font()
-                font.setPixelSize(note[3].get("size",12) if len(note)>3 else 12)
-                metrics = QFontMetrics(font)
-                if QRectF(anchor.x(),anchor.y()-metrics.ascent(),metrics.horizontalAdvance(text)+5,
-                          metrics.height()+3).contains(pos):
-                    editor.select(None)
-                    self.annotation_index = i
-                    editor.properties_dock.show()
-                    self.drag = ("annotation",point,(x,y))
-                    self.update()
-                    return
+            index = self.annotation_at(pos)
+            if index is not None:
+                editor.select(None)
+                self.annotation_index = index
+                editor.update_inspector_heading()
+                editor.properties_dock.show()
+                self.drag = ("annotation", point, tuple(editor.project.annotations[index][:2]))
+                self.update()
+                return
         if editor.mode.startswith("Mark "):
             editor.add_marker(point)
         elif editor.mode == "Wire":
@@ -867,12 +864,92 @@ class Canvas(QWidget):
         self.editor.coordinates.setText(f"X {self.pointer[0]}   Y {self.pointer[1]}")
         self.update()
 
+    def annotation_at(self, position):
+        for index, note in reversed(list(enumerate(self.editor.project.annotations))):
+            x, y, text = note[:3]
+            style = note[3] if len(note) > 3 else {}
+            anchor = self.origin() + QPointF(x, y) * self.cell
+            font = self.font()
+            font.setPixelSize(style.get("size", 12))
+            font.setBold(style.get("bold", False))
+            font.setItalic(style.get("italic", False))
+            metrics = QFontMetrics(font)
+            if QRectF(anchor.x(), anchor.y() - metrics.ascent(),
+                      metrics.horizontalAdvance(text) + 5, metrics.height() + 3).contains(position):
+                return index
+        return None
+
+    def begin_annotation(self, point, index=None):
+        self.finish_annotation(save=True)
+        self.editor.select(None)
+        self.annotation_index = index
+        self.annotation_draft = point, index
+        self.drag = None
+        self.editor.update_inspector_heading()
+        field = QLineEdit(self)
+        field.setObjectName("inlineAnnotation")
+        field.setAccessibleName("Schematic annotation text")
+        field.setPlaceholderText("Type annotation")
+        if index is not None:
+            field.setText(self.editor.project.annotations[index][2])
+        self.annotation_editor = field
+        field.textChanged.connect(self.position_annotation_editor)
+        field.editingFinished.connect(lambda: self.finish_annotation(save=True))
+        self.position_annotation_editor()
+        field.show()
+        field.setFocus()
+        field.selectAll()
+        self.update()
+
+    def position_annotation_editor(self):
+        field = self.annotation_editor
+        if field is None:
+            return
+        point, _ = self.annotation_draft
+        anchor = self.origin() + QPointF(*point) * self.cell
+        width = min(max(125, field.fontMetrics().horizontalAdvance(field.text()) + 32), max(125, self.width()))
+        height = field.sizeHint().height()
+        field.setGeometry(max(0, min(round(anchor.x()), self.width() - width)),
+                          max(0, min(round(anchor.y()) - height + 5, self.height() - height)),
+                          width, height)
+
+    def finish_annotation(self, save):
+        field = self.annotation_editor
+        if field is None:
+            return
+        point, index = self.annotation_draft
+        self.annotation_editor = self.annotation_draft = None
+        text = field.text().strip()
+        field.hide()
+        field.deleteLater()
+        project = self.editor.project
+        if save and text and (index is None or project.annotations[index][2] != text):
+            self.editor.checkpoint()
+            if index is None:
+                index = len(project.annotations)
+                project.annotations.append([*point, text])
+            else:
+                project.annotations[index][2] = text
+        self.annotation_index = index
+        self.editor.set_mode("Select")
+        self.editor.update_inspector_heading()
+        self.editor.refresh()
+
     def mouseDoubleClickEvent(self, event):
         if event.button() == Qt.MouseButton.LeftButton and self.editor.mode == "Select":
             self.drag = None
             if self.marker_hit(event.position()) is not None:
                 return
-            self.editor.set_selection(*self.selection_hit(self.grid(event.position())))
+            point = self.grid(event.position())
+            index = self.annotation_at(event.position())
+            if index is not None:
+                self.begin_annotation(tuple(self.editor.project.annotations[index][:2]), index)
+                return
+            hit = self.selection_hit(point)
+            if not any(hit) and point not in self.editor.reading_nets:
+                self.begin_annotation(point)
+                return
+            self.editor.set_selection(*hit)
             from studies import inspect_selected
             if not inspect_selected(self.editor):
                 self.editor.edit_selection()

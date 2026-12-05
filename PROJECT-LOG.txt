@@ -1098,3 +1098,17 @@ entries for substantive historical mistakes.
     The packaged Windows smoke passed. Root and versioned executables matched
     by SHA-256 and remain local.
     Delivery: source and verification pushed to GitHub main.
+
+2026-12-06 — Desktop v0.6.7 beta ribbon and in-place editing
+    Moved Analysis setup and Netlist beside Run. Added simulation options,
+    automatic measurements, run comparison, report export, panel controls
+    and theme actions to the ribbon. Added theme-aware command glyphs.
+    Reworked the Inspector into compact, selection-aware collapsible
+    sections using Figma's design principles and sidebar documentation.
+    Escape now cancels placement regardless of schematic-window focus.
+    Text annotations are placed and edited in the canvas, with Enter to
+    commit and Escape to discard. Existing schematic files need no migration.
+    Verification: 83 source tests passed. Added regressions for ribbon-focus
+    Escape and annotation insertion and editing. Inspected the dark editor
+    and verified ribbon scrolling at 790 pixels.
+    Delivery: source prepared for GitHub main. Packaging verification follows.

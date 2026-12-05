@@ -4,6 +4,13 @@
 
 [Download for Windows x64](https://github.com/tonmoypaul2003/CircuitBench/releases/download/v0.5.3-beta/CircuitBench.exe) · [Release notes](https://github.com/tonmoypaul2003/CircuitBench/releases/tag/v0.5.3-beta)
 
+## Desktop v0.6.7 beta
+
+- **Analysis setup** and **Netlist** are beside **Run**. The Simulate and View tabs include more existing commands with icons.
+- Press **Escape** to return to Select from placement tools, including when a ribbon button has focus.
+- Choose **Text annotation** or press **Shift+T**, then click on the schematic and type. Enter saves and Escape cancels. Double-click blank space to start a note, or an existing note to edit it.
+- The Inspector uses compact collapsible sections for parameters, appearance, and pin readings. Controls follow the selected item.
+
 ## Desktop v0.6.6 beta
 
 - The main editor opens with a CAD-style ribbon trial. **Draw**, **Simulate**, and **View** group existing commands. New, Open, Save, Run and the active analysis stay visible.

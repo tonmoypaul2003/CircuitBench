@@ -37,6 +37,16 @@ glyphs = {
     "Differential voltage":[[(3,7),(9,7)],[(6,4),(6,10)],[(15,7),(21,7)],[(5,15),(19,15)]],
     "Current into pin":[[(4,12),(20,12)],[(14,6),(20,12),(14,18)]],
     "Power into component":[[(13,2),(5,13),(11,13),(10,22),(19,10),(13,10),(13,2)]],
+    "Simulation options…":[[(4,6),(20,6)],[(4,12),(20,12)],[(4,18),(20,18)],[(8,4),(8,8)],[(15,10),(15,14)],[(10,16),(10,20)]],
+    "Automatic waveform measurements…":[[(3,18),(6,11),(9,15),(13,6),(17,12),(21,7)],[(3,21),(21,21)]],
+    "Compare saved runs":[[(4,18),(8,9),(13,12),(20,4)],[(4,21),(10,16),(15,18),(20,12)]],
+    "Export simulation report":[[(5,3),(17,3),(17,10)],[(5,3),(5,21),(13,21)],[(12,15),(21,15)],[(18,12),(21,15),(18,18)]],
+    "Canvas dots":[[(5,5),(5,6)],[(12,5),(12,6)],[(19,5),(19,6)],[(5,12),(5,13)],[(12,12),(12,13)],[(19,12),(19,13)],[(5,19),(5,20)],[(12,19),(12,20)],[(19,19),(19,20)]],
+    "Live DC":[[(2,12),(8,12),(11,4),(15,20),(18,12),(22,12)]],
+    "Show current flow":[[(3,8),(10,8),(7,5)],[(10,8),(7,11)],[(13,16),(21,16),(18,13)],[(21,16),(18,19)]],
+    "Light":[[(12,2),(12,5)],[(12,19),(12,22)],[(2,12),(5,12)],[(19,12),(22,12)],[(12,7),(17,12),(12,17),(7,12),(12,7)]],
+    "Dark":[[(16,3),(9,5),(5,11),(6,18),(12,21),(19,19),(14,16),(12,10),(16,3)]],
+    "Accent color…":[[(5,5),(20,5),(20,19),(5,19),(5,5)],[(8,15),(12,10),(17,15)]],
     "Plots":[[(3,3),(3,21),(22,21)],[(5,15),(9,8),(13,12),(17,6),(22,11)]],
 }
 def action_icon(name,color):
@@ -159,7 +169,9 @@ def apply_desktop_theme(window, dark, accent=""):
         window.plot_window.setStyleSheet(qss)
     for action in window.findChildren(QAction):
         name = {"Open…":"Open", "Analysis setup…":"Analysis setup", "Part…":"Part",
-                "Show plot":"Plots"}.get(action.text(), action.text())
+                "Show plot":"Plots", "Reset zoom":"Fit schematic", "Inspector":"Analysis setup",
+                "Simulation output":"Netlist", "Component library":"Part",
+                "Inserted components":"Part", "Session History":"Open", "Session History…":"Open"}.get(action.text(), action.text())
         if name in glyphs:
             action.setIcon(action_icon(name, "#FFFFFF" if name == "Run" else colors["ink"]))
             action.setIconVisibleInMenu(True)
