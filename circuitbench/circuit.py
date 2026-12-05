@@ -47,3 +47,14 @@ def validate(project=None):
 def save(path, project=None):
     project = active() if project is None else project
     project.save(Path(path))
+
+
+def move(dx, dy, *, parts=(), wires=(), junctions=(), project=None):
+    """Return a translated copy. Selection arguments contain collection indices or points."""
+    from .commands import routed_move
+
+    project = active() if project is None else project
+    draft, error = routed_move(project, set(parts), set(wires), set(junctions), dx, dy)
+    if draft is None:
+        raise ValueError(error)
+    return draft

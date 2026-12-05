@@ -1,6 +1,5 @@
 """Public headless API and dependency boundary regressions."""
 import ast
-import os
 from pathlib import Path
 import subprocess
 import sys
@@ -62,6 +61,47 @@ assert not any(key.partition('.')[0] in ('PyQt6', 'circuitbench_gui', 'handwritt
         with self.assertRaises(cb.SimulationCancelled):
             session.simulate(cancel=cancelled)
         self.assertIs(cb.results.latest(session=session), result)
+
+    def test_component_edit_checks_before_mutation_and_preserves_markers(self):
+        project = example()
+        project.markers.append({"kind": "I", "ref": "R1", "pin": 0, "power": True})
+        before = project.dump()
+        with self.assertRaises(ValueError):
+            cb.component.edit("R1", project, new_reference="R2", value="2k")
+        self.assertEqual(project.dump(), before)
+        cb.component.edit("r1", project, new_reference="R3", value="2k")
+        self.assertEqual(project.markers[-1]["ref"], "R3")
+        self.assertIn("R3 n_cwb1 out 2k", cb.netlist.generate(project))
+
+    @unittest.skipUnless(SOLVER, "ngspice executable unavailable")
+    def test_plan_and_design_trials_share_run_lifecycle(self):
+        from circuitbench.analysis import run_plan
+        from circuitbench.study_math import run_trials
+
+        project = example()
+        project.analysis_plan = dict(enabled=[], parametric=True, profile=project.active,
+                                     ref="R1", values=["1k", "3k"])
+        original = project.dump()
+        backend = cb.NgspiceBackend(SOLVER)
+        events = []
+        runs = list(run_plan(project, backend, notify=events.append))
+        self.assertEqual([event.state for event in events],
+                         ["pending", "running", "completed"] * 2)
+        self.assertEqual([job.assignment for job, _ in runs], [{"R1": "1k"}, {"R1": "3k"}])
+        self.assertEqual([result.voltage("out")[0].real for _, result in runs], [5.0, 2.5])
+        cancel = Event()
+
+        def cancel_second(index):
+            if index == 1:
+                cancel.set()
+
+        record = run_trials(project, "Optimization",
+                            dict(target="R1", min="1k", max="3k", count=3, signal="v(out)"),
+                            backend, cancel=cancel, progress=cancel_second)
+        self.assertTrue(record["cancelled"])
+        self.assertEqual(record["samples"], [(1000, 5)])
+        self.assertEqual(record["failures"], [])
+        self.assertEqual(project.dump(), original)
 
 
 if __name__ == "__main__":

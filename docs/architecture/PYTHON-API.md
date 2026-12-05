@@ -31,10 +31,18 @@ Use a nonzero AC magnitude on at least one source for a driven AC response. The 
 | netlist.export(path, project=None) | Write a SPICE deck |
 | component.list(project=None), component.get(reference, project=None) | Inspect the canonical components |
 | net.list(project=None), net.get(name, project=None) | Query electrical nets |
-| simulate(circuit=None, *, analysis=None, start=None, end=None, timeout=60, cancel=None, session=None) | Run a snapshot and return SimulationResult |
+| simulate(circuit=None, *, analysis=None, start=None, end=None, timeout=60, cancel=None, notify=None, session=None) | Run a snapshot and return SimulationResult |
 | results.latest(*, session=None) | Return the latest completed simulation or None |
 | results.export(path, result=None) | Export waveform data to CSV |
 
 Simulation accepts an existing Profile, a saved profile name or a solver mode. The aliases operating_point, ac_sweep, dc_sweep and transient map to the corresponding modes. Supply a configured Profile for modes that need extra options. Result access includes signal(name), voltage(node), current(reference), time, frequency, metadata, stdout and stderr. Signal lookup raises KeyError when a vector was not saved. Invalid projects can raise ValueError and file I/O can raise OSError. Backend failures raise SimulationError and cancellation raises SimulationCancelled.
 
 Inject a backend when creating an EngineSession to test or extend process execution. Its execute method receives a prepared run directory, optional cancellation event and timeout, then writes stdout.log, stderr.log and the ngspice ASCII result.raw file and returns an exit code. Add reusable engineering code under circuitbench, keep Qt presentation under circuitbench_gui, and run python -m unittest with QT_QPA_PLATFORM=offscreen before packaging. Build wheels with python -m pip wheel --no-deps . ./packages/cb-gui.
+
+## Batch runs, edits and notifications
+
+- component.edit(reference, project=None, *, new_reference=None, value=None) changes an existing Part after validation and updates associated current and power markers. Invalid references raise KeyError and validation errors raise ValueError.
+- circuit.move(dx, dy, *, parts=(), wires=(), junctions=(), project=None) takes zero-based part and wire indices and junction coordinates. It returns a routed copy using the desktop's routing rules and raises ValueError if no route is valid.
+- circuitbench.analysis.run_plan(project, backend, *, timeout=60, cancel=None, notify=None) yields AnalysisJob and SimulationResult pairs in enabled-profile and sweep order. Each job carries its parameter assignment. Failure or cancellation stops the iterator.
+- circuitbench.study_math.run_trials(project, mode, settings, backend, *, cancel=None, progress=None) returns the study record for Monte Carlo or Optimization. settings includes target, signal, min, max and count. Monte Carlo additionally accepts seed and distribution and requires pass_min and pass_max. progress receives the zero-based trial index. A cancelled study returns completed samples and failures so far.
+- Pass notify=callback to simulate or run_plan. The callback receives a RunEvent synchronously on the calling thread with the state, run folder, exit code, and optional result or error. Headless run folders are temporary. The terminal event for each run is completed, failed, or cancelled.

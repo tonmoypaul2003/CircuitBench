@@ -16,6 +16,8 @@ from PyQt6.QtWidgets import (QDialog, QDialogButtonBox, QCheckBox, QFileDialog, 
                              QSlider, QVBoxLayout)
 
 from circuitbench.plot_math import level_crossings
+from circuitbench.overlays import common_vectors, overlay_plot
+from circuitbench.simulation import NgspiceBackend, simulate_project
 from circuitbench.waveform_math import sample, fft, visible_segments, hann_spectrum, measure_visible
 from circuitbench.model import Project, connectivity, netlist, number, reusable_subcircuit
 from circuitbench.waveforms import Plot, analysis_deck, load_plot
@@ -42,13 +44,7 @@ def current_page(editor):
 
 
 def overlay(editor, runs, title, signal=None):
-    first = runs[0][1]
-    if len(first.rows)*(1+len(runs)) > 2_000_000:
-        raise ValueError("Comparison exceeds the plot size limit.")
-    common = [s for s in first.names if all(s in p.names for _, p in runs)]
-    op = "operating point" in first.title.lower()
-    if not op:
-        common = [s for s in common if s != first.names[0]]
+    common = common_vectors(runs)
     if isinstance(signal,list):
         signals = [name for name in signal if name in common]
     else:
@@ -56,42 +52,14 @@ def overlay(editor, runs, title, signal=None):
         signals = [signal] if signal else []
     if not signals:
         return
-    if len(first.rows)*(1+len(runs)*len(signals))>2_000_000:
-        raise ValueError("Comparison exceeds the plot size limit.")
-    xs = [r[0].real for r in first.rows]
-    rows = [[x] for x in xs]
-    for label, plot in runs:
-        if plot.title != first.title or plot.names[0] != first.names[0]:
-            raise ValueError("Choose runs of the same analysis.")
-        axis = [r[0].real for r in plot.rows]
-        if not op and axis != xs and any(a >= b for a,b in zip(axis, axis[1:])):
-            raise ValueError("Resampling requires an increasing sweep.")
-        for signal in signals:
-            ys = [r[plot.names.index(signal)] for r in plot.rows]
-            for i,row in enumerate(rows):
-                row.append(ys[i] if op or xs == axis else sample(axis,ys,xs[i]))
-    names = [first.names[0]]+[f"{signal} [{label}]" for label,_ in runs for signal in signals]
-    suffix = " operating point" if op else " · AC" if first.names[0].lower()=="frequency" else ""
-    units = [first.units[first.names.index(signal)] for _,_plot in runs for signal in signals]
-    plot = Plot(title+suffix,names,[first.units[0]]+units,rows)
-    page = editor.add_plot_page(plot,None,list(range(1,len(names))))
+    plot = overlay_plot(runs, title, signals)
+    page = editor.add_plot_page(plot,None,list(range(1,len(plot.names))))
     editor.open_plots()
     return page
 
 
 def simulate(editor, project, deck=None):
-    if not editor.solver:
-        raise ValueError("Choose an ngspice executable first.")
-    from circuitbench.simulation import NgspiceBackend, prepare
-    with tempfile.TemporaryDirectory() as tmp:
-        folder = Path(tmp)
-        prepare(project, deck=deck).write(folder)
-        code = NgspiceBackend(editor.solver).execute(folder, timeout=20)
-        if code:
-            raise subprocess.CalledProcessError(code, editor.solver)
-        if not (folder/"result.raw").exists():
-            raise ValueError("ngspice produced no waveform for this component value.")
-        return load_plot(folder/"result.raw")
+    return simulate_project(project, NgspiceBackend(editor.solver), deck=deck, timeout=20).plot
 
 
 def compare(editor):
@@ -546,7 +514,6 @@ def install_studies(editor, simulation, draw, imports):
     add(draw,"Schematic diagnostics",diagnostics)
 
 def transient_power(editor):
-    from circuitbench.waveforms import bias_deck
     project = editor.project
     if project.profiles[project.active].mode != "TRAN":
         raise ValueError("Choose a transient profile first.")
@@ -555,28 +522,34 @@ def transient_power(editor):
     if not ref:
         return
     index = parts[ref]
-    deck,meta = bias_deck(project)
-    plot = simulate(editor,project,deck)
-    columns = {n.lower():i for i,n in enumerate(plot.names)}
-    nets = connectivity(project)
-    pins = project.parts[index].pins()
-    terminals = [(entry["pin"],columns[entry["vector"]]) for entry in meta["currents"] if entry["part"]==index]
-    if not terminals or (len(pins)>2 and len(terminals)!=len(pins)):
-        raise ValueError("Power requires independently measurable terminal currents.")
-    voltages = [None if nets[p]=="0" else columns[f"v({nets[p]})"] for p in pins]
-    rows = []
-    for row in plot.rows:
-        v = [row[c].real if c is not None else 0 for c in voltages]
-        watts = sum(row[c].real*(v[i]-v[-1]) for i,c in terminals)
-        rows.append([row[0],watts])
+    from PyQt6.QtCore import QEventLoop
+    from circuitbench.power import interval_power, transient_rows
+    from circuitbench.simulation import SimulationCancelled
+    from .simulation_worker import TaskWorker
+    snapshot = Project.load(project.dump())
+    backend = NgspiceBackend(editor.solver)
+    worker = TaskWorker(lambda cancel: transient_rows(snapshot, index, backend, cancel=cancel), editor)
+    loop = QEventLoop()
+    progress = QProgressDialog("Calculating transient power…", "Cancel", 0, 0, editor)
+    progress.setWindowModality(Qt.WindowModality.WindowModal)
+    progress.canceled.connect(worker.cancelled.set)
+    worker.finished.connect(loop.quit, Qt.ConnectionType.QueuedConnection)
+    progress.show()
+    worker.start()
+    loop.exec()
+    worker.wait()
+    progress.close()
+    rows, error = worker.result, worker.error
+    worker.deleteLater()
+    if isinstance(error, SimulationCancelled):
+        return
+    if error is not None:
+        raise error
     page = editor.add_plot_page(Plot("Transient power",["time",ref+" power"],["time","W"],rows),project.dump(),[1])
     editor.open_plots()
     bounds = prompt(editor,"Power interval","Start, end (seconds)",f"{rows[0][0].real}, {rows[-1][0].real}")
     if bounds is None:
         return
     lo,hi = sorted(number(v.strip()) for v in bounds.split(","))
-    points = [(r[0].real,r[1]) for r in rows if lo<=r[0].real<=hi]
-    if len(points)<2 or points[-1][0]<=points[0][0]:
-        raise ValueError("Select at least two transient samples.")
-    mean = sum((b-a)*(u+v)/2 for (a,u),(b,v) in zip(points,points[1:]))/(points[-1][0]-points[0][0])
-    page.message.setText(f"{ref}: average {mean:.7g} W, peak {max(v for _,v in points):.7g} W")
+    mean, peak = interval_power(rows, lo, hi)
+    page.message.setText(f"{ref}: average {mean:.7g} W, peak {peak:.7g} W")

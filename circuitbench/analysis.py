@@ -1,4 +1,5 @@
 """Analysis planning and persistent run allocation."""
+from dataclasses import dataclass
 from datetime import datetime
 from itertools import product
 import re
@@ -61,7 +62,14 @@ def assignments(plan):
     return [dict(pair) for pair in product(first,second)] if second else [dict([item]) for item in first]
 
 
-def jobs(project):
+@dataclass(frozen=True)
+class AnalysisJob:
+    project: Project
+    label: str
+    assignment: dict | None = None
+
+
+def plan_jobs(project):
     plan = project.analysis_plan
     names = plan.get("enabled",[project.active])
     result = []
@@ -70,7 +78,7 @@ def jobs(project):
             raise ValueError("Update Analysis setup: missing profile "+name)
         snapshot = Project.load(project.dump())
         snapshot.active = name
-        result.append((snapshot,name))
+        result.append(AnalysisJob(snapshot, name))
     if plan.get("parametric"):
         profile = plan["profile"]
         if profile not in project.profiles:
@@ -81,7 +89,42 @@ def jobs(project):
             for target,value in assignment.items():
                 set_target(snapshot,target,value)
             label = "_".join(f"{name}_{value}" for name,value in assignment.items())
-            result.append((snapshot,f"Parametric_{label}_{index:02}"))
+            result.append(AnalysisJob(snapshot, f"Parametric_{label}_{index:02}", assignment))
     if not result:
         raise ValueError("Enable at least one analysis.")
     return result
+
+
+def jobs(project):
+    """Legacy analysis setup contract."""
+    return [(job.project, job.label) for job in plan_jobs(project)]
+
+
+class AnalysisBatch:
+    """Sequence analysis jobs and stop on the first unsuccessful outcome."""
+
+    def __init__(self, project):
+        from collections import deque
+
+        self._pending = deque(plan_jobs(project))
+
+    def __bool__(self):
+        return bool(self._pending)
+
+    def next_job(self):
+        return self._pending.popleft()
+
+    def finish(self, status):
+        if status != "completed":
+            self._pending.clear()
+
+
+def run_plan(project, backend, *, timeout=60, cancel=None, notify=None):
+    """Yield each job and result in plan order, stopping on failure or cancellation."""
+    from .simulation import simulate_project
+
+    batch = AnalysisBatch(project)
+    while batch:
+        job = batch.next_job()
+        yield job, simulate_project(job.project, backend, timeout=timeout, cancel=cancel,
+                                    notify=notify, assignment=job.assignment)

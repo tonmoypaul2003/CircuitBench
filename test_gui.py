@@ -513,6 +513,60 @@ class GuiTests(unittest.TestCase):
             self.assertEqual(editor.project.parts[1].value,"1k")
 
     @unittest.skipUnless(SOLVER, "Bundled ngspice is required")
+    def test_design_study_cancel_keeps_completed_trials(self):
+        import json
+        from threading import Event
+        from unittest.mock import patch
+
+        from PyQt6.QtWidgets import QProgressDialog, QPushButton
+        from circuitbench.simulation import NgspiceBackend, SimulationCancelled
+        from design_studies import run_trials
+        from desktop04 import history_root
+
+        editor = self.window
+        editor.project = example()
+        editor.solver = str(SOLVER)
+        original = editor.project.dump()
+        settings = dict(target="R1", min="1k", max="3k", count=3, signal="v(out)")
+        second_started = Event()
+
+        class SlowSecondTrial(NgspiceBackend):
+            calls = 0
+
+            def execute(self, folder, *, cancel=None, timeout=None):
+                self.calls += 1
+                if self.calls == 2:
+                    second_started.set()
+                    if cancel.wait(3):
+                        raise SimulationCancelled("Simulation cancelled.")
+                return super().execute(folder, cancel=cancel, timeout=timeout)
+
+        timer = QTimer(editor)
+
+        def cancel_second_trial():
+            if second_started.is_set():
+                dialog = editor.findChild(QProgressDialog)
+                dialog.findChild(QPushButton).click()
+                timer.stop()
+
+        timer.timeout.connect(cancel_second_trial)
+        with tempfile.TemporaryDirectory(dir=".") as directory:
+            editor.path = Path(directory).resolve() / "cancelled-study.cwb"
+            try:
+                timer.start(10)
+                with patch("design_studies.trial_setup", return_value=settings), patch(
+                        "circuitbench_gui.simulation_worker.NgspiceBackend", SlowSecondTrial):
+                    run_trials(editor, "Optimization")
+            finally:
+                timer.stop()
+            path = next(history_root(editor).glob("*/*/study.json"))
+            record = json.loads(path.read_text(encoding="utf8"))
+        self.assertTrue(record["cancelled"])
+        self.assertEqual(record["samples"], [[1000, 5]])
+        self.assertEqual(record["failures"], [])
+        self.assertEqual(editor.project.dump(), original)
+
+    @unittest.skipUnless(SOLVER, "Bundled ngspice is required")
     def test_live_tuning_previews_without_editing_until_applied(self):
         from unittest.mock import patch
         from PyQt6.QtWidgets import QDialog, QLabel, QSlider

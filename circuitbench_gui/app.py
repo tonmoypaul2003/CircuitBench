@@ -19,7 +19,7 @@ from .desktop_theme import apply_desktop_theme
 from .canvas import Canvas, engineering
 from circuitbench.model import (GENERIC_MODELS, Profile, Project, SOURCE_DEFAULTS, COMPONENT_SYMBOLS as SYMBOLS, WAVE_FIELDS, connectivity,
                      diode_model, example, marker_node, netlist, number, on_wire, part_parameters, source_tokens,
-                     source_value, translate_selection, reusable_subcircuit)
+                     source_value, reusable_subcircuit)
 from .inspector import SourcePreview
 from .inspector_section import InspectorSection
 from .keyboard_commands import SCHEMATIC_KEYS, apply_shortcuts, install_plot_shortcuts, show_shortcut_reference
@@ -29,7 +29,9 @@ from circuitbench.qucs_library import import_diodes
 from circuitbench.waveforms import analysis_deck, bias_deck, bias_readings, load_plot, measurement_text, Plot, trim_bias_vectors
 from circuitbench.spice_library import MODEL_PORTS, read_library
 from .subcircuit_designer import SubcircuitDesigner
+from circuitbench import EngineSession
 from circuitbench.circuit import load as load_project
+from circuitbench.commands import edit_part, restore_snapshot, routed_move
 from circuitbench.simulation import discover_solver, prepare
 from .simulation_worker import SimulationWorker
 
@@ -79,7 +81,7 @@ class Editor(QMainWindow):
     def __init__(self, *, editorial_only=False):
         super().__init__()
         self.handwriting_window = None
-        self.project = Project()
+        self.engine = EngineSession(Project())
         self.path = None
         self.saved = self.project.dump()
         self.undo_stack, self.redo_stack = [], []
@@ -651,6 +653,14 @@ class Editor(QMainWindow):
     def reset_accent_color(self):
         self.theme_settings.remove("accent_color")
         self.apply_theme()
+
+    @property
+    def project(self):
+        return self.engine.project
+
+    @project.setter
+    def project(self, project):
+        self.engine.activate(project)
 
     def apply_theme(self):
         self.dark_theme = (self.theme_preference == "Dark" or
@@ -1497,18 +1507,8 @@ class Editor(QMainWindow):
         self.set_selection(parts, wires, junctions, markers=self.selected_markers if extend else None)
 
     def routed_move(self, dx, dy):
-        snapshot = self.project.dump()
-        for reroute, vertical in ((True, False), (True, True), (False, False), (False, True)):
-            project = Project.load(snapshot)
-            try:
-                translate_selection(project, self.selected_parts, self.selected_wires,
-                                    self.selected_junctions, dx, dy,
-                                    reroute_terminals=reroute, vertical_first=vertical)
-            except ValueError as error:
-                reason = str(error)
-            else:
-                return project, ""
-        return None, reason
+        return routed_move(self.project, self.selected_parts, self.selected_wires,
+                           self.selected_junctions, dx, dy)
 
     def move_group(self, dx, dy):
         if not (dx or dy) or not (self.selected_parts or self.selected_wires or self.selected_junctions):
@@ -1528,41 +1528,24 @@ class Editor(QMainWindow):
         self.redo_stack.clear()
 
     def restore(self, source, target):
-        if source:
-            target.append(self.project.dump())
-            self.project = Project.load(source.pop())
+        restored = restore_snapshot(self.project, source, target)
+        if restored is not None:
+            self.project = restored
             self.select(None)
             self.refresh()
 
     def apply_part(self, *, hidden_parameters=None):
-        if self.selected:
-            ref, value = self.ref.text().strip(), self.value.text().strip()
-            if not ref or any(p is not self.selected and p.ref.upper() == ref.upper() for p in self.project.parts):
-                self.error("Component references must be nonempty and unique")
-                return False
-            try:
-                if self.selected.kind in "VI":
-                    source_value(value)
-                elif self.selected.kind in "RCL":
-                    from circuitbench.plot_math import resolve_design, design_scalar
-                    if design_scalar(value,resolve_design(self.project.design_variables,number),number)<=0:
-                        raise ValueError("Component value must be positive")
-            except ValueError as error:
-                self.error(str(error))
-                return False
-            self.checkpoint()
-            for marker in self.project.markers:
-                if marker["kind"] == "I" and marker["ref"].upper() == self.selected.ref.upper():
-                    marker["ref"] = ref
-            if self.selected.ref in self.project.instance_variables:
-                self.project.instance_variables[ref] = self.project.instance_variables.pop(self.selected.ref)
-            self.selected.ref, self.selected.value = ref, value
-            if hidden_parameters is not None:
-                self.selected.label_style["hidden_parameters"] = sorted(hidden_parameters)
-                self.selected.label_style["value"] = True
-            self.refresh()
-            return True
-        return False
+        if not self.selected:
+            return False
+        try:
+            edit_part(self.project, self.selected.ref, new_reference=self.ref.text(),
+                      value=self.value.text(), hidden_parameters=hidden_parameters,
+                      before_edit=self.checkpoint)
+        except (KeyError, ValueError) as error:
+            self.error(str(error))
+            return False
+        self.refresh()
+        return True
 
     def edit_source(self):
         part = self.selected
@@ -2344,9 +2327,9 @@ class Editor(QMainWindow):
     def run(self):
         if self.process is not None:
             return
-        from .analysis_setup import jobs
+        from circuitbench.analysis import AnalysisBatch
         try:
-            self.analysis_jobs = jobs(self.project)
+            self.analysis_jobs = AnalysisBatch(self.project)
         except ValueError as error:
             self.error(str(error))
             return
@@ -2359,19 +2342,18 @@ class Editor(QMainWindow):
         self.sweep_runs = []
         self.sweep_values = {}
         self.sweep_plan = self.project.analysis_plan.copy()
-        from .analysis_setup import assignments
-        self.sweep_assignments = assignments(self.sweep_plan) if self.sweep_plan.get("parametric") else []
         self.run_next()
 
     def run_next(self):
-        project, label = self.analysis_jobs.pop(0)
-        self.sweep_job = label.startswith("Parametric_")
+        job = self.analysis_jobs.next_job()
+        project, label = job.project, job.label
+        self.sweep_job = job.assignment is not None
         self.run_label = label
         try:
             deck = netlist(project)
         except ValueError as error:
             self.error(str(error))
-            self.analysis_jobs.clear()
+            self.analysis_jobs.finish("failed")
             return
         if deck is None:
             return
@@ -2396,7 +2378,7 @@ class Editor(QMainWindow):
         from .desktop04 import run_title
         self.log.appendPlainText(f"Run: {run_title(folder,label)}\nRun folder: {folder}\nEngine: {self.solver}")
         self.tabs.setCurrentWidget(self.diagnostics)
-        assignment = self.sweep_assignments[len(self.sweep_runs)] if self.sweep_job else {}
+        assignment = job.assignment or {}
         process = SimulationWorker(self.solver, folder, self, prepared=prepared, assignment=assignment)
         self.process = process
         self.run_executable = self.solver
@@ -2438,6 +2420,7 @@ class Editor(QMainWindow):
                     from .desktop04 import run_title
                     page.title = run_title(self.run_dir,self.run_label)
                     self.plot_pages.setTabText(self.plot_pages.currentIndex(),page.title)
+                self.engine.latest = process.result
                 status = "completed"
             else:
                 self.error(f"Simulation {status} (exit {code})")
@@ -2456,7 +2439,8 @@ class Editor(QMainWindow):
 
         from .desktop04 import refresh_history, show_sweep
         refresh_history(self)
-        if status=='completed' and self.analysis_jobs:
+        self.analysis_jobs.finish(status)
+        if self.analysis_jobs:
             self.run_next()
         elif status=='completed' and self.sweep_runs:
             try:

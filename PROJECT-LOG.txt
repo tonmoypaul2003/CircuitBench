@@ -1141,3 +1141,15 @@ entries for substantive historical mistakes.
     and engine band-pass vectors, and a packaged Windows smoke test passed.
     The root and versioned executable SHA-256 matched.
     Delivery: local source and Windows build.
+
+2026-12-06 — Desktop v0.7.0 beta engine integration follow-up
+    Moved sweep sequencing, study trial execution, waveform overlays, transient
+    power and simulation lifecycle notifications into the engine. The desktop
+    now uses EngineSession and shared component, movement and snapshot commands.
+    The saved study and run formats and existing undo workflow are compatible.
+    Verification: 89 offscreen tests passed. The desktop study cancellation test
+    retained the first completed trial. The driven band-pass run matched all
+    755 API and desktop values. Four representative light and dark views
+    matched the previous commit pixel for pixel. Both wheels and the frozen
+    Windows executable passed smoke checks, and the executable hashes matched.
+    Delivery: local source and Windows build.

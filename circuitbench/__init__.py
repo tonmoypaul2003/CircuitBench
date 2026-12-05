@@ -2,11 +2,10 @@
 from contextvars import ContextVar
 from dataclasses import replace
 from pathlib import Path
-from tempfile import TemporaryDirectory
 
 from . import circuit, component, net, netlist, results
 from .model import Part, Profile, Project
-from .simulation import NgspiceBackend, SimulationBackend, SimulationCancelled, SimulationError, prepare, read_run
+from .simulation import NgspiceBackend, SimulationBackend, SimulationCancelled, SimulationError, simulate_project
 
 
 class EngineSession:
@@ -28,7 +27,7 @@ class EngineSession:
         return self.project
 
     def simulate(self, circuit=None, *, analysis=None, start=None, end=None,
-                 timeout=60, cancel=None):
+                 timeout=60, cancel=None, notify=None):
         project = self.require_project() if circuit is None else circuit
         snapshot = Project.load(project.dump())
         profile = snapshot.profiles[snapshot.active]
@@ -51,16 +50,8 @@ class EngineSession:
             values = {name: str(value) for name, value in ((first, start), (last, end)) if value is not None}
             profile = replace(profile, **values)
         snapshot.profiles[snapshot.active] = profile
-        prepared = prepare(snapshot)
         backend = self.backend if self.backend is not None else NgspiceBackend()
-        with TemporaryDirectory(prefix="cb-run-") as directory:
-            folder = Path(directory)
-            prepared.write(folder)
-            code = backend.execute(folder, cancel=cancel, timeout=timeout)
-            if code or not (folder / "result.raw").is_file():
-                details = (folder / "stderr.log").read_text(encoding="utf-8", errors="replace").strip()
-                raise SimulationError(details or f"ngspice produced no result (exit {code}).")
-            self.latest = read_run(folder, prepared)
+        self.latest = simulate_project(snapshot, backend, timeout=timeout, cancel=cancel, notify=notify)
         return self.latest
 
 
@@ -76,7 +67,7 @@ def default_session():
 
 
 def simulate(circuit=None, *, analysis=None, start=None, end=None,
-             timeout=60, cancel=None, session=None):
+             timeout=60, cancel=None, notify=None, session=None):
     context = default_session() if session is None else session
     return context.simulate(circuit, analysis=analysis, start=start, end=end,
-                            timeout=timeout, cancel=cancel)
+                            timeout=timeout, cancel=cancel, notify=notify)

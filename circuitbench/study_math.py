@@ -50,3 +50,54 @@ def trial_result(plot,signal):
     if not math.isfinite(scalar):
         raise ValueError("The trial returned a nonfinite result.")
     return scalar
+
+
+def run_trials(project, mode, settings, backend, *, cancel=None, progress=None):
+    """Run bounded trials on a private snapshot and return the saved study record."""
+    from .analysis import set_target
+    from .model import Project
+    from .simulation import SimulationCancelled, simulate_project
+
+    values = trial_values(settings, mode)
+    if mode == "Optimization":
+        number(str(settings.get("goal", "0")))
+    elif mode == "Monte Carlo":
+        lower, upper = (number(str(settings[key])) for key in ("pass_min", "pass_max"))
+        if lower > upper:
+            raise ValueError("Yield bounds must be increasing.")
+    else:
+        raise ValueError(f"Unknown study mode: {mode}")
+    draft = Project.load(project.dump())
+    target, signal = settings["target"], settings["signal"]
+    for value in values:
+        set_target(draft, target, f"{value:.15g}")
+    samples, failures = [], []
+    for index, value in enumerate(values):
+        if cancel is not None and cancel.is_set():
+            break
+        if progress is not None:
+            progress(index)
+        set_target(draft, target, f"{value:.15g}")
+        try:
+            result = simulate_project(draft, backend, timeout=20, cancel=cancel)
+            samples.append((value, trial_result(result.plot, signal)))
+        except SimulationCancelled:
+            break
+        except (ValueError, OSError) as error:
+            failures.append({"value": value, "error": str(error)})
+    return dict(mode=mode, profile=draft.active, settings=dict(settings), samples=samples,
+                failures=failures, cancelled=len(samples) + len(failures) < len(values))
+
+
+def summarize_trials(record):
+    """Return the existing yield or best tested value for a completed study."""
+    settings, samples = record["settings"], record["samples"]
+    if not samples:
+        raise ValueError("No valid trials.")
+    if record["mode"] == "Monte Carlo":
+        lower, upper = (number(str(settings[key])) for key in ("pass_min", "pass_max"))
+        return dict(passed=sum(lower <= y <= upper for _, y in samples),
+                    attempted=len(samples) + len(record["failures"]))
+    goal = number(str(settings.get("goal", "0")))
+    value, result = min(samples, key=lambda pair: abs(pair[1] - goal))
+    return dict(value=value, result=result)

@@ -126,3 +126,58 @@ def read_run(folder, prepared, *, assignment=None):
     return SimulationResult(plot, prepared.revision, metadata,
                             (folder / "stdout.log").read_text(encoding="utf-8", errors="replace"),
                             (folder / "stderr.log").read_text(encoding="utf-8", errors="replace"))
+
+
+@dataclass(frozen=True)
+class RunEvent:
+    state: str
+    folder: Path
+    exit_code: int = -1
+    result: SimulationResult | None = None
+    error: str | None = None
+
+
+def execute_run(backend, folder, *, prepared=None, assignment=None, cancel=None,
+                timeout=None, notify=None):
+    """Execute an existing run directory and emit ordered lifecycle notifications."""
+    if notify is not None:
+        notify(RunEvent("pending", folder))
+        notify(RunEvent("running", folder))
+    code = -1
+    try:
+        code = backend.execute(folder, cancel=cancel, timeout=timeout)
+        if cancel is not None and cancel.is_set():
+            raise SimulationCancelled("Simulation cancelled.")
+        if code:
+            event = RunEvent("failed", folder, code)
+        else:
+            result = read_run(folder, prepared, assignment=assignment) if prepared is not None else None
+            event = RunEvent("completed", folder, code, result)
+    except SimulationCancelled:
+        event = RunEvent("cancelled", folder)
+    except (OSError, ValueError) as error:
+        event = RunEvent("failed", folder, code, error=str(error))
+    if notify is not None:
+        notify(event)
+    return event
+
+
+def simulate_project(project, backend, *, deck=None, timeout=60, cancel=None,
+                     notify=None, assignment=None):
+    """Compile and execute a project in its own temporary workspace."""
+    from tempfile import TemporaryDirectory
+
+    prepared = prepare(project, deck=deck)
+    with TemporaryDirectory(prefix="cb-run-") as directory:
+        folder = Path(directory)
+        prepared.write(folder)
+        event = execute_run(backend, folder, prepared=prepared, assignment=assignment,
+                            timeout=timeout, cancel=cancel, notify=notify)
+        if event.state == "cancelled":
+            raise SimulationCancelled("Simulation cancelled.")
+        if event.state == "failed":
+            stderr = folder / "stderr.log"
+            detail = stderr.read_text(encoding="utf-8", errors="replace").strip() if stderr.is_file() else ""
+            raise SimulationError(event.error or detail or
+                                  f"ngspice produced no result (exit {event.exit_code}).")
+        return event.result

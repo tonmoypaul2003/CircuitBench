@@ -1,9 +1,8 @@
-from circuitbench.study_math import fourier_data, trial_values, trial_result
+from circuitbench.study_math import fourier_data, summarize_trials, trial_values, trial_result
 """Interactive design parameters, tuning, and bounded simulation studies."""
 import json
 import math
 from pathlib import Path
-import random
 import subprocess
 
 from PyQt6.QtCore import Qt, QTimer
@@ -15,7 +14,8 @@ from circuitbench.model import Project, connectivity, number, simulation_cards
 from circuitbench.plot_math import design_scalar, resolve_design
 from .plotting import Waveform
 from circuitbench.waveforms import Plot, RUN_METRICS
-from .studies import simulate
+from circuitbench.simulation import NgspiceBackend, simulate_project
+from .simulation_worker import TaskWorker
 
 
 def fourier_table(rows, parent):
@@ -339,41 +339,33 @@ def run_trials(editor,mode):
     settings = trial_setup(editor,mode,defaults,choices)
     if settings is None:
         return
-    values = trial_values(settings,mode)
-    if mode=="Optimization":
-        number(str(settings.get("goal","0")))
-    if mode=="Monte Carlo":
-        lower,upper = (number(str(settings[k])) for k in ("pass_min","pass_max"))
-        if lower>upper:
-            raise ValueError("Yield bounds must be increasing.")
-    project = Project.load(editor.project.dump())
-    target,signal = settings["target"],settings["signal"]
-    # Validate all proposed assignments before launching jobs.
-    for value in values:
-        set_target(project,target,f"{value:.15g}")
-    progress = QProgressDialog(mode,"Cancel",0,len(values),editor)
-    progress.setWindowModality(Qt.WindowModality.WindowModal)
-    progress.setMinimumDuration(0)
-    samples = []
-    errors = []
-    try:
-        for i,value in enumerate(values):
-            progress.setValue(i)
-            if progress.wasCanceled():
-                break
-            set_target(project,target,f"{value:.15g}")
-            try:
-                samples.append((value,trial_result(simulate(editor,project),signal)))
-            except (ValueError,OSError,subprocess.SubprocessError) as error:
-                errors.append({"value":value,"error":str(error)})
-    finally:
-        progress.close()
+    from PyQt6.QtCore import QEventLoop
+    from .simulation_worker import StudyWorker
     from .analysis_setup import allocate_run
     from .desktop04 import session_folder
-    folder = allocate_run(session_folder(editor),editor.path,mode)
-    (folder/"study.json").write_text(json.dumps({"mode":mode,"profile":project.active,"settings":settings,
-                                               "samples":samples,"failures":errors,
-                                               "cancelled":len(samples)+len(errors)<len(values)},indent=2),encoding="utf8")
+    if not editor.solver:
+        raise ValueError("Choose an ngspice executable first.")
+    project = Project.load(editor.project.dump())
+    worker = StudyWorker(editor.solver, project, mode, settings, editor)
+    progress = QProgressDialog(mode, "Cancel", 0, settings.get("count", 21), editor)
+    progress.setWindowModality(Qt.WindowModality.WindowModal)
+    progress.setMinimumDuration(0)
+    progress.setAutoClose(False)
+    progress.canceled.connect(worker.cancelled.set)
+    worker.progress.connect(progress.setValue, Qt.ConnectionType.QueuedConnection)
+    loop = QEventLoop()
+    worker.finished.connect(loop.quit, Qt.ConnectionType.QueuedConnection)
+    progress.setValue(0)
+    worker.start()
+    loop.exec()
+    worker.wait()
+    progress.close()
+    record, error = worker.record, worker.error
+    worker.deleteLater()
+    if error:
+        raise ValueError(error)
+    folder = allocate_run(session_folder(editor), editor.path, mode)
+    (folder / "study.json").write_text(json.dumps(record, indent=2), encoding="utf8")
     from .desktop04 import refresh_history
     refresh_history(editor)
     open_study(editor,folder/"study.json")
@@ -388,15 +380,12 @@ def open_study(editor,path):
     data = Plot(mode,[target,signal],["",""],[list(row) for row in sorted(samples)])
     page = editor.add_plot_page(data,None,[1])
     suffix = f" {len(errors)} failures." + (" Cancelled." if record["cancelled"] else "")
+    summary = summarize_trials(record)
     if mode=="Monte Carlo":
-        lower,upper = (number(str(settings[k])) for k in ("pass_min","pass_max"))
-        passed = sum(lower<=y<=upper for _,y in samples)
-        attempted = len(samples)+len(errors)
+        passed, attempted = summary["passed"], summary["attempted"]
         page.message.setText(f"Yield {passed}/{attempted} attempted trials ({passed/attempted:.1%})."+suffix)
     else:
-        goal = number(str(settings.get("goal","0")))
-        best = min(samples,key=lambda pair:abs(pair[1]-goal))
-        page.message.setText(f"Best tested value {best[0]:.7g} gave {signal} = {best[1]:.7g}."+suffix)
+        page.message.setText(f"Best tested value {summary['value']:.7g} gave {signal} = {summary['result']:.7g}."+suffix)
     editor.open_plots()
 
 
@@ -430,18 +419,42 @@ def tune(editor):
     form.addRow(readout)
     def current_value():
         return f"{low+(high-low)*slider.value()/100:.15g}"
+    worker = None
+
     def preview():
-        try:
-            value = current_value()
-            set_target(draft,target,value)
-            result = simulate(editor,draft)
+        nonlocal worker
+        if worker is not None:
+            worker.cancelled.set()
+            return
+        value = current_value()
+        set_target(draft,target,value)
+        backend = NgspiceBackend(editor.solver)
+        worker = TaskWorker(lambda cancel: simulate_project(draft, backend, timeout=20, cancel=cancel).plot,
+                            dialog)
+
+        def finished():
+            nonlocal worker
+            result, error = worker.result, worker.error
+            cancelled = worker.cancelled.is_set()
+            worker.deleteLater()
+            worker = None
+            if not dialog.isVisible():
+                return
+            if value != current_value() or cancelled:
+                timer.start()
+                return
+            if error is not None:
+                readout.setText(str(error))
+                return
             column = result.names.index("v(out)") if "v(out)" in result.names else len(result.names)-1
             wave.plot = result
             wave.columns = [column]
             wave.update()
             readout.setText(f"{target} = {value} · {result.names[column]} = {trial_result(result,result.names[column]):.7g}")
-        except (ValueError,OSError,subprocess.SubprocessError) as error:
-            readout.setText(str(error))
+
+        worker.finished.connect(finished, Qt.ConnectionType.QueuedConnection)
+        worker.start()
+
     timer = QTimer(dialog)
     timer.setSingleShot(True)
     timer.setInterval(250)
@@ -452,7 +465,12 @@ def tune(editor):
     controls.rejected.connect(dialog.reject)
     form.addRow(controls)
     timer.start(0)
-    if dialog.exec():
+    accepted = dialog.exec()
+    timer.stop()
+    if worker is not None:
+        worker.cancelled.set()
+        worker.wait()
+    if accepted:
         editor.checkpoint()
         set_target(editor.project,target,current_value())
         editor.refresh()
