@@ -952,3 +952,10 @@ entries for substantive historical mistakes.
     preview updates, source persistence, available menu actions, and inserting
     a voltage marker through the node menu.
     Delivery: source prepared for GitHub main. Windows verification follows.
+
+2026-12-05 — Desktop v0.6.2 beta delivery
+    Pushed source commit b44b89e to GitHub main. The packaged smoke passed
+    handwriting, model import, simulation and export. An offscreen right-click
+    check confirmed the part menu opens and its Properties action opens the
+    Inspector. The local root and versioned executables matched by SHA-256.
+    Delivery: source pushed, Windows executables local.
