@@ -930,3 +930,12 @@ entries for substantive historical mistakes.
     and dashed style, passing and failing limits, and computed bandwidth.
     Delivery: verified source prepared for commit and push. Windows
     packaging and remote delivery are recorded separately when verified.
+
+2026-12-05 — Desktop v0.6.1 beta delivery
+    Pushed the Inspector, live DC preview, reference traces and measurement
+    limits to GitHub main in 0ab195d. Windows packaging initially omitted
+    OpenCV. Rebuilt with the complete declared Python 3.12 dependencies.
+    All 78 source tests passed with the packaging dependencies. The packaged
+    smoke passed handwriting recognition and insertion, simulation, model
+    import and PNG/PDF export. Root and versioned executables match by SHA-256.
+    Delivery: source pushed. Executables are local.
