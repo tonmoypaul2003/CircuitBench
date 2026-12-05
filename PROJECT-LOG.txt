@@ -1072,3 +1072,10 @@ entries for substantive historical mistakes.
     Focused checks also exercised marker keys, Space and F5 for Run, plot
     cursor and grid toggles, pinning, Set A/B, and return to schematic.
     Delivery: source prepared for GitHub main. Windows verification follows.
+
+2026-12-05 — Desktop v0.6.5 beta delivery
+    Source commit 2f5cbc3 was pushed to GitHub main. Focused checks also
+    verified plot page creation, forward and backward switching, and closing.
+    The packaged Windows smoke passed. Root and versioned executables matched
+    by SHA-256 and remain local.
+    Delivery: source and verification pushed to GitHub main.
