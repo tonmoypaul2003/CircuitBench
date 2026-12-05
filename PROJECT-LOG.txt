@@ -994,3 +994,9 @@ entries for substantive historical mistakes.
     A bundled ngspice run verified the 5 mA current overlay and its independent
     toggle. A revision check verified that obsolete animation stops.
     Delivery: source prepared for GitHub main. Packaging verification follows.
+
+2026-12-05 — Desktop v0.6.4 beta delivery
+    Source commit 3ea4caa is on GitHub main. The packaged Windows smoke
+    passed. Root and versioned executables matched by SHA-256 and remain
+    local. The build verification record includes the executable path and hash.
+    Delivery: source and verification pushed to GitHub main.
