@@ -3,7 +3,7 @@ param([string]$Python = "python")
 $ErrorActionPreference = 'Stop'
 $project = $PSScriptRoot
 $work = Join-Path $project '.build'
-$versionLine = Select-String -LiteralPath (Join-Path $project 'app.py') -Pattern '^VERSION = "([0-9A-Za-z.-]+)"$'
+$versionLine = Select-String -LiteralPath (Join-Path $project 'circuitbench_gui/app.py') -Pattern '^VERSION = "([0-9A-Za-z.-]+)"$'
 if (-not $versionLine) { throw 'Desktop version missing from app.py' }
 $version = $versionLine.Matches[0].Groups[1].Value
 $distribution = Join-Path (Join-Path $project 'build') $version
@@ -23,7 +23,7 @@ try {
         '--add-data', "$runtime;runtime",
         '--add-data', "$(Join-Path $project 'LICENSE');.",
         '--add-data', "$(Join-Path $project 'README.md');.",
-        '--add-data', "$(Join-Path $project 'CircuitBench.qss');.",
+        '--add-data', "$(Join-Path $project 'circuitbench_gui/CircuitBench.qss');circuitbench_gui",
         '--add-data', "$(Join-Path $project 'handwritten/windows_ocr.ps1');handwritten",
         '--add-data', "$(Join-Path $project 'handwritten/web_canvas.html');handwritten",
         (Join-Path $project 'app.py')

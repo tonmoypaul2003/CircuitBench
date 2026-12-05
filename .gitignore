@@ -5,3 +5,5 @@ __pycache__/
 *.runs/
 /build/
 /models/
+*.egg-info/
+/packages/cb-gui/build/

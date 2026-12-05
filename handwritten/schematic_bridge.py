@@ -14,7 +14,7 @@ from PyQt6.QtWidgets import (
 )
 
 
-import circuit
+from circuitbench import model as circuit
 
 
 def placement_lanes(components, axis):

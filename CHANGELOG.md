@@ -1,5 +1,10 @@
 # CircuitBench releases
 
+## 0.7.0 beta
+
+- CB-Engine provides a standalone Python API for loading, validating and saving schematics, generating SPICE netlists and running ngspice headlessly.
+- The desktop shares the engine model, simulation runner and numerical routines through CB-GUI. Existing schematics and desktop preferences stay compatible.
+
 ## 0.6.8 beta
 
 - The desktop editor, menus, forms, Results tables, and Simulation window share a softer light and dark theme with a violet default accent.

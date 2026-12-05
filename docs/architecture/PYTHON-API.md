@@ -1,0 +1,40 @@
+# CB-Engine Python API
+
+Install the engine with python -m pip install -e . from the repository root. Install the desktop with python -m pip install -e packages/cb-gui. Launch it with python app.py or circuitbench. The optional GUI recognition extra adds OpenCV and ONNX Runtime. CB-Engine has no mandatory third-party Python dependencies.
+
+Pass an ngspice executable to NgspiceBackend, set NGSPICE or add ngspice to PATH. The source and packaged desktop can supply the bundled Windows runtime. For an installed GUI wheel, use CB_RUNTIME to point to an existing runtime directory or configure NGSPICE directly.
+
+```python
+import circuitbench as cb
+
+project = cb.circuit.construct("bandpass.cwb")
+print(cb.circuit.describe(project))
+validation = cb.circuit.validate(project)
+if not validation.valid:
+    raise ValueError(validation.errors)
+cb.netlist.export("bandpass.cir", project)
+result = cb.simulate(project, analysis="ac_sweep", start=10, end=10000)
+print(result.voltage("n3"))
+```
+
+Use a nonzero AC magnitude on at least one source for a driven AC response. The example under examples/python/bandpass.py accepts a schematic, node and optional solver path.
+
+| API | Behavior |
+| --- | --- |
+| circuit.load(path) | Read a CWB schematic without activating it |
+| circuit.construct(path=None, *, session=None) | Load or create a Project and activate it |
+| circuit.active(*, session=None) | Return the current project or raise ValueError |
+| circuit.describe(project=None) | Return component and net counts and profile names |
+| circuit.validate(project=None) | Compile for verification and return Validation with valid and errors |
+| circuit.save(path, project=None) | Save using the canonical CWB writer |
+| netlist.generate(project=None) | Return a SPICE deck |
+| netlist.export(path, project=None) | Write a SPICE deck |
+| component.list(project=None), component.get(reference, project=None) | Inspect the canonical components |
+| net.list(project=None), net.get(name, project=None) | Query electrical nets |
+| simulate(circuit=None, *, analysis=None, start=None, end=None, timeout=60, cancel=None, session=None) | Run a snapshot and return SimulationResult |
+| results.latest(*, session=None) | Return the latest completed simulation or None |
+| results.export(path, result=None) | Export waveform data to CSV |
+
+Simulation accepts an existing Profile, a saved profile name or a solver mode. The aliases operating_point, ac_sweep, dc_sweep and transient map to the corresponding modes. Supply a configured Profile for modes that need extra options. Result access includes signal(name), voltage(node), current(reference), time, frequency, metadata, stdout and stderr. Signal lookup raises KeyError when a vector was not saved. Invalid projects can raise ValueError and file I/O can raise OSError. Backend failures raise SimulationError and cancellation raises SimulationCancelled.
+
+Inject a backend when creating an EngineSession to test or extend process execution. Its execute method receives a prepared run directory, optional cancellation event and timeout, then writes stdout.log, stderr.log and the ngspice ASCII result.raw file and returns an exit code. Add reusable engineering code under circuitbench, keep Qt presentation under circuitbench_gui, and run python -m unittest with QT_QPA_PLATFORM=offscreen before packaging. Build wheels with python -m pip wheel --no-deps . ./packages/cb-gui.
