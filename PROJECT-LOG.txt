@@ -1112,3 +1112,9 @@ entries for substantive historical mistakes.
     Escape and annotation insertion and editing. Inspected the dark editor
     and verified ribbon scrolling at 790 pixels.
     Delivery: source prepared for GitHub main. Packaging verification follows.
+
+2026-12-06 — Desktop v0.6.7 beta delivery
+    Pushed editor refinement source in bf943f9. Verified the light and dark
+    workspace layouts and the packaged Windows smoke test. Root and
+    versioned executables matched by SHA-256 and remain local.
+    Delivery: source and verification pushed to GitHub main.
