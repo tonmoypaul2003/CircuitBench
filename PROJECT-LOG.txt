@@ -980,3 +980,17 @@ entries for substantive historical mistakes.
     row opens its own saved run. The packaged smoke passed. Root and versioned
     executables match by SHA-256 and remain local.
     Delivery: source and verification pushed to GitHub main.
+
+2026-12-05 — Desktop v0.6.4 beta results layout and current flow
+    Combined Results mode and action controls into one row, placed Cursor
+    tools beside its toggle, and moved Inspector symbols above Reference.
+    Added a conventional-current animation at component terminals using
+    operating-point readings and a separate Show current flow toggle.
+    The animation clears when the underlying result becomes stale.
+    Updated controlled-source diamonds with output markings and subtype
+    labels. Schematic storage, pin positions and netlisting are unchanged.
+    Verification: 78 source tests passed. Focused checks covered Results
+    layout, Cursor visibility, symbol placement and dependent source rendering.
+    A bundled ngspice run verified the 5 mA current overlay and its independent
+    toggle. A revision check verified that obsolete animation stops.
+    Delivery: source prepared for GitHub main. Packaging verification follows.

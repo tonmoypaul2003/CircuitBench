@@ -763,15 +763,17 @@ class PlotPage(QWidget):
         axes_menu.aboutToShow.connect(lambda: axes_limits.setEnabled(self.limits_button.isEnabled()))
         axes_menu.addAction("Fit data", fit.click)
         toolbar.insertWidget(1, menu_button("Axes", axes_menu))
-        toolbar.insertWidget(2, menu_button("Cursor tools", cursor_menu))
-        toolbar.insertWidget(3, appearance)
-        toolbar.insertWidget(4, self.grid_button)
+        toolbar.insertWidget(2, appearance)
+        toolbar.insertWidget(3, self.grid_button)
         for button in (anchor, set_b, precise, add, drop, self.limits_button, fit):
             button.setParent(self.tools)
             button.hide()
         pin_tools = QHBoxLayout()
-        for item in (self.cursor_button, self.pin_shape):
+        cursor_tools = menu_button("Cursor tools", cursor_menu)
+        for item in (self.cursor_button, cursor_tools, self.pin_shape):
             pin_tools.addWidget(item)
+        cursor_tools.setVisible(self.cursor_button.isEnabled() and self.cursor_button.isChecked())
+        self.cursor_button.toggled.connect(cursor_tools.setVisible)
         manage = QPushButton("Pinned points…")
         manage.clicked.connect(lambda: self.manage_points())
         crossing = QPushButton("Intersections…")

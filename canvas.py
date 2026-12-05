@@ -62,6 +62,8 @@ class Canvas(QWidget):
         self.setAcceptDrops(True)
         self.pointer = (0, 0)
         self.setMouseTracking(True)
+        self.flow_currents = ()
+        self.flow_phase = 0.0
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
 
     def origin(self):
@@ -238,6 +240,7 @@ class Canvas(QWidget):
                         painter.drawText(QPointF(x*self.cell+4,y*self.cell-5),net)
                         seen.add(net)
                 painter.restore()
+        self.draw_current_flow(painter)
         if self.editor.markers_visible:
             self.draw_markers(painter)
         if (self.underMouse() or self.library_drag) and self.editor.mode in SYMBOLS:
@@ -513,6 +516,37 @@ class Canvas(QWidget):
             painter.drawText(pin + QPointF(7, 16), engineering(abs(value), "A"))
         painter.restore()
 
+    def advance_current_flow(self):
+        self.flow_phase = (self.flow_phase + .045) % 1.0
+        self.update()
+
+    def draw_current_flow(self, painter):
+        if not self.flow_currents:
+            return
+        parts = self.editor.project.parts
+        measured = {(entry["part"], entry["pin"]): entry["value"] for entry in self.flow_currents}
+        for index, pin in tuple(measured):
+            part = parts[index]
+            if len(part.pins()) == 2 and (index, 1 - pin) not in measured:
+                measured[index, 1 - pin] = -measured[index, pin]
+        painter.save()
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(self.ink("#b34b1d"))
+        for (index, pin), value in measured.items():
+            if value == 0:
+                continue
+            part = parts[index]
+            terminal = QPointF(*part.pins()[pin])
+            vector = QPointF(part.x, part.y) - terminal
+            distance = math.hypot(vector.x(), vector.y())
+            if not distance:
+                continue
+            fraction = self.flow_phase if value > 0 else 1 - self.flow_phase
+            radius = .13 + .045 * math.atan(abs(value) * 1000)
+            point = terminal + vector / distance * (fraction - .35)
+            painter.drawEllipse(point, radius, radius)
+        painter.restore()
+
     def draw_opamp(self, painter, selected):
         color = self.ink("#d46127" if selected else "#173d37")
         painter.setPen(QPen(color, .09))
@@ -620,6 +654,13 @@ class Canvas(QWidget):
             path([(.88,0),(2,0)])
         elif kind in "EUFHB":
             path([(-.8,0),(0,-.65),(.8,0),(0,.65),(-.8,0)])
+            if kind in "EH":
+                path([(-.50,0),(-.23,0)])
+                path([(-.365,-.135),(-.365,.135)])
+                path([(.23,0),(.50,0)])
+            elif kind in "UF":
+                path([(-.45,0),(.46,0)])
+                path([(.21,-.18),(.46,0),(.21,.18)])
             if kind not in "EU":
                 path([(-2,0),(-.8,0)])
                 path([(.8,0),(2,0)])
@@ -631,6 +672,16 @@ class Canvas(QWidget):
                 path([(2,-1),(.8,-1),(.8,0)])
                 path([(-1,2),(-1,1.25),(-.45,1.25)])
                 path([(1,2),(1,1.25),(.45,1.25)])
+                path([(-.43,1.25),(-.15,1.25)])
+                path([(-.29,1.10),(-.29,1.40)])
+                path([(.15,1.25),(.43,1.25)])
+            if kind in "EUFH":
+                painter.save()
+                painter.scale(1/self.cell, 1/self.cell)
+                label = {"E": "VCVS", "U": "VCCS", "F": "CCCS", "H": "CCVS"}[kind]
+                width = painter.fontMetrics().horizontalAdvance(label)
+                painter.drawText(QPointF(-width/2, -.80*self.cell), label)
+                painter.restore()
         elif kind == "N":
             painter.drawEllipse(QPointF(0, 0), .16, .16)
         else:

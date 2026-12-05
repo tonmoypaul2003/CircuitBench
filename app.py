@@ -12,7 +12,7 @@ from PyQt6.QtGui import QAction, QActionGroup, QColor, QDesktopServices, QFontDa
 from PyQt6.QtWidgets import (
     QApplication, QCheckBox, QColorDialog, QComboBox, QDialog, QDialogButtonBox, QDockWidget, QFileDialog,
     QFormLayout, QGroupBox, QInputDialog, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMainWindow, QAbstractItemView,
-    QMenu, QMessageBox, QPlainTextEdit, QPushButton, QScrollArea, QSpinBox, QStackedWidget, QTabWidget, QToolBar,
+    QMenu, QMessageBox, QPlainTextEdit, QPushButton, QScrollArea, QSpinBox, QStackedWidget, QTabBar, QTabWidget, QToolBar,
     QHBoxLayout, QVBoxLayout, QWidget,
 )
 
@@ -30,7 +30,7 @@ from spice_library import MODEL_PORTS, read_library
 from subcircuit_designer import SubcircuitDesigner
 
 
-VERSION = "0.6.3-beta"
+VERSION = "0.6.4-beta"
 
 RUNTIME = Path(__file__).resolve().parent / "runtime"
 BUNDLED_SOLVER = RUNTIME / "ngspice" / "bin" / "ngspice_con.exe"
@@ -260,13 +260,10 @@ class Editor(QMainWindow):
         self.inspector_title = QLabel("No selection")
         self.inspector_title.setStyleSheet("font-size: 16px; font-weight: 600")
         self.inspector_title.setWordWrap(True)
-        part_header = QHBoxLayout()
         self.inspector_symbol = QLabel()
         self.inspector_symbol.setAccessibleName("Schematic symbol")
         self.inspector_symbol.hide()
-        part_header.addWidget(self.inspector_symbol)
-        part_header.addWidget(self.inspector_title, 1)
-        inspector_layout.addLayout(part_header)
+        inspector_layout.addWidget(self.inspector_title)
         parameters = QGroupBox("Parameters")
         self.parameter_section = parameters
         parameters.setCheckable(True)
@@ -316,6 +313,7 @@ class Editor(QMainWindow):
         self.source_editor.clicked.connect(self.edit_source)
         self.apply.clicked.connect(self.apply_part)
         self.value.returnPressed.connect(self.apply_part)
+        form.addRow(self.inspector_symbol)
         form.addRow("Reference", self.ref)
         form.addRow(self.value_caption, self.value)
         form.addRow(self.hint)
@@ -366,10 +364,23 @@ class Editor(QMainWindow):
                                               numeric=(2,))
         clear_results.clicked.connect(self.results_log.clear)
         clear_results.clicked.connect(self.results_table.clear)
-        results_layout.addWidget(clear_results,alignment=Qt.AlignmentFlag.AlignLeft)
-        result_views = QTabWidget()
-        result_views.addTab(self.results_table, "Table")
-        result_views.addTab(self.results_log, "Text")
+        results_bar = QHBoxLayout()
+        results_selector = QTabBar()
+        results_selector.setAccessibleName("Results view")
+        results_selector.addTab("Table")
+        results_selector.addTab("Text")
+        results_bar.addWidget(results_selector)
+        results_bar.addWidget(clear_results)
+        for control in (self.results_table.copy, self.results_table.export):
+            results_bar.addWidget(control)
+        results_bar.addStretch()
+        results_layout.addLayout(results_bar)
+        result_views = QStackedWidget()
+        result_views.addWidget(self.results_table)
+        result_views.addWidget(self.results_log)
+        results_selector.currentChanged.connect(result_views.setCurrentIndex)
+        results_selector.currentChanged.connect(
+            lambda index: self.results_table.set_table_actions_visible(index == 0))
         results_layout.addWidget(result_views)
         self.tabs.addTab(results_panel, "Results")
         self.tabs.addTab(self.deck, "Netlist")
@@ -439,6 +450,13 @@ class Editor(QMainWindow):
         self.bias_action.setCheckable(True)
         self.bias_action.setChecked(True)
         tools.addAction(self.bias_action)
+        self.flow_action = QAction("Show current flow", self, checkable=True)
+        self.flow_action.setToolTip("Animate measured operating-point current at component terminals")
+        self.flow_action.toggled.connect(self.update_current_flow)
+        simulation.addAction(self.flow_action)
+        tools.addAction(self.flow_action)
+        self.flow_timer = QTimer(self, interval=40)
+        self.flow_timer.timeout.connect(self.canvas.advance_current_flow)
         self.live_action = QAction("Live DC", self, checkable=True)
         self.live_action.toggled.connect(self.toggle_live_dc)
         simulation.addAction(self.live_action)
@@ -501,6 +519,7 @@ class Editor(QMainWindow):
             self.removeDockWidget(dock)
             dock.hide()
         self.bias_action.setChecked(False)
+        self.flow_action.setChecked(False)
 
 
     def show_about(self):
@@ -585,8 +604,19 @@ class Editor(QMainWindow):
         for index in range(self.marker_list.count()):
             self.marker_list.item(index).setSelected(index in self.selected_markers)
 
+    def update_current_flow(self):
+        current = self.readings if self.readings_revision == self.project.dump(include_label_styles=False) else None
+        self.canvas.flow_currents = current["currents"] if self.flow_action.isChecked() and current else ()
+        if any(entry["value"] for entry in self.canvas.flow_currents):
+            if not self.flow_timer.isActive():
+                self.flow_timer.start()
+        else:
+            self.flow_timer.stop()
+        self.canvas.update()
+
     def refresh_readings(self, revision):
         self.active_readings = self.readings if revision == self.readings_revision else None
+        self.update_current_flow()
         if self.live_action.isChecked() and revision == self.live_revision:
             self.active_readings = self.live_readings
         self.part_powers = {}
@@ -2524,6 +2554,7 @@ class Editor(QMainWindow):
             event.ignore()
         else:
             self.live_timer.stop()
+            self.flow_timer.stop()
             self.stop_live_dc()
             event.accept()
 

@@ -45,6 +45,10 @@ class EngineeringTable(QWidget):
         self.table.itemSelectionChanged.connect(self.update_actions)
         self.append_rows(rows)
 
+    def set_table_actions_visible(self, visible):
+        self.copy.setVisible(visible)
+        self.export.setVisible(visible)
+
     def append_rows(self, rows):
         self.table.setSortingEnabled(False)
         try:

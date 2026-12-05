@@ -1,5 +1,13 @@
 # CircuitBench releases
 
+## 0.6.4 beta
+
+- The **Results** view groups Table, Text, Clear, Copy selected, and Export CSV on one row. Table actions appear in Table view.
+- **Cursor tools** sits next to **Cursor** and appears while the cursor is on.
+- The selected symbol sits above the reference field in the Inspector.
+- Run an **Operating point** analysis, then toggle **Simulation → Show current flow** to animate conventional current at measured terminals. The schematic readings toggle works independently.
+- Dependent sources use a polarity-marked diamond for voltage output and an arrow-marked diamond for current output. Their VCVS, VCCS, CCCS, or CCVS labels distinguish the control and output types.
+
 ## 0.6.3 beta
 
 - The Inspector shows the selected symbol and separates AC sweep settings from the editable transient preview.

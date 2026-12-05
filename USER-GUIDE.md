@@ -4,6 +4,14 @@
 
 [Download for Windows x64](https://github.com/tonmoypaul2003/CircuitBench/releases/download/v0.5.3-beta/CircuitBench.exe) · [Release notes](https://github.com/tonmoypaul2003/CircuitBench/releases/tag/v0.5.3-beta)
 
+## Desktop v0.6.4 beta
+
+- The **Results** view groups Table, Text, Clear, Copy selected, and Export CSV on one row. Table actions appear in Table view.
+- **Cursor tools** sits next to **Cursor** and appears while the cursor is on.
+- The selected symbol sits above the reference field in the Inspector.
+- Run an **Operating point** analysis, then toggle **Simulation → Show current flow** to animate conventional current at measured terminals. The schematic readings toggle works independently.
+- Dependent sources use a polarity-marked diamond for voltage output and an arrow-marked diamond for current output. Their VCVS, VCCS, CCCS, or CCVS labels distinguish the control and output types.
+
 ## Desktop v0.6.3 beta
 
 - In the **Inspector**, use **AC sweep → AC magnitude** for frequency-domain drive. Set **Transient waveform → Amplitude** and frequency for time-domain behavior. If an AC sweep has no drive, choose **Edit source…** above its graph to reach AC magnitude.
