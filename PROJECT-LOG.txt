@@ -972,3 +972,11 @@ entries for substantive historical mistakes.
     notice and source link, grouped tool controls, cursor delta units, and
     numeric sorting without changing the initial row order.
     Delivery: verified source prepared for GitHub main.
+
+2026-12-05 — Desktop v0.6.3 beta delivery
+    Pushed implementation c783908 to GitHub main. The 78-test suite also
+    passed with the Windows packaging dependencies. Focused checks confirmed
+    that canvas guides leave the schematic unchanged and that a sorted sweep
+    row opens its own saved run. The packaged smoke passed. Root and versioned
+    executables match by SHA-256 and remain local.
+    Delivery: source and verification pushed to GitHub main.
