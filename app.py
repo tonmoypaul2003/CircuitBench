@@ -32,7 +32,7 @@ from spice_library import MODEL_PORTS, read_library
 from subcircuit_designer import SubcircuitDesigner
 
 
-VERSION = "0.6.7-beta"
+VERSION = "0.6.8-beta"
 
 RUNTIME = Path(__file__).resolve().parent / "runtime"
 BUNDLED_SOLVER = RUNTIME / "ngspice" / "bin" / "ngspice_con.exe"
@@ -263,34 +263,83 @@ class Editor(QMainWindow):
         properties = QWidget()
         properties.setObjectName("inspectorBody")
         inspector_layout = QVBoxLayout(properties)
+        inspector_layout.setContentsMargins(0, 0, 0, 0)
+        inspector_layout.setSpacing(0)
+        header = QWidget()
+        header.setObjectName("inspectorHeader")
+        header_layout = QVBoxLayout(header)
+        header_layout.setContentsMargins(12, 8, 12, 8)
+        header_layout.setSpacing(6)
+        self.inspector_tabs = QTabBar()
+        self.inspector_tabs.setObjectName("inspectorTabs")
+        self.inspector_tabs.setAccessibleName("Inspector View")
+        self.inspector_tabs.setDrawBase(False)
+        self.inspector_tabs.setExpanding(False)
+        self.inspector_tabs.addTab("Properties")
+        self.inspector_tabs.addTab("Readings")
+        header_layout.addWidget(self.inspector_tabs)
         self.inspector_title = QLabel("No selection")
-        self.inspector_title.setStyleSheet("font-size: 16px; font-weight: 600")
+        self.inspector_title.setObjectName("inspectorTitle")
         self.inspector_title.setWordWrap(True)
+        header_layout.addWidget(self.inspector_title)
+        inspector_layout.addWidget(header)
         self.inspector_symbol = QLabel()
         self.inspector_symbol.setAccessibleName("Schematic symbol")
         self.inspector_symbol.hide()
-        inspector_layout.addWidget(self.inspector_title)
+        inspector_pages = QStackedWidget()
+        inspector_layout.addWidget(inspector_pages, 1)
+        self.inspector_tabs.currentChanged.connect(inspector_pages.setCurrentIndex)
+        details = QWidget()
+        detail_layout = QVBoxLayout(details)
+        detail_layout.setContentsMargins(12, 8, 12, 8)
+        readings = QWidget()
+        readings_layout = QVBoxLayout(readings)
+        readings_layout.setContentsMargins(12, 8, 12, 8)
+        inspector_pages.addWidget(details)
+        inspector_pages.addWidget(readings)
         self.inspector_hint = QLabel("Select a component, marker, or annotation to inspect it.")
         self.inspector_hint.setObjectName("inspectorHint")
         self.inspector_hint.setWordWrap(True)
-        inspector_layout.addWidget(self.inspector_hint)
+        detail_layout.addWidget(self.inspector_hint)
         self.parameter_section = InspectorSection("Parameters")
         form = QFormLayout(self.parameter_section.body)
-        inspector_layout.addWidget(self.parameter_section)
+        form.setContentsMargins(4, 5, 4, 8)
+        detail_layout.addWidget(self.parameter_section)
         self.appearance_section = InspectorSection("Appearance and placement")
         appearance_layout = QVBoxLayout(self.appearance_section.body)
-        inspector_layout.addWidget(self.appearance_section)
+        appearance_layout.setContentsMargins(4, 5, 4, 8)
+        detail_layout.addWidget(self.appearance_section)
+        detail_layout.addStretch(1)
+        self.inspector_metrics = QWidget()
+        self.inspector_metrics.setObjectName("inspectorMetricBar")
+        metrics_layout = QHBoxLayout(self.inspector_metrics)
+        metrics_layout.setContentsMargins(8, 7, 8, 7)
+        self.inspector_metric_values = {}
+        for label in ("Voltage", "Current", "Power"):
+            group = QVBoxLayout()
+            caption = QLabel(label)
+            caption.setProperty("readingCaption", True)
+            value = QLabel()
+            value.setProperty("readingValue", True)
+            value.setWordWrap(True)
+            value.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+            group.addWidget(caption)
+            group.addWidget(value)
+            metrics_layout.addLayout(group, 1)
+            self.inspector_metric_values[label] = value
+        readings_layout.addWidget(self.inspector_metrics)
+        self.inspector_no_readings = QLabel("Run an operating-point analysis or enable Live DC to inspect readings.")
+        self.inspector_no_readings.setObjectName("inspectorHint")
+        self.inspector_no_readings.setWordWrap(True)
+        readings_layout.addWidget(self.inspector_no_readings)
         self.inspector_readings = QLabel()
         self.inspector_readings.setWordWrap(True)
         self.inspector_readings.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-        self.inspector_summary = QLabel()
-        self.inspector_summary.setWordWrap(True)
-        self.inspector_summary.setStyleSheet("font-weight: 600")
-        inspector_layout.insertWidget(1, self.inspector_summary)
         self.reading_section = InspectorSection("Pin readings")
         readout_layout = QVBoxLayout(self.reading_section.body)
         readout_layout.addWidget(self.inspector_readings)
-        inspector_layout.insertWidget(2, self.reading_section)
+        readings_layout.addWidget(self.reading_section)
+        readings_layout.addStretch(1)
         self.source_panel = QWidget()
         self.source_panel_layout = QVBoxLayout(self.source_panel)
         self.source_panel_layout.setContentsMargins(0, 0, 0, 0)
@@ -298,14 +347,14 @@ class Editor(QMainWindow):
         self.source_form = None
         self.inspector_status = QLabel()
         self.inspector_status.setWordWrap(True)
-        inspector_layout.addWidget(self.inspector_status)
-        inspector_layout.addStretch()
+        readings_layout.insertWidget(0, self.inspector_status)
         self.ref = QLineEdit()
         self.value = QLineEdit()
         self.value_caption = QLabel("Value")
         self.hint = QLabel()
         self.hint.setWordWrap(True)
         self.apply = QPushButton("Apply")
+        self.apply.setProperty("primaryAction", True)
         self.source_editor = QPushButton("Open source editor…")
         self.source_editor.clicked.connect(self.edit_source)
         self.apply.clicked.connect(self.apply_part)
@@ -363,6 +412,8 @@ class Editor(QMainWindow):
         clear_results.clicked.connect(self.results_table.clear)
         results_bar = QHBoxLayout()
         results_selector = QTabBar()
+        results_selector.setObjectName("resultsViewTabs")
+        results_selector.setDrawBase(False)
         results_selector.setAccessibleName("Results view")
         results_selector.addTab("Table")
         results_selector.addTab("Text")
@@ -710,7 +761,7 @@ class Editor(QMainWindow):
         part = self.selected
         reading = self.active_readings
         lines = []
-        summary = []
+        summary = {}
         if part is not None and reading:
             index = next((i for i, item in enumerate(self.project.parts) if item is part), -1)
             voltages = {node["net"]: node["value"] for node in reading["nodes"]}
@@ -726,13 +777,15 @@ class Editor(QMainWindow):
                     lines[-1] += f"    {engineering(currents[pin], 'A')}"
             pins = [self.reading_nets.get(point) for point in part.pins()]
             if len(pins) == 2 and all(net in voltages for net in pins):
-                summary.append("Voltage  " + engineering(voltages[pins[0]] - voltages[pins[1]], "V"))
+                summary["Voltage"] = engineering(voltages[pins[0]] - voltages[pins[1]], "V")
             if 0 in currents:
-                summary.append("Current  " + engineering(currents[0], "A"))
+                summary["Current"] = engineering(currents[0], "A")
             if index in self.part_powers:
-                summary.append("Power  " + engineering(self.part_powers[index], "W"))
-        self.inspector_summary.setText("\n".join(summary))
-        self.inspector_summary.setVisible(bool(summary))
+                summary["Power"] = engineering(self.part_powers[index], "W")
+        for key, label in self.inspector_metric_values.items():
+            label.setText(summary.get(key, "—"))
+        self.inspector_metrics.setVisible(bool(summary))
+        self.inspector_no_readings.setVisible(not lines)
         self.inspector_readings.setText("\n".join(lines))
         self.reading_section.setVisible(bool(lines))
         self.inspector_readings.setVisible(bool(lines))
@@ -1340,6 +1393,9 @@ class Editor(QMainWindow):
             "Wire" if count == 1 and self.selected_wires else
             "Junction" if count == 1 and self.selected_junctions else
             f"{count} items selected" if count else "No selection")
+        self.inspector_tabs.setTabEnabled(1, part is not None)
+        if part is None:
+            self.inspector_tabs.setCurrentIndex(0)
         self.inspector_hint.setVisible(not (count or note))
         self.appearance_section.setVisible(bool(part or note or self.selected_markers))
 
@@ -2151,8 +2207,11 @@ class Editor(QMainWindow):
             self.edit_label_appearance()
         elif self.selected is not None:
             self.properties_dock.show()
-            self.value.setFocus()
-            self.value.selectAll()
+            self.inspector_tabs.setCurrentIndex(0)
+            self.parameter_section.setChecked(True)
+            field = self.value if self.value.isVisible() and self.value.isEnabled() else self.ref
+            field.setFocus()
+            field.selectAll()
 
     def error(self, message):
         self.output_dock.show()
@@ -2489,6 +2548,7 @@ class Editor(QMainWindow):
             source = sources[0]
         self.select(source)
         self.properties_dock.show()
+        self.inspector_tabs.setCurrentIndex(0)
         self.parameter_section.setChecked(True)
         field = self.source_form.findChild(QLineEdit, "acMagnitude")
         field.setFocus()

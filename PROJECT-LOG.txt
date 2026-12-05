@@ -1118,3 +1118,15 @@ entries for substantive historical mistakes.
     workspace layouts and the packaged Windows smoke test. Root and
     versioned executables matched by SHA-256 and remain local.
     Delivery: source and verification pushed to GitHub main.
+
+2026-12-06 — Desktop v0.6.8 beta visual restyle
+    Applied a shared light and dark visual system with soft controls, rounded
+    tabs and a violet default accent across the editor and Simulation window.
+    Reorganized Inspector into Properties and Readings with electrical summary
+    fields and collapsible sections. Existing theme and accent preferences remain.
+    No schematic, session, or solver migration.
+    Verification: 83 source tests and the packaged Windows smoke passed.
+    Inspected offscreen light and dark views. A real ngspice run verified
+    the Inspector displayed 5 V, 5 mA, and 25 mW on the example resistor.
+    Root and versioned executables matched by SHA-256.
+    Delivery: local commit and local Windows build.

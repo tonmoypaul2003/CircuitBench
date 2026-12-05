@@ -12,6 +12,6 @@
   "noise_samples": 201,
   "status": "passed",
   "source_tests_passed": 83,
-  "executable_path": "build/0.6.7-beta/CircuitBench.exe",
-  "executable_sha256": "574c9fe3e6e7cc07da5eb068c238ddbb474d87a24481468c41b927fc91df3522"
+  "executable_path": "build/0.6.8-beta/CircuitBench.exe",
+  "executable_sha256": "1d2f5990e48cad7699480d4a382b1fd4421b52e2ad73909f0ca0c94a281c570a"
 }

@@ -24,6 +24,7 @@ class WorkspaceRibbon(QToolBar):
         self.tabs.setObjectName("workspaceTabs")
         self.tabs.setAccessibleName("Workspace commands")
         self.tabs.setExpanding(False)
+        self.tabs.setDrawBase(False)
         header.addWidget(self.tabs)
         self.analysis = QLabel()
         self.analysis.setObjectName("analysisMode")

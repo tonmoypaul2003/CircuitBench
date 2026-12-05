@@ -4,6 +4,12 @@
 
 [Download for Windows x64](https://github.com/tonmoypaul2003/CircuitBench/releases/download/v0.5.3-beta/CircuitBench.exe) · [Release notes](https://github.com/tonmoypaul2003/CircuitBench/releases/tag/v0.5.3-beta)
 
+## Desktop v0.6.8 beta
+
+- The desktop editor, menus, forms, Results tables, and Simulation window share a softer light and dark theme with a violet default accent.
+- Inspector separates **Properties** and **Readings**. Select a component and open Readings to review voltage, current, power, and available pin values after an operating-point run or Live DC.
+- **View → Theme** still controls light, dark, and custom accent preferences.
+
 ## Desktop v0.6.7 beta
 
 - **Analysis setup** and **Netlist** are beside **Run**. The Simulate and View tabs include more existing commands with icons.
