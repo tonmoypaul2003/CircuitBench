@@ -31,7 +31,7 @@ from spice_library import MODEL_PORTS, read_library
 from subcircuit_designer import SubcircuitDesigner
 
 
-VERSION = "0.6.5-beta"
+VERSION = "0.6.6-beta"
 
 RUNTIME = Path(__file__).resolve().parent / "runtime"
 BUNDLED_SOLVER = RUNTIME / "ngspice" / "bin" / "ngspice_con.exe"
@@ -259,6 +259,7 @@ class Editor(QMainWindow):
         self.library_dock = self.dock("Component library", library, Qt.DockWidgetArea.LeftDockWidgetArea)
 
         properties = QWidget()
+        properties.setObjectName("inspectorBody")
         inspector_layout = QVBoxLayout(properties)
         self.inspector_title = QLabel("No selection")
         self.inspector_title.setStyleSheet("font-size: 16px; font-weight: 600")
@@ -481,6 +482,9 @@ class Editor(QMainWindow):
             (self.voltage_style_button, QStyle.StandardPixmap.SP_FileDialogContentsView),
         ):
             button.setIcon(self.style().standardIcon(icon))
+        self.workspace_ribbon = None
+        if not editorial_only:
+            self.install_workspace_ribbon(view, tools, drawing_tools, edit, draw, analysis, simulation, markers)
         self.coordinates = QLabel("X 0   Y 0")
         self.coordinates.setMinimumWidth(100)
         self.statusBar().addPermanentWidget(self.coordinates)
@@ -492,6 +496,36 @@ class Editor(QMainWindow):
         QApplication.styleHints().colorSchemeChanged.connect(self.apply_theme)
         if editorial_only:
             self.restrict_to_schematic_editing(tools, edit, draw, view)
+
+    def install_workspace_ribbon(self, view, tools, drawing_tools, *menus):
+        from workspace_ribbon import WorkspaceRibbon
+        panel_docks = (self.library_dock, self.component_dock, self.properties_dock,
+                       self.output_dock, self.session_tree.parentWidget())
+        panels = {dock.windowTitle(): dock.toggleViewAction() for dock in panel_docks}
+        actions = {}
+        for surface in (tools, drawing_tools, view, *menus):
+            for action in surface.actions():
+                if not action.isSeparator() and action.text():
+                    actions.setdefault(action.text().replace("&", ""), action)
+        ribbon = WorkspaceRibbon(self, actions, panels)
+        self.workspace_ribbon = ribbon
+        self.addToolBar(Qt.ToolBarArea.TopToolBarArea, ribbon)
+        toggle = QAction("CAD ribbon workspace", self, checkable=True)
+        view.addSeparator()
+        view.addAction(toggle)
+
+        def use_ribbon(enabled):
+            ribbon.setVisible(enabled)
+            tools.setVisible(not enabled)
+            drawing_tools.setVisible(not enabled)
+            self.theme_settings.setValue("cad_ribbon_workspace", enabled)
+            self.canvas.setFocus()
+
+        toggle.toggled.connect(use_ribbon)
+        enabled = self.theme_settings.value("cad_ribbon_workspace", True, type=bool)
+        toggle.setChecked(enabled)
+        if not enabled:
+            use_ribbon(False)
 
     def restrict_to_schematic_editing(self, tools, edit, draw, view):
         editorial = {
@@ -1169,6 +1203,8 @@ class Editor(QMainWindow):
         if self.project.analysis_plan.get("parametric"):
             enabled.append("Parametric Sweep")
         self.profiles.setText("Analysis: " + ", ".join(enabled))
+        if self.workspace_ribbon is not None:
+            self.workspace_ribbon.set_analysis(self.profiles.text())
         revision = self.project.dump()
         self.refresh_markers()
         simulation_revision = self.project.dump(include_label_styles=False)

@@ -4,6 +4,12 @@
 
 [Download for Windows x64](https://github.com/tonmoypaul2003/CircuitBench/releases/download/v0.5.3-beta/CircuitBench.exe) · [Release notes](https://github.com/tonmoypaul2003/CircuitBench/releases/tag/v0.5.3-beta)
 
+## Desktop v0.6.6 beta
+
+- The main editor opens with a CAD-style ribbon trial. **Draw**, **Simulate**, and **View** group existing commands. New, Open, Save, Run and the active analysis stay visible.
+- **Collapse** frees drawing space. Click a ribbon tab to expand it again. On narrower windows, scroll the command row horizontally.
+- Use **View → CAD ribbon workspace** to switch to the classic toolbars. CircuitBench remembers the choice. Open Component library or Inspector from the ribbon when needed.
+
 ## Desktop v0.6.5 beta
 
 Open **Help → Keyboard shortcuts** or press **F1** for the in-app reference. Click the canvas to use schematic drawing shortcuts. Plot controls apply to the active subplot. When typing in an input field, ordinary keys remain available for editing.

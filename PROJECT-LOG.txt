@@ -1079,3 +1079,15 @@ entries for substantive historical mistakes.
     The packaged Windows smoke passed. Root and versioned executables matched
     by SHA-256 and remain local.
     Delivery: source and verification pushed to GitHub main.
+
+2026-12-06 — Desktop v0.6.6 beta CAD-style workspace trial
+    Added a native Qt ribbon with Draw, Simulate and View groups, persistent
+    file and run controls, an analysis indicator, and a collapsible command
+    row. The classic toolbars remain selectable in View and the choice is
+    remembered. The circuit canvas, dock behavior and existing QAction
+    shortcuts remain in use. The handwriting reconstruction editor retains
+    its compact editing workspace. No schematic or session format changes.
+    Verification: 81 source tests passed. The ribbon regression checked
+    shared drawing actions, tab switching, collapse and classic restoration.
+    Inspected a dark desktop render and checked command overflow at 790 pixels.
+    Delivery: source prepared for GitHub main. Windows verification follows.

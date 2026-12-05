@@ -1,5 +1,11 @@
 # CircuitBench releases
 
+## 0.6.6 beta
+
+- The main editor opens with a CAD-style ribbon trial. **Draw**, **Simulate**, and **View** group existing commands. New, Open, Save, Run and the active analysis stay visible.
+- **Collapse** frees drawing space. Click a ribbon tab to expand it again. On narrower windows, scroll the command row horizontally.
+- Use **View → CAD ribbon workspace** to switch to the classic toolbars. CircuitBench remembers the choice. Open Component library or Inspector from the ribbon when needed.
+
 ## 0.6.5 beta
 
 - Added schematic and Simulation shortcuts, including Space to run from the canvas and Space to pin in the active subplot.

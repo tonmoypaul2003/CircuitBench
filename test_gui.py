@@ -21,6 +21,36 @@ except ModuleNotFoundError as error:
 
 @unittest.skipUnless(QApplication, "Install PyQt6 to run GUI tests")
 class GuiTests(unittest.TestCase):
+    def test_workspace_ribbon_reuses_commands_and_restores_classic_tools(self):
+        from PyQt6.QtGui import QAction
+        from PyQt6.QtWidgets import QToolButton
+        editor = self.window
+        toggle = next(action for action in editor.findChildren(QAction)
+                      if action.text() == "CAD ribbon workspace")
+        original = toggle.isChecked()
+        try:
+            toggle.setChecked(True)
+            ribbon = editor.workspace_ribbon
+            self.assertFalse(ribbon.isHidden())
+            self.assertEqual([ribbon.tabs.tabText(i) for i in range(3)], ["Draw", "Simulate", "View"])
+            wire = next(button for button in ribbon.findChildren(QToolButton)
+                        if button.defaultAction() is editor.mode_actions["Wire"])
+            wire.click()
+            self.assertEqual(editor.mode, "Wire")
+            self.assertTrue(wire.isChecked())
+            ribbon.tabs.setCurrentIndex(1)
+            self.assertEqual(ribbon.stack.currentIndex(), 1)
+            ribbon.expand.click()
+            self.assertTrue(ribbon.stack.isHidden())
+            self.assertEqual(editor.mode, "Wire")
+            self.assertIsNotNone(next(button for button in ribbon.findChildren(QToolButton)
+                                      if button.defaultAction() is editor.run_action))
+            toggle.setChecked(False)
+            self.assertTrue(ribbon.isHidden())
+            self.assertTrue(editor.mode_actions["Wire"].isChecked())
+        finally:
+            toggle.setChecked(original)
+
     def test_plot_shortcuts_target_active_subplot_and_preserve_text_input(self):
         editor = self.window
         page = editor.add_plot_page(Plot("Transient", ["time", "v(out)"], ["time", "voltage"],
