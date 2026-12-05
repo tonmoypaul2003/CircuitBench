@@ -1522,6 +1522,48 @@ class PlotReportPage(QWidget):
                 self.subplots[index].wave.title = f"Plot {index+1}"
                 self.subplots[index].wave.update()
 
+    def add_reference_trace(self, source, column, label):
+        from bisect import bisect_left
+
+        if not self.plot.rows or not source.rows or "operating point" in self.plot.title.lower():
+            raise ValueError("Choose a waveform plot with an X axis.")
+        if self.wave.x_column != 0:
+            raise ValueError("Select the original horizontal axis before adding a reference.")
+        if (source.names[0].casefold(), source.units[0]) != (self.plot.names[0].casefold(), self.plot.units[0]):
+            raise ValueError("The reference run must use the same sweep axis.")
+        if (len(self.plot.names) + 1) * len(self.plot.rows) > 2_000_000:
+            raise ValueError("The plot has reached the sample limit.")
+        samples = sorted((row[0].real, index, row[column]) for index, row in enumerate(source.rows)
+                         if math.isfinite(row[0].real))
+        axis = [x for x, _, _ in samples]
+        if len(axis) < 2 or any(a == b for a, b in zip(axis, axis[1:])):
+            raise ValueError("The reference needs a unique X coordinate for each sample.")
+        if not any(axis[0] <= row[0].real <= axis[-1] for row in self.plot.rows):
+            raise ValueError("The reference and current waveform have no overlapping X samples.")
+        name = f"{source.names[column]} · {label}"
+        if name in self.plot.names:
+            raise ValueError("That reference is already on this page.")
+        new_column = len(self.plot.names)
+        self.plot.names.append(name)
+        self.plot.units.append(source.units[column])
+        for row in self.plot.rows:
+            x = row[0].real
+            index = bisect_left(axis, x)
+            if index < len(axis) and x == axis[index]:
+                value = samples[index][2]
+            elif index == 0 or index == len(axis) or not math.isfinite(x):
+                value = complex(float("nan"))
+            else:
+                a, b = axis[index - 1:index + 1]
+                start, end = samples[index - 1][2], samples[index][2]
+                value = start + (end - start) * ((x - a) / (b - a))
+            row.append(value)
+        for index, subplot in enumerate(self.subplots):
+            subplot.wave.trace_styles[new_column] = "Dashed", 1.5
+            subplot.append_trace(new_column, visible=index == self.active.currentIndex())
+        self.variable.addItem(name)
+        self.message.setText(f"Reference added · {name}")
+
     def add_expression(self, text):
         expression = text.strip()
         if "=" in expression:

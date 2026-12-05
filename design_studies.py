@@ -519,7 +519,7 @@ def edit_run_measurements(editor):
     def validate(rows):
         if len(rows)>32 or len({row[1] for row in rows}) != len(rows):
             raise ValueError("Use up to 32 measurements with unique names.")
-        for metric,name,signal,start,stop in rows:
+        for metric,name,signal,start,stop,low,high in rows:
             if not name or not signal or any(len(cell)>100 for cell in (name,signal,start,stop)):
                 raise ValueError("Enter a name and result vector for each measurement.")
             if metric=="Value at X" and not start:
@@ -530,7 +530,14 @@ def edit_run_measurements(editor):
                 raise ValueError("End X must be greater than Start X.")
             if stop:
                 number(stop)
-        return [[name,metric,signal,start,stop] for metric,name,signal,start,stop in rows]
+            if low:
+                number(low)
+            if high:
+                number(high)
+            if low and high and number(low) > number(high):
+                raise ValueError("The lower limit must be at or below the upper limit.")
+        return [[name,metric,signal,start,stop,low,high] if low or high else [name,metric,signal,start,stop]
+                for metric,name,signal,start,stop,low,high in rows]
 
     profile = editor.project.profiles[editor.project.active]
     vectors = [f"v({node})" for node in sorted(set(connectivity(editor.project).values()) - {"0"})]
@@ -560,8 +567,8 @@ def edit_run_measurements(editor):
         table.setCellWidget(row,col,widget)
         return True
 
-    existing = [(metric,name,signal,start,stop)
-                for name,metric,signal,start,stop in editor.project.run_measurements]
+    existing = [(metric,name,signal,start,stop,*(limits or ["",""]))
+                for name,metric,signal,start,stop,*limits in editor.project.run_measurements]
     used_names = {row[1] for row in existing}
     def default_measurement(index):
         index += 1
@@ -569,10 +576,10 @@ def edit_run_measurements(editor):
             index += 1
         name = f"Measurement {index}"
         used_names.add(name)
-        return "Maximum",name,"",*bounds
+        return "Maximum",name,"",*bounds,"",""
 
     values = edit_rows(editor,"Automatic waveform measurements",
-                       ("Measurement","Name","Signal","Start X","End X"),
+                       ("Measurement","Name","Signal","Start X","End X","Lower limit","Upper limit"),
                        existing,validate,choices=RUN_METRICS,row_fields=fields,
                        new_row=default_measurement)
     if values is not None:

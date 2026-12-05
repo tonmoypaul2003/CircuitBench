@@ -4,6 +4,13 @@
 
 [Download for Windows x64](https://github.com/tonmoypaul2003/CircuitBench/releases/download/v0.5.3-beta/CircuitBench.exe) · [Release notes](https://github.com/tonmoypaul2003/CircuitBench/releases/tag/v0.5.3-beta)
 
+## Desktop v0.6.1 beta
+
+- **View → Inspector** opens the dockable panel for the selected component. Edit its parameters, rotate it or open its appearance controls. An available DC operating point adds pin voltages, currents and power.
+- **Simulation → Live DC** updates the preview after edits settle. Blue wires have positive DC voltage, purple wires have negative DC voltage, and grey wires are within 1 mV of zero. The preview does not add entries to Session History.
+- **Reference trace…** overlays a saved waveform on the active subplot. The selected run must share the plot's original X axis. The reference uses linear interpolation where X ranges overlap.
+- Under **Simulation studies → Automatic waveform measurements…**, optionally set lower and upper limits. Results show PASS or FAIL, including for −3 dB bandwidth when the frequency sweep contains both crossings.
+
 ## What's new in v0.5.3 beta
 
 - **Simulation workspace.** The top bar holds subplot and export controls. Sweep runs and Saved waveforms sit at the far right. Select a graph to control it from the shared toolbar, or choose Focus plot to expand it.

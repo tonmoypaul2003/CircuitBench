@@ -134,8 +134,16 @@ class Canvas(QWidget):
         net, terminal = reading[0].data(Qt.ItemDataRole.UserRole) if reading else (None, None)
         highlighted = {point for point, name in self.editor.reading_nets.items() if name == net}
         highlight_ink = self.ink("#1d56b3")
+        live = getattr(self.editor, "live_action", None)
+        live_values = {}
+        if live and live.isChecked() and self.editor.active_readings is self.editor.live_readings and self.editor.live_readings:
+            live_values = {node["net"]: node["value"] for node in self.editor.live_readings["nodes"]}
         for index, (a, b) in enumerate(project.wires):
             wire_ink = self.ink("#d46127" if index in self.editor.selected_wires else "#0f766e")
+            voltage = live_values.get(self.editor.reading_nets.get(a))
+            if voltage is not None and index not in self.editor.selected_wires:
+                wire_ink = self.ink("#64748b" if abs(voltage) < .001 else
+                                    "#2563eb" if voltage > 0 else "#9333ea")
             painter.setPen(QPen(highlight_ink if a in highlighted else wire_ink,
                                .20 if a in highlighted else .09))
             painter.drawLine(QPointF(*a), QPointF(*b))

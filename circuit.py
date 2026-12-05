@@ -434,7 +434,7 @@ class Project:
                 or not isinstance(note[2],str) or (len(note)==4 and not valid_label_style(note[3])) for note in project.annotations):
             raise ValueError("Invalid schematic text annotation")
         if (not isinstance(project.run_measurements,list) or len(project.run_measurements)>32
-                or any(not isinstance(row,list) or len(row)!=5
+                or any(not isinstance(row,list) or len(row) not in (5, 7)
                        or any(not isinstance(cell,str) or len(cell)>100 for cell in row)
                        for row in project.run_measurements)):
             raise ValueError("Invalid saved run measurements")

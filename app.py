@@ -7,11 +7,11 @@ import shutil
 import sys
 import tempfile
 
-from PyQt6.QtCore import QEvent, QSignalBlocker, QItemSelectionModel, QPointF, QProcess, QSettings, Qt, QUrl
+from PyQt6.QtCore import QEvent, QSignalBlocker, QItemSelectionModel, QPointF, QProcess, QSettings, QTimer, Qt, QUrl
 from PyQt6.QtGui import QAction, QActionGroup, QColor, QDesktopServices, QFontDatabase, QIcon, QKeySequence
 from PyQt6.QtWidgets import (
     QApplication, QCheckBox, QColorDialog, QComboBox, QDialog, QDialogButtonBox, QDockWidget, QFileDialog,
-    QFormLayout, QInputDialog, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMainWindow, QAbstractItemView,
+    QFormLayout, QGroupBox, QInputDialog, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMainWindow, QAbstractItemView,
     QMessageBox, QPlainTextEdit, QPushButton, QScrollArea, QSpinBox, QStackedWidget, QTabWidget, QToolBar,
     QHBoxLayout, QVBoxLayout, QWidget,
 )
@@ -23,12 +23,12 @@ from circuit import (GENERIC_MODELS, Profile, Project, SOURCE_DEFAULTS, COMPONEN
                      source_value, translate_selection, reusable_subcircuit)
 from plotting import PlotReportPage, ToolbarGroups, Waveform
 from qucs_library import import_diodes
-from results import analysis_deck, bias_deck, bias_readings, load_plot, Plot, trim_bias_vectors
+from results import analysis_deck, bias_deck, bias_readings, load_plot, measurement_text, Plot, trim_bias_vectors
 from spice_library import MODEL_PORTS, read_library
 from subcircuit_designer import SubcircuitDesigner
 
 
-VERSION = "0.6"
+VERSION = "0.6.1-beta"
 
 RUNTIME = Path(__file__).resolve().parent / "runtime"
 BUNDLED_SOLVER = RUNTIME / "ngspice" / "bin" / "ngspice_con.exe"
@@ -84,6 +84,11 @@ class Editor(QMainWindow):
         self.readings = self.active_readings = None
         self.readings_revision = None
         self.process = None
+        self.live_readings = None
+        self.live_revision = None
+        self.live_job = None
+        self.live_timer = QTimer(self, singleShot=True, interval=400)
+        self.live_timer.timeout.connect(self.start_live_dc)
         self.cancelled = False
         self.run_dir = None
         self.run_revision = None
@@ -249,7 +254,24 @@ class Editor(QMainWindow):
         self.library_dock = self.dock("Component library", library, Qt.DockWidgetArea.LeftDockWidgetArea)
 
         properties = QWidget()
-        form = QFormLayout(properties)
+        inspector_layout = QVBoxLayout(properties)
+        self.inspector_title = QLabel("No selection")
+        self.inspector_title.setStyleSheet("font-weight: 600")
+        inspector_layout.addWidget(self.inspector_title)
+        parameters = QGroupBox("Parameters")
+        form = QFormLayout(parameters)
+        inspector_layout.addWidget(parameters)
+        appearance = QGroupBox("Appearance and placement")
+        appearance_layout = QHBoxLayout(appearance)
+        inspector_layout.addWidget(appearance)
+        self.inspector_readings = QLabel()
+        self.inspector_readings.setWordWrap(True)
+        self.inspector_readings.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        inspector_layout.addWidget(self.inspector_readings)
+        self.inspector_status = QLabel()
+        self.inspector_status.setWordWrap(True)
+        inspector_layout.addWidget(self.inspector_status)
+        inspector_layout.addStretch()
         self.ref = QLineEdit()
         self.value = QLineEdit()
         self.value_caption = QLabel("Value")
@@ -272,8 +294,15 @@ class Editor(QMainWindow):
         tools.addWidget(self.profiles)
         labels = QPushButton("Selection appearance…")
         labels.clicked.connect(self.edit_label_appearance)
-        form.addRow(labels)
-        self.properties_dock = self.dock("Properties", properties, Qt.DockWidgetArea.RightDockWidgetArea)
+        appearance_layout.addWidget(labels)
+        self.inspector_rotate = QPushButton("Rotate")
+        self.inspector_rotate.clicked.connect(self.rotate)
+        appearance_layout.addWidget(self.inspector_rotate)
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QScrollArea.Shape.NoFrame)
+        scroll.setWidget(properties)
+        self.properties_dock = self.dock("Inspector", scroll, Qt.DockWidgetArea.RightDockWidgetArea)
         self.action(edit, "Edit selected properties", "Alt+Return", self.edit_selection)
 
         self.tabs = QTabWidget()
@@ -369,6 +398,9 @@ class Editor(QMainWindow):
         self.bias_action.setCheckable(True)
         self.bias_action.setChecked(True)
         tools.addAction(self.bias_action)
+        self.live_action = QAction("Live DC", self, checkable=True)
+        self.live_action.toggled.connect(self.toggle_live_dc)
+        simulation.addAction(self.live_action)
         self.action(edit,"Voltage label appearance…","",self.edit_voltage_labels)
         from desktop04 import install
         install(self,view,edit,simulation,history_layout)
@@ -439,10 +471,14 @@ class Editor(QMainWindow):
             "Draw circuits, run DC, AC, and transient analyses with ngspice, "
             "and inspect or export the results in CircuitBench Simulation.\n\n"
             "Developer: Tonmoy Paul\n"
+            "Special thanks to arwidcool and the BetterSPICE contributors for workflow inspiration.\n"
             "Licensed under GPL-3.0-only.")
         project = box.addButton("GitHub project", QMessageBox.ButtonRole.ActionRole)
+        reference = box.addButton("BetterSPICE", QMessageBox.ButtonRole.ActionRole)
         box.addButton(QMessageBox.StandardButton.Close)
         box.exec()
+        if box.clickedButton() is reference:
+            QDesktopServices.openUrl(QUrl("https://github.com/arwidcool/BetterSPICE"))
         if box.clickedButton() is project:
             QDesktopServices.openUrl(QUrl("https://github.com/tonmoypaul2003/CircuitBench"))
 
@@ -510,6 +546,9 @@ class Editor(QMainWindow):
 
     def refresh_readings(self, revision):
         self.active_readings = self.readings if revision == self.readings_revision else None
+        if self.live_action.isChecked() and revision == self.live_revision:
+            self.active_readings = self.live_readings
+        self.part_powers = {}
 
         self.voltage_style_button.setEnabled(bool(self.active_readings))
         selected = self.bias_list.selectedItems()
@@ -527,6 +566,7 @@ class Editor(QMainWindow):
         if not self.active_readings:
             for net in sorted(set(self.reading_nets.values())):
                 add_reading("Ground" if net=="0" else self.project.node_display_names.get(net,net),net)
+            self.refresh_inspector_readings()
             return
 
         for node in self.active_readings["nodes"]:
@@ -553,6 +593,115 @@ class Editor(QMainWindow):
             point = part.pins()[pin]
             add_reading(f"{part.ref} · {terminal}    {engineering(abs(value), 'A')}{direction}",
                         self.reading_nets[point], point)
+
+        self.refresh_inspector_readings()
+
+    def refresh_inspector_readings(self):
+        part = self.selected
+        reading = self.active_readings
+        lines = []
+        if part is not None and reading:
+            index = next((i for i, item in enumerate(self.project.parts) if item is part), -1)
+            voltages = {node["net"]: node["value"] for node in reading["nodes"]}
+            currents = {item["pin"]: item["value"] for item in reading["currents"] if item["part"] == index}
+            for pin, point in enumerate(part.pins()):
+                net = self.reading_nets.get(point)
+                if net not in voltages:
+                    continue
+                label = part.port_names[pin] if pin < len(part.port_names) else f"Pin {pin + 1}"
+                voltage = engineering(voltages[net], "V")
+                lines.append(f"{label} · {net}    {voltage}")
+                if pin in currents:
+                    lines[-1] += f"    {engineering(currents[pin], 'A')}"
+            if index in self.part_powers:
+                lines.append(f"Power    {engineering(self.part_powers[index], 'W')}")
+        self.inspector_readings.setText("\n".join(lines))
+        self.inspector_readings.setVisible(bool(lines))
+
+    def toggle_live_dc(self, enabled):
+        self.live_timer.stop()
+        self.live_revision = None
+        self.live_readings = None
+        if not enabled:
+            self.stop_live_dc()
+            self.inspector_status.clear()
+        self.refresh()
+
+    def stop_live_dc(self):
+        if self.live_job is not None:
+            process, folder, _, _ = self.live_job
+            self.live_job = None
+            if process.state() != QProcess.ProcessState.NotRunning:
+                process.kill()
+                process.waitForFinished(1000)
+            process.deleteLater()
+            folder.cleanup()
+
+    def start_live_dc(self):
+        if not self.live_action.isChecked() or self.process is not None:
+            return
+        revision = self.project.dump(include_label_styles=False)
+        self.stop_live_dc()
+        self.live_revision = revision
+        self.live_readings = None
+        folder = None
+        try:
+            if not self.solver:
+                raise ValueError("Choose an ngspice executable to enable Live DC.")
+            snapshot = Project.load(revision)
+            if not any(part.kind == "G" for part in snapshot.parts):
+                raise ValueError("Add a ground to preview DC readings.")
+            if not any(part.kind in "VI" for part in snapshot.parts):
+                raise ValueError("Add an independent source to preview DC readings.")
+            snapshot.profiles[snapshot.active] = Profile("OP")
+            deck, metadata = bias_deck(snapshot)
+            folder = tempfile.TemporaryDirectory(prefix="circuitbench-live-")
+            path = Path(folder.name)
+            profile = Profile("OP")
+            (path / "circuit.cir").write_text(analysis_deck(deck, profile), encoding="ascii")
+        except (OSError, ValueError) as error:
+            if folder is not None:
+                folder.cleanup()
+            self.inspector_status.setText(f"Live DC · {error}")
+            return
+        process = QProcess(self)
+        self.live_job = process, folder, revision, metadata
+        process.setWorkingDirectory(folder.name)
+        process.setProgram(self.solver)
+        process.setArguments(["-n", "-b", "circuit.cir"])
+        process.finished.connect(lambda code, _: self.finish_live_dc(process, code))
+        process.errorOccurred.connect(
+            lambda error: self.finish_live_dc(process, -1)
+            if error == QProcess.ProcessError.FailedToStart else None)
+        QTimer.singleShot(5000, lambda: self.expire_live_dc(process))
+        self.inspector_status.setText("Live DC · Solving…")
+        process.start()
+
+    def expire_live_dc(self, process):
+        if self.live_job and self.live_job[0] is process:
+            self.stop_live_dc()
+            self.inspector_status.setText("Live DC · Preview timed out. Use Run for the full analysis.")
+
+    def finish_live_dc(self, process, code):
+        if self.live_job is None or self.live_job[0] is not process:
+            return
+        _, folder, revision, metadata = self.live_job
+        try:
+            if not self.live_action.isChecked() or revision != self.project.dump(include_label_styles=False):
+                return
+            if code != 0:
+                raise ValueError("ngspice did not complete the preview.")
+            plot = load_plot(Path(folder.name) / "result.raw")
+            if not plot.rows:
+                raise ValueError("The preview returned no samples.")
+            self.live_readings = bias_readings(plot, metadata)
+            self.inspector_status.setText("Live DC · Blue positive, purple negative, grey near zero")
+        except (OSError, ValueError):
+            self.inspector_status.setText("Live DC · No operating point. Use Run to inspect engine diagnostics.")
+        finally:
+            self.stop_live_dc()
+        self.refresh_readings(revision)
+        self.canvas.update()
 
     def edit_voltage_labels(self):
         if not self.active_readings:
@@ -922,6 +1071,9 @@ class Editor(QMainWindow):
         self.refresh_markers()
         simulation_revision = self.project.dump(include_label_styles=False)
         self.refresh_readings(simulation_revision)
+        if self.live_action.isChecked() and self.live_revision != simulation_revision:
+            self.live_timer.start()
+            self.inspector_status.setText("Live DC · Waiting for edits…")
         title = self.path.stem if self.path else "Untitled"
         self.setWindowTitle(f"{title}{' *' if revision != self.saved else ''} — CircuitBench")
         for index in range(self.plot_pages.count()):
@@ -983,6 +1135,14 @@ class Editor(QMainWindow):
         count = len(parts)+len(wires)+len(junctions)+len(self.selected_markers)
         part = self.project.parts[next(iter(parts))] if count == 1 and parts else None
         self.selected = part
+        self.inspector_title.setText(
+            f"{part.ref} · {SYMBOLS[part.kind][0]}" if part else
+            "Marker" if self.selected_markers and count == 1 else
+            "Wire" if wires and count == 1 else
+            "Junction" if junctions and count == 1 else
+            f"{count} items selected" if count else "No selection")
+        self.inspector_rotate.setEnabled(bool(part and part.kind != "G"))
+        self.refresh_inspector_readings()
         if part is not self.component_highlight:
             self.component_highlight = None
         with QSignalBlocker(self.component_list):
@@ -1708,6 +1868,8 @@ class Editor(QMainWindow):
         name, _ = QFileDialog.getOpenFileName(self, "Choose ngspice executable")
         if name:
             self.solver = name
+            if self.live_action.isChecked():
+                self.toggle_live_dc(True)
             self.statusBar().showMessage(f"Simulator: {name}", 6000)
 
     def runs_root(self):
@@ -1770,8 +1932,7 @@ class Editor(QMainWindow):
                 else:
                     selected.append(f"  {name} — waveform in Simulation Plots")
         for name,result in measurements.items():
-            summary = f'{result["value"]:.7g}' if "value" in result else result["error"]
-            selected.append(f"  {name} = {summary}")
+            selected.append(f"  {name} = {measurement_text(result)}")
         summary = ["Selected results",*dict.fromkeys(selected)] if selected else []
         self.log.appendPlainText("\n".join([*context,*summary]))
         output = [*context,*readings,*summary]
@@ -1811,6 +1972,10 @@ class Editor(QMainWindow):
         except ValueError as error:
             self.error(str(error))
             return
+        if self.live_job is not None:
+            self.live_revision = None
+        self.stop_live_dc()
+        self.live_timer.stop()
         self.results_log.clear()
         self.sweep_runs = []
         self.sweep_values = {}
@@ -1936,6 +2101,8 @@ class Editor(QMainWindow):
                 show_sweep(self)
             except (OSError,ValueError) as error:
                 self.error(str(error))
+        if self.process is None and self.live_action.isChecked():
+            self.refresh()
 
     def show_run_result(self, folder, revision):
         metadata = folder / "operating-point.json"
@@ -1967,6 +2134,13 @@ class Editor(QMainWindow):
                 return
         self.show_plot(plot, revision, operating_point=operating_point,
                        open_window=mode not in ("OP", "DC"))
+        dataset = folder / "dataset.json"
+        if dataset.is_file():
+            try:
+                self.plot_pages.currentWidget().measurement_results = json.loads(
+                    dataset.read_text(encoding="utf-8")).get("measurements", {})
+            except (OSError, ValueError):
+                pass
         if self.active_readings:
             self.report_bias = [self.bias_list.item(i).text() for i in range(self.bias_list.count())]
             self.bias_dock.show()
@@ -2112,6 +2286,8 @@ class Editor(QMainWindow):
         elif not self.confirm_discard():
             event.ignore()
         else:
+            self.live_timer.stop()
+            self.stop_live_dc()
             event.accept()
 
 

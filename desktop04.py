@@ -231,7 +231,7 @@ def show_sweep(editor):
         editor.open_plots()
 
 
-def pick_trace_run(editor):
+def pick_trace_run(editor, reference=False):
     runs = sorted(history_root(editor).glob("*/*/result.raw"),key=lambda p:p.stat().st_mtime,reverse=True)
     if not runs:
         editor.error("No saved waveform for this schematic.")
@@ -239,8 +239,25 @@ def pick_trace_run(editor):
     labels = [f"{p.parent.parent.name.replace('_Session',' · Session ')} / {run_title(p.parent)}" for p in runs]
     label,ok = QInputDialog.getItem(editor.plot_window,"Saved waveforms","Session and run",labels,0,False)
     if ok:
-        editor.load_saved_run(runs[labels.index(label)].parent)
-        editor.open_plots()
+        selected = runs[labels.index(label)]
+        if not reference:
+            editor.load_saved_run(selected.parent)
+            editor.open_plots()
+            return
+        from results import load_plot
+        page = editor.plot_pages.currentWidget()
+        if not hasattr(page, "add_reference_trace"):
+            return
+        try:
+            plot = load_plot(selected)
+            if len(plot.rows) < 2 or len(plot.names) < 2:
+                raise ValueError("Choose a saved run containing a waveform.")
+            signal, accepted = QInputDialog.getItem(editor.plot_window, "Reference trace", "Signal",
+                                                     plot.names[1:], 0, False)
+            if accepted:
+                page.add_reference_trace(plot, plot.names.index(signal), label)
+        except (OSError, ValueError) as error:
+            QMessageBox.warning(editor.plot_window, "Reference trace", str(error))
 
 
 def pick_sweep(editor):
@@ -274,6 +291,15 @@ def pick_sweep(editor):
 
 
 def install(editor,view,edit,simulation,controls):
+    reference = QPushButton("Reference trace…", autoDefault=False)
+    reference.setToolTip("Overlay a dashed trace from an earlier run on the active subplot")
+    reference.clicked.connect(lambda: pick_trace_run(editor, reference=True))
+    controls.addWidget(reference)
+    def update_reference_availability(_):
+        page = editor.plot_pages.currentWidget()
+        reference.setEnabled(hasattr(page, "add_reference_trace") and bool(page.plot.rows))
+    editor.plot_pages.currentChanged.connect(update_reference_availability)
+    update_reference_availability(0)
     tree = QTreeWidget()
     tree.setHeaderLabel("Sessions and runs")
     wire_history(editor,tree)

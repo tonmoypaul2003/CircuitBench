@@ -914,3 +914,19 @@ entries for substantive historical mistakes.
     versioned executables match by SHA-256. Physical tablet testing was
     outside this verification.
     Delivery: Desktop source for GitHub main. Windows executables local.
+
+2026-12-05 — Desktop v0.6.1 beta Inspector and live simulation preview
+    Grouped selection, parameters, appearance, rotation and available pin
+    readings in a dockable Inspector. Added a debounced ngspice DC preview
+    with voltage polarity colors and separate lifecycle from saved runs.
+    Added saved-run reference traces and automatic measurement limits,
+    including −3 dB bandwidth. Results and selected run reports show verdicts.
+    BetterSPICE served as a workflow reference. The implementation uses
+    CircuitBench logic and ngspice. About credits the BetterSPICE contributors.
+    Existing .cwb files load without migration. Older versions may reject
+    new measurement rows that include limits, which use two extra fields.
+    Verification: 78 tests passed. Focused checks confirmed a 5 V live
+    divider midpoint with AC selected, preview toggle, reference interpolation
+    and dashed style, passing and failing limits, and computed bandwidth.
+    Delivery: verified source prepared for commit and push. Windows
+    packaging and remote delivery are recorded separately when verified.

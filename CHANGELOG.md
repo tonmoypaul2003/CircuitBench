@@ -1,5 +1,11 @@
 # CircuitBench releases
 
+## 0.6.1 beta
+
+- The dockable Inspector brings component parameters, source editing, rotation, appearance, and available DC readings together.
+- **Simulation → Live DC** refreshes operating-point readings after edits and colors wires by voltage polarity.
+- Overlay a dashed reference trace from a saved waveform and set optional limits for automatic waveform measurements, including −3 dB bandwidth.
+
 ## 0.6
 
 - Open **Import → Handwritten circuit** to draw or import a circuit sketch. Review reconstructed wiring and OCR values beside the source, then choose **OK** to open the result in the main schematic editor.

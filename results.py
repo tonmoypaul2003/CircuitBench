@@ -8,25 +8,71 @@ from pathlib import Path
 from circuit import Project, connectivity, netlist, number, shared_port_pins
 
 
-RUN_METRICS = ("Minimum","Maximum","Peak-to-peak","Mean","RMS","Integral","Value at X")
+RUN_METRICS = ("Minimum","Maximum","Peak-to-peak","Mean","RMS","Integral","Value at X","−3 dB bandwidth")
+
+
+def measurement_result(value, limits):
+    result = {"value": value}
+    if limits and any(limits):
+        low, high = limits
+        result["passed"] = (not low or value >= number(low)) and (not high or value <= number(high))
+        result["limits"] = limits
+    return result
+
+
+def measurement_text(result):
+    if "value" not in result:
+        return result["error"]
+    text = f'{result["value"]:.7g}'
+    if "passed" in result:
+        low, high = result["limits"]
+        verdict = "PASS" if result["passed"] else "FAIL"
+        text += f"  {verdict} (lower: {low or '—'}, upper: {high or '—'})"
+    return text
+
+
+def bandwidth(plot, column, start, stop):
+    from plot_math import level_crossings
+
+    if plot.names[0].casefold() != "frequency":
+        raise ValueError("−3 dB bandwidth requires a frequency sweep.")
+    low = number(start) if start else 0
+    high = number(stop) if stop else math.inf
+    samples = sorted((math.log(row[0].real), abs(row[column])) for row in plot.rows
+                     if low <= row[0].real <= high and row[0].real > 0 and math.isfinite(row[0].real))
+    if not samples:
+        raise ValueError("No samples in the measurement interval")
+    peak_x, peak = max(samples, key=lambda pair: pair[1] if math.isfinite(pair[1]) else -math.inf)
+    if not math.isfinite(peak) or peak == 0:
+        raise ValueError("No finite nonzero peak in the measurement interval")
+    x, y = zip(*samples)
+    crossings = list(level_crossings(x, y, peak / math.sqrt(2), x[0], x[-1]))
+    lower = next((point for point in reversed(crossings) if point < peak_x), None)
+    upper = next((point for point in crossings if point > peak_x), None)
+    if lower is None or upper is None:
+        raise ValueError("Two −3 dB crossings must lie inside the measurement interval.")
+    return math.exp(upper) - math.exp(lower)
 
 
 def named_measurements(plot, definitions):
     results = {}
     columns = {name.casefold(): i for i,name in enumerate(plot.names)}
-    for name,metric,signal,start,stop in definitions:
+    for name,metric,signal,start,stop,*limits in definitions:
         try:
             if metric not in RUN_METRICS:
                 raise ValueError(f"Unknown measurement {metric}")
             col = columns.get(signal.casefold())
             if col is None or not plot.rows:
                 raise ValueError(f"{signal} is unavailable")
+            if metric == "−3 dB bandwidth":
+                results[name] = measurement_result(bandwidth(plot, col, start, stop), limits)
+                continue
             if len(plot.rows)==1 and not (start or stop) and metric!="Value at X":
                 sample = plot.rows[0][col]
                 reading = abs(sample) if metric=="RMS" or sample.imag else sample.real
                 if not math.isfinite(reading):
                     raise ValueError("Nonfinite measurement")
-                results[name] = {"value":0.0 if metric in ("Integral","Peak-to-peak") else reading}
+                results[name] = measurement_result(0.0 if metric in ("Integral","Peak-to-peak") else reading, limits)
                 continue
             descending = plot.rows[0][0].real > plot.rows[-1][0].real
             rows = reversed(plot.rows) if descending else iter(plot.rows)
@@ -62,7 +108,7 @@ def named_measurements(plot, definitions):
                     value = integral if metric=="Integral" else integral/width
             if not math.isfinite(value):
                 raise ValueError("Nonfinite measurement")
-            results[name] = {"value":value}
+            results[name] = measurement_result(value, limits)
         except ValueError as error:
             results[name] = {"error":str(error)}
     return results

@@ -616,6 +616,12 @@ def report(editor):
                 run_project = Project.load(page.revision)
                 content.append(table(("Feature","Value"),(("Analysis",run_project.active),
                     ("Settings",run_project.profiles[run_project.active].directive()))))
+            measurements = getattr(page, "measurement_results", {})
+            if measurements:
+                from results import measurement_text
+                content.extend(["<h3>Measurements</h3>",
+                                table(("Name", "Result"), ((name, measurement_text(result))
+                                                           for name, result in measurements.items()))])
             content.append("<h3>Output</h3>")
             target = Path(tmp)/f"plot{i}.png"
             page.export(target,True)
