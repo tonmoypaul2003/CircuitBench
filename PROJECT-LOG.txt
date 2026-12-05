@@ -1091,3 +1091,10 @@ entries for substantive historical mistakes.
     shared drawing actions, tab switching, collapse and classic restoration.
     Inspected a dark desktop render and checked command overflow at 790 pixels.
     Delivery: source prepared for GitHub main. Windows verification follows.
+
+2026-12-06 — Desktop v0.6.6 beta delivery
+    Pushed CAD workspace trial source in 606ad16. A real ngspice operating
+    point run from the ribbon returned the expected 5 V divider midpoint.
+    The packaged Windows smoke passed. Root and versioned executables matched
+    by SHA-256 and remain local.
+    Delivery: source and verification pushed to GitHub main.
