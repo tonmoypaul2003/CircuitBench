@@ -34,7 +34,8 @@ An EngineSession owns its active Project and latest completed result. Use separa
 - The pre-migration offscreen suite passed 83 tests. The post-migration suite passed 86 with python -m unittest -q and QT_QPA_PLATFORM=offscreen.
 - The divider and saved band-pass netlists and node assignments matched the captured baseline. Representative samples matched within 1e-12 absolute and 1e-9 relative tolerance. The desktop and headless API produced identical values across 151 frequencies and five vectors on the driven band-pass circuit.
 - Both wheels built and installed locally. The engine ran the band-pass fixture with Python -I -S using the installed wheel and no Qt. The installed GUI launched offscreen. The frozen Windows build passed its smoke test, including library import, handwriting insertion, bias and AC runs, noise, design variables, and plot exports.
-- Numerical baselines cover the divider and band-pass fixtures. Existing tests and the executable smoke cover other workflows. Full interactive visual parity, a per-analysis numerical baseline, and comparable performance benchmarks remain unverified.
+- Numerical baselines cover the divider and band-pass fixtures. Existing tests and the executable smoke cover other workflows. See the follow-up evidence and regression matrix below.
+
 ## Follow-up migration
 
 - AnalysisBatch owns job order and stop-on-failure behavior. The engine assigns each parameter combination to its job before execution. The desktop advances the same batch through its existing per-run display and history workflow. The headless run_plan iterator uses the same queue.
@@ -45,7 +46,7 @@ An EngineSession owns its active Project and latest completed result. Use separa
 
 ## Remaining verification scope
 
-Interactive testing across all themes, exhaustive numerical comparisons for every analysis and a comparable performance baseline are still open. Desktop-specific selection, clipboard, dialog, and undo-stack orchestration continue to use the existing Qt layer.
+The verification below covers representative offscreen views and electrical cases. Desktop-specific selection, clipboard, dialog, and undo-stack orchestration continue to use the existing Qt layer.
 
 ## Follow-up verification evidence
 
@@ -56,3 +57,20 @@ Interactive testing across all themes, exhaustive numerical comparisons for ever
 - A local band-pass microbenchmark compared the best of five 500-call runs against 9d93a9e. Load, connectivity and netlist generation measured 204, 61 and 206 microseconds per call, compared with 199, 64 and 197 microseconds. GUI rendering and solver throughput were outside this benchmark.
 - Light and dark offscreen editor and Simulation captures matched 9d93a9e pixel for pixel in all four representative views.
 - The rebuilt Windows executable passed its frozen smoke test. The root and versioned binaries had the same SHA-256.
+
+## Pre-split numerical regression matrix
+
+Run `python tests/regression/numerical_matrix.py` from the repository root with Git, PyQt6 and ngspice available. Set NGSPICE or pass --solver to select a different executable. The runner extracts d36f965 into a temporary directory, uses the same ngspice binary for both sides, and compares baseline desktop results with the current engine. It leaves the working tree and packaged executable in place.
+
+| Circuit and analysis | Rows | Vectors | Measurement records |
+| --- | ---: | ---: | --- |
+| Divider, operating point | 1 | 3 | Bias with pass limits |
+| Divider, source-voltage DC sweep | 11 | 4 | Interpolated voltage |
+| RC low-pass, phased AC sweep | 201 | 4 | Magnitude at 1 kHz |
+| RC low-pass, pulse transient | 529 | 4 | Interval RMS, integral, mean and unavailable-vector error |
+
+All 2,967 vector samples matched component-wise in real and imaginary parts at an absolute tolerance of 1e-12 plus 1e-9 times the baseline magnitude. Netlists, ngspice decks, node assignments, vector headers, measurement limits, verdicts and error text matched exactly. The seeded Monte Carlo study reproduced all five trials and 4/5 yield. The optimization reproduced all five trials and the best tested result of 2.5 V at 3 kΩ. Both study summaries matched exactly. The ngspice executable SHA-256 was 22d5cae2bd32b2e39157a8d27bf457122f68285b72a9ebefdf41551b628233ab.
+
+The offscreen suite passed 90 tests. The added desktop workflow opened an existing CWB file, edited its resistor, saved a new CWB, reopened it and displayed the expected 0.75 V AC response. Existing wiring, move, undo/redo and study cancellation checks passed. The four pixel-identical light and dark captures remain the visual evidence for this source state because this pass changed only tests and documentation.
+
+The matrix covers the listed fixtures and the bundled Windows solver. Noise, distortion, Fourier, pole-zero, sensitivity, transfer function, additional devices and solver versions are outside this pre-split comparison. Existing suite and smoke coverage for those features remains in place. Native-window appearance and interactive theme exploration are outside the offscreen check.

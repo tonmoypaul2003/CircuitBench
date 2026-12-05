@@ -825,6 +825,49 @@ class GuiTests(unittest.TestCase):
         self.window.restore(self.window.redo_stack, self.window.undo_stack)
         self.assertEqual(len(self.window.project.wires), 2)
 
+    @unittest.skipUnless(SOLVER, "ngspice is required for the open/save workflow")
+    def test_open_edit_save_reopen_and_plot(self):
+        from unittest.mock import patch
+
+        from circuitbench.circuit import load
+
+        editor = self.window
+        editor.solver = str(SOLVER)
+        project = example()
+        project.active = "AC sweep"
+        project.analysis_plan = {"enabled": [project.active]}
+        with tempfile.TemporaryDirectory(dir=".") as directory:
+            folder = Path(directory).resolve()
+            original = folder / "divider.cwb"
+            saved = folder / "edited.cwb"
+            project.save(original)
+            with patch("app.QFileDialog.getOpenFileName", return_value=(str(original), "")):
+                editor.open_project()
+            self.assertEqual(editor.path, original)
+            editor.select(next(part for part in editor.project.parts if part.ref == "R2"))
+            editor.value.setText("3k")
+            editor.apply.click()
+            with patch("app.QFileDialog.getSaveFileName", return_value=(str(saved.with_suffix("")), "")):
+                self.assertTrue(editor.save(save_as=True))
+            self.assertEqual(editor.path, saved)
+            self.assertEqual(load(original).dump(), project.dump())
+            self.assertEqual(load(saved).dump(), editor.project.dump())
+            with patch("app.QFileDialog.getOpenFileName", return_value=(str(saved), "")):
+                editor.open_project()
+            editor.run()
+            for _ in range(100):
+                if editor.process is None:
+                    break
+                QTest.qWait(25)
+            self.assertIsNone(editor.process, "AC sweep did not finish")
+            self.assertIsNotNone(editor.engine.latest, editor.log.toPlainText())
+            page = editor.plot_pages.currentWidget()
+            self.assertTrue(editor.plot_window.isVisible())
+            column = page.plot.names.index("v(out)")
+            self.assertGreater(len(page.plot.rows), 1)
+            self.assertAlmostEqual(page.plot.rows[0][column].real, .75, places=9)
+            self.assertEqual(page.plot.rows, editor.engine.latest.plot.rows)
+
     def test_component_list_selects_and_reveals_component(self):
         editor = self.window
         editor.project = example()

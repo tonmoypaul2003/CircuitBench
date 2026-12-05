@@ -1153,3 +1153,14 @@ entries for substantive historical mistakes.
     matched the previous commit pixel for pixel. Both wheels and the frozen
     Windows executable passed smoke checks, and the executable hashes matched.
     Delivery: local source and Windows build.
+
+2026-12-06 — Desktop v0.7.0 beta pre-split verification
+    Added a repeatable comparison against d36f965 using the same bundled
+    ngspice executable. Operating point, DC sweep, phased AC and pulse
+    transient matched across 2,967 vector samples, seven measurement records,
+    and matching netlists and nodes. Monte Carlo and optimization matched
+    across five trials each. Added a desktop open, edit, save, reopen and
+    plot regression. All 90 offscreen tests passed, including existing
+    wiring and undo/redo coverage.
+    No runtime or file format changes. Retained the verified Windows build.
+    Delivery: local verification and documentation.
