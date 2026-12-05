@@ -959,3 +959,16 @@ entries for substantive historical mistakes.
     check confirmed the part menu opens and its Properties action opens the
     Inspector. The local root and versioned executables matched by SHA-256.
     Delivery: source pushed, Windows executables local.
+
+2026-12-05 — Desktop v0.6.3 beta engineering workspace
+    Added a selection symbol and separate AC and transient controls in the
+    Inspector. Added guide feedback during part placement and movement and
+    visible wire connection targets. Grouped graph actions in the active
+    subplot toolbar and added hover crosshairs and unit-aware cursor deltas.
+    An undriven AC sweep links to its source settings. Results, harmonics,
+    and sweep runs gained sortable tables with row copy and CSV export.
+    Existing schematic files and saved runs require no migration.
+    Verification: 78 source tests passed. Focused checks verified the AC
+    notice and source link, grouped tool controls, cursor delta units, and
+    numeric sorting without changing the initial row order.
+    Delivery: verified source prepared for GitHub main.

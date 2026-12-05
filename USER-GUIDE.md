@@ -4,6 +4,13 @@
 
 [Download for Windows x64](https://github.com/tonmoypaul2003/CircuitBench/releases/download/v0.5.3-beta/CircuitBench.exe) · [Release notes](https://github.com/tonmoypaul2003/CircuitBench/releases/tag/v0.5.3-beta)
 
+## Desktop v0.6.3 beta
+
+- In the **Inspector**, use **AC sweep → AC magnitude** for frequency-domain drive. Set **Transient waveform → Amplitude** and frequency for time-domain behavior. If an AC sweep has no drive, choose **Edit source…** above its graph to reach AC magnitude.
+- Alignment guides appear when placing or moving parts. In Wire mode, a ring marks the grid point where the route will connect to a pin or wire.
+- The simulation workspace groups actions under **Trace**, **Axes**, **Cursor tools**, and **Pins**. Place A or B at a pinned point in **Cursor tools → Cursor setup…**. The readout beneath the plot shows cursor values and differences in the applicable units.
+- **Results → Table**, the Fourier table, and **Sweep runs…** support sorting, copying selected rows, and exporting CSV. Select rows to export a subset or clear selection to export the whole table. **Results → Text** retains the copyable transcript.
+
 ## Desktop v0.6.2 beta
 
 - Open **View → Inspector** or right-click a component and choose **Properties**. Sections show the applicable parameters, appearance controls, and available voltage, current and power readings for the selection.

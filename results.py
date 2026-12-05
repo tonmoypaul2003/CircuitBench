@@ -11,6 +11,26 @@ from circuit import Project, connectivity, netlist, number, shared_port_pins
 RUN_METRICS = ("Minimum","Maximum","Peak-to-peak","Mean","RMS","Integral","Value at X","−3 dB bandwidth")
 
 
+def ac_excitation_missing(project):
+    """Prove that all independent sources have zero small-signal drive."""
+    from circuit import source_tokens
+    from plot_math import design_scalar, resolve_design
+
+    try:
+        variables = resolve_design(project.design_variables, number)
+        for part in project.parts:
+            if part.kind in "BX":
+                return False
+            if part.kind in "VI":
+                tokens = source_tokens(part.value)
+                clauses = [token.upper() for token in tokens]
+                if "AC" in clauses and design_scalar(tokens[clauses.index("AC") + 1], variables, number) != 0:
+                    return False
+    except (ValueError, IndexError):
+        return False
+    return True
+
+
 def measurement_result(value, limits):
     result = {"value": value}
     if limits and any(limits):

@@ -191,11 +191,15 @@ def show_sweep(editor):
     runs = editor.sweep_runs
     from circuit import Project,netlist,number
     from studies import overlay
+    from results import ac_excitation_missing
     plots = []
     marker_names = []
+    unexcited = True
     for run in runs:
         plot = load_plot(run/"result.raw")
         snapshot = Project.load((run/"project.cwb").read_text(encoding="utf8"))
+        unexcited = (unexcited and snapshot.profiles[snapshot.active].mode == "AC"
+                     and ac_excitation_missing(snapshot))
         measurements = []
         netlist(snapshot,measurements)
         names = [plot.names[c] for c in plot.marker_columns(measurements)]
@@ -225,6 +229,9 @@ def show_sweep(editor):
         page = editor.add_plot_page(Plot("Parametric sweep",["run" if nested else plan["ref"],*signals],["",*units],rows),
                                     None,list(range(1,len(signals)+1)))
     if page:
+        if unexcited:
+            page.show_notice("No AC source is driving these sweep runs. Set a nonzero AC magnitude and rerun.",
+                             "Edit source…", editor.open_ac_source)
         page.message.setText("Sweep marker values. Use Sweep runs for individual waveforms."
                              if not plan.get("second_values") else
                              ", ".join(f"{i}: {label}" for i,label in enumerate(labels,1)))
@@ -269,25 +276,30 @@ def pick_sweep(editor):
     dialog.setWindowTitle("Sweep runs")
     dialog.resize(680,360)
     layout = QVBoxLayout(dialog)
-    table = QTreeWidget()
-    table.setRootIsDecorated(False)
-    table.setHeaderLabels(["Component value","Base analysis","Session"])
-    layout.addWidget(table)
+    from engineering_table import EngineeringTable
     plan = editor.sweep_plan
-    for path in runs:
-        item = QTreeWidgetItem(table,[", ".join(f"{key} = {value}" for key,value in editor.sweep_values[path].items()),
-                                     plan["profile"],path.parent.name.replace("_Session"," · Session ")])
-        item.setData(0,Qt.ItemDataRole.UserRole,path)
-    for column in range(3):
-        table.resizeColumnToContents(column)
-    table.setCurrentItem(table.topLevelItem(0))
+    targets = list(dict.fromkeys(key for path in runs for key in editor.sweep_values[path]))
+    rows = [(*[editor.sweep_values[path].get(key, "") for key in targets],
+             plan["profile"], path.parent.name.replace("_Session"," · Session "))
+            for path in runs]
+    grid = EngineeringTable((*targets, "Base analysis", "Session"), rows, numeric=range(len(targets)))
+    layout.addWidget(grid)
+    table = grid.table
+    for index, path in enumerate(runs):
+        table.item(index, len(targets)).setData(Qt.ItemDataRole.UserRole + 1, str(path))
+    table.selectRow(0)
     buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Open|QDialogButtonBox.StandardButton.Cancel)
     buttons.accepted.connect(dialog.accept)
     buttons.rejected.connect(dialog.reject)
-    table.itemDoubleClicked.connect(lambda item,col:dialog.accept())
+    table.cellDoubleClicked.connect(lambda row,col: dialog.accept())
     layout.addWidget(buttons)
-    if dialog.exec() and table.currentItem():
-        load_selected(editor,table.currentItem())
+    if dialog.exec() and table.currentRow() >= 0:
+        item = table.item(table.currentRow(), len(targets))
+        try:
+            editor.load_saved_run(Path(item.data(Qt.ItemDataRole.UserRole + 1)))
+            editor.open_plots()
+        except (OSError, ValueError) as error:
+            editor.error(str(error))
 
 
 def install(editor,view,edit,simulation,controls):

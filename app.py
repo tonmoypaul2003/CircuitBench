@@ -22,6 +22,7 @@ from circuit import (GENERIC_MODELS, Profile, Project, SOURCE_DEFAULTS, COMPONEN
                      diode_model, example, marker_node, netlist, number, on_wire, part_parameters, source_tokens,
                      source_value, translate_selection, reusable_subcircuit)
 from inspector import SourcePreview
+from engineering_table import EngineeringTable
 from plotting import PlotReportPage, ToolbarGroups, Waveform
 from qucs_library import import_diodes
 from results import analysis_deck, bias_deck, bias_readings, load_plot, measurement_text, Plot, trim_bias_vectors
@@ -29,7 +30,7 @@ from spice_library import MODEL_PORTS, read_library
 from subcircuit_designer import SubcircuitDesigner
 
 
-VERSION = "0.6.2-beta"
+VERSION = "0.6.3-beta"
 
 RUNTIME = Path(__file__).resolve().parent / "runtime"
 BUNDLED_SOLVER = RUNTIME / "ngspice" / "bin" / "ngspice_con.exe"
@@ -259,7 +260,13 @@ class Editor(QMainWindow):
         self.inspector_title = QLabel("No selection")
         self.inspector_title.setStyleSheet("font-size: 16px; font-weight: 600")
         self.inspector_title.setWordWrap(True)
-        inspector_layout.addWidget(self.inspector_title)
+        part_header = QHBoxLayout()
+        self.inspector_symbol = QLabel()
+        self.inspector_symbol.setAccessibleName("Schematic symbol")
+        self.inspector_symbol.hide()
+        part_header.addWidget(self.inspector_symbol)
+        part_header.addWidget(self.inspector_title, 1)
+        inspector_layout.addLayout(part_header)
         parameters = QGroupBox("Parameters")
         self.parameter_section = parameters
         parameters.setCheckable(True)
@@ -355,9 +362,15 @@ class Editor(QMainWindow):
         results_panel = QWidget()
         results_layout = QVBoxLayout(results_panel)
         clear_results = QPushButton("Clear")
+        self.results_table = EngineeringTable(("Run", "Signal or measurement", "Value", "Unit", "Status"),
+                                              numeric=(2,))
         clear_results.clicked.connect(self.results_log.clear)
+        clear_results.clicked.connect(self.results_table.clear)
         results_layout.addWidget(clear_results,alignment=Qt.AlignmentFlag.AlignLeft)
-        results_layout.addWidget(self.results_log)
+        result_views = QTabWidget()
+        result_views.addTab(self.results_table, "Table")
+        result_views.addTab(self.results_log, "Text")
+        results_layout.addWidget(result_views)
         self.tabs.addTab(results_panel, "Results")
         self.tabs.addTab(self.deck, "Netlist")
         self.plot_window = QDialog(self)
@@ -1178,6 +1191,9 @@ class Editor(QMainWindow):
             "Wire" if wires and count == 1 else
             "Junction" if junctions and count == 1 else
             f"{count} items selected" if count else "No selection")
+        self.inspector_symbol.setVisible(part is not None)
+        if part is not None:
+            self.inspector_symbol.setPixmap(self.canvas.symbol_thumbnail(part))
         self.inspector_rotate.setEnabled(bool(part and part.kind != "G"))
         self.refresh_inspector_readings()
         if part is not self.component_highlight:
@@ -1411,7 +1427,7 @@ class Editor(QMainWindow):
         existing_mode = tokens[wave_index].upper() if wave_index < len(tokens) else "None"
         clauses = [token.upper() for token in tokens[:wave_index]]
         dc = QLineEdit()
-        ac = QLineEdit()
+        ac = QLineEdit(objectName="acMagnitude")
         phase = QLineEdit("0")
         if "DC" in clauses and clauses.index("DC")+1 < len(clauses):
             dc.setText(tokens[clauses.index("DC")+1])
@@ -1446,19 +1462,25 @@ class Editor(QMainWindow):
 
         units = "V" if part.kind=="V" else "A"
         add_parameter_row(form,f"DC bias ({units})",dc,"dc")
-        add_parameter_row(form,f"AC magnitude ({units})",ac,"ac")
-        add_parameter_row(form,"AC phase (°)",phase,"ac_phase")
-        ac.setPlaceholderText("Blank disables small-signal excitation")
+        ac_group = QGroupBox("AC sweep")
+        ac_fields = QFormLayout(ac_group)
+        form.addRow(ac_group)
+        add_parameter_row(ac_fields,f"AC magnitude ({units})",ac,"ac")
+        add_parameter_row(ac_fields,"AC phase (°)",phase,"ac_phase")
+        ac.setPlaceholderText("No AC excitation")
+        transient = QGroupBox("Transient waveform")
+        transient_fields = QFormLayout(transient)
+        form.addRow(transient)
         modes = QComboBox()
         modes.addItems(["None", *WAVE_FIELDS])
         modes.setCurrentText(existing_mode)
-        add_parameter_row(form,"Waveform",modes,"waveform")
-        preview = SourcePreview(units)
-        form.addRow(QLabel("Source preview"))
-        form.addRow(preview)
+        add_parameter_row(transient_fields,"Waveform",modes,"waveform")
         group = QWidget()
         fields = QFormLayout(group)
-        form.addRow(group)
+        transient_fields.addRow(group)
+        preview = SourcePreview(units)
+        transient_fields.addRow(QLabel("Source preview"))
+        transient_fields.addRow(preview)
         inputs = []
         edited = {}
 
@@ -2112,10 +2134,30 @@ class Editor(QMainWindow):
             heading,harmonics = fourier_data(folder/"stdout.log")
             output.extend([heading,"Harmonic\tFrequency (Hz)\tMagnitude\tPhase (°)\tRelative magnitude\tRelative phase (°)",
                            *("\t".join(row) for row in harmonics)])
+        run = run_title(folder)
+        rows = []
+        if scalar:
+            for name, unit, value in zip(plot.names, plot.units, plot.rows[0]):
+                rows.append((run, name, f"{value:.7g}" if value.imag else f"{value.real:.7g}", unit, ""))
+        elif plot.rows:
+            rows.extend((run, name, "", unit, "Waveform")
+                        for name, unit in zip(plot.names[1:], plot.units[1:]))
+        for name, result in measurements.items():
+            status = ("PASS" if result["passed"] else "FAIL") if "passed" in result else result.get("error", "")
+            value = f'{result["value"]:.7g}' if "value" in result else ""
+            rows.append((run, name, value, "", status))
+        if mode == "AC":
+            from results import ac_excitation_missing
+            if ac_excitation_missing(snapshot):
+                notice = "No AC source is driving this sweep. Set a nonzero AC magnitude and rerun."
+                self.log.appendPlainText(notice)
+                output.append(notice)
+        self.results_table.append_rows(rows)
         self.results_log.appendPlainText("\n".join(output)+"\n")
 
     def load_saved_run(self, folder):
         self.results_log.clear()
+        self.results_table.clear()
         self.log.setPlainText(str(folder))
         self.append_run_diagnostics(folder)
         self.tabs.setCurrentWidget(self.diagnostics)
@@ -2145,6 +2187,7 @@ class Editor(QMainWindow):
         self.stop_live_dc()
         self.live_timer.stop()
         self.results_log.clear()
+        self.results_table.clear()
         self.sweep_runs = []
         self.sweep_values = {}
         self.sweep_plan = self.project.analysis_plan.copy()
@@ -2313,6 +2356,27 @@ class Editor(QMainWindow):
             self.report_bias = [self.bias_list.item(i).text() for i in range(self.bias_list.count())]
             self.bias_dock.show()
 
+    def open_ac_source(self):
+        self.return_to_schematic()
+        sources = [part for part in self.project.parts if part.kind in "VI"]
+        if not sources:
+            self.statusBar().showMessage("Place a voltage or current source to drive the sweep.", 6000)
+            return
+        if len(sources) > 1:
+            refs = [part.ref for part in sources]
+            ref, accepted = QInputDialog.getItem(self, "Edit AC source", "Source", refs, 0, False)
+            if not accepted:
+                return
+            source = sources[refs.index(ref)]
+        else:
+            source = sources[0]
+        self.select(source)
+        self.properties_dock.show()
+        self.parameter_section.setChecked(True)
+        field = self.source_form.findChild(QLineEdit, "acMagnitude")
+        field.setFocus()
+        field.selectAll()
+
     def show_plot(self, plot, revision, *, operating_point=None, open_window=True):
         measurements = []
         snapshot = None
@@ -2348,6 +2412,11 @@ class Editor(QMainWindow):
                         traces = page.subplots[0].traces
                         traces.item(column).setCheckState(Qt.CheckState.Checked)
         self.wave, self.run_revision = page.wave, revision
+        if snapshot is not None and snapshot.profiles[snapshot.active].mode == "AC":
+            from results import ac_excitation_missing
+            if ac_excitation_missing(snapshot):
+                page.show_notice("No AC source is driving this sweep. Set a nonzero AC magnitude and rerun.",
+                                 "Edit source…", self.open_ac_source)
         self.refresh()
         if open_window:
             self.open_plots()

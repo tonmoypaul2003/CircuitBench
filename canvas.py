@@ -2,7 +2,7 @@
 import math
 
 from PyQt6.QtCore import QPointF, QRectF, Qt
-from PyQt6.QtGui import QPolygonF, QColor, QPainter, QPen
+from PyQt6.QtGui import QPolygonF, QColor, QPainter, QPen, QPixmap
 from PyQt6.QtWidgets import QApplication, QWidget
 
 from circuit import schematic_bounds, MODELED_SYMBOLS, Part, COMPONENT_SYMBOLS as SYMBOLS, connectivity, on_wire, part_parameters, symbol_geometry
@@ -152,6 +152,8 @@ class Canvas(QWidget):
             bend = (self.pointer[0], self.begin[1])
             painter.drawLine(QPointF(*self.begin), QPointF(*bend))
             painter.drawLine(QPointF(*bend), QPointF(*self.pointer))
+        if self.editor.mode == "Wire" and self.underMouse():
+            self.draw_wire_target(painter)
         endpoints = {point for wire in project.wires for point in wire}
         selected_junctions = {project.junctions[i] for i in self.editor.selected_junctions}
         for p in sorted(endpoints | set(project.junctions)):
@@ -285,15 +287,59 @@ class Canvas(QWidget):
             else:
                 self.draw_symbol(painter, part.kind, True)
             painter.restore()
-            for j, target in enumerate(editor.project.parts):
-                if j in editor.selected_parts:
-                    continue
-                if target.x == center.x() and abs(target.y-center.y()) <= 24:
-                    painter.drawLine(center, QPointF(target.x, target.y))
-                if target.y == center.y() and abs(target.x-center.x()) <= 24:
-                    painter.drawLine(center, QPointF(target.x, target.y))
+            self.draw_alignment_guides(painter, (part.x + dx, part.y + dy), editor.selected_parts)
+
+    def symbol_thumbnail(self, part):
+        image = QPixmap(38, 32)
+        image.fill(Qt.GlobalColor.transparent)
+        painter = QPainter(image)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.translate(19, 16)
+        pins = part.pins()
+        extent = max((max(abs(x - part.x), abs(y - part.y)) for x, y in pins), default=2)
+        scale = 13 / max(extent, 2)
+        painter.scale(scale, scale)
+        painter.rotate(part.rotation * 90)
+        if part.kind == "X":
+            self.draw_subcircuit(painter, part)
+        elif part.kind in MODELED_SYMBOLS:
+            self.draw_modeled_symbol(painter, part, False)
+        else:
+            self.draw_symbol(painter, part.kind, False)
+        painter.end()
+        return image
+
+    def draw_wire_target(self, painter):
+        point = self.pointer
+        project = self.editor.project
+        terminals = self.editor.reading_nets
+        on_segment = any(on_wire(point, wire) for wire in project.wires)
+        if point not in terminals and not on_segment:
+            return
+        painter.save()
+        painter.setPen(QPen(self.ink("#1d56b3"), .13))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        center = QPointF(*point)
+        painter.drawEllipse(center, .27, .27)
+        if point in terminals:
+            painter.drawEllipse(center, .40, .40)
+        painter.restore()
+
+    def draw_alignment_guides(self, painter, point, excluded=()):
+        x, y = point
+        candidates = [part for index, part in enumerate(self.editor.project.parts)
+                      if index not in excluded and (part.x, part.y) != point]
+        painter.save()
+        painter.setPen(QPen(self.ink("#1d56b3"), .065, Qt.PenStyle.DashLine))
+        for align, distance in ((lambda p: p.x == x, lambda p: abs(p.y - y)),
+                                (lambda p: p.y == y, lambda p: abs(p.x - x))):
+            match = min((p for p in candidates if align(p)), key=distance, default=None)
+            if match is not None and distance(match) <= 24:
+                painter.drawLine(QPointF(x, y), QPointF(match.x, match.y))
+        painter.restore()
 
     def draw_placement(self, painter):
+        self.draw_alignment_guides(painter, self.pointer)
         painter.save()
         painter.translate(*self.pointer)
         if self.library_drag and self.editor.mode in ("R", "C", "L", "V", "I", "D"):

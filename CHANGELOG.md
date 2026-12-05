@@ -1,5 +1,13 @@
 # CircuitBench releases
 
+## 0.6.3 beta
+
+- The Inspector shows the selected symbol and separates AC sweep settings from the editable transient preview.
+- Schematic placement and movement show alignment guides. Wire drawing highlights the target on the electrical grid.
+- Plot controls are grouped by purpose. A/B readouts include delta units, hover crosshairs, and the existing pin-to-cursor workflow.
+- An undriven AC sweep offers a link to the AC magnitude field.
+- Results, Fourier harmonics, and sweep runs support sorting, row selection, clipboard copy, and CSV export.
+
 ## 0.6.2 beta
 
 - Properties groups part parameters, appearance and available pin readings. Source waveform previews update as you edit the settings, before you apply them.

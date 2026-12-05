@@ -37,6 +37,8 @@ class Waveform(QWidget):
     def __init__(self):
         super().__init__()
         self.plot = None
+        self.hover_position = None
+        self.setMouseTracking(True)
         self.columns = []
         self.presentation = 0
         self.trace_colors = {}
@@ -161,6 +163,14 @@ class Waveform(QWidget):
             return
         if event.buttons() & Qt.MouseButton.LeftButton:
             self.move_cursor(event.position().x(), event.position().y())
+        else:
+            self.hover_position = event.position()
+            self.update()
+
+    def leaveEvent(self, event):
+        self.hover_position = None
+        self.update()
+        super().leaveEvent(event)
 
     def wheelEvent(self, event):
         if self.screen_axes:
@@ -425,6 +435,13 @@ class Waveform(QWidget):
                 self.draw_pin(painter,point,"Circle")
             painter.drawText(point+QPointF(5,14 if kind=="vline" else -5),label)
         painter.restore()
+        hover = self.hover_position
+        if not report and self.cursor_enabled and hover is not None and graph.contains(hover):
+            guide = QColor(ink)
+            guide.setAlpha(80)
+            painter.setPen(QPen(guide, 1, Qt.PenStyle.DotLine))
+            painter.drawLine(QPointF(hover.x(), top), QPointF(hover.x(), bottom))
+            painter.drawLine(QPointF(left, hover.y()), QPointF(right, hover.y()))
         readouts = []
         cursor_points = []
         if self.cursor_enabled and self.reference and self.reference[1] in self.columns:
@@ -446,7 +463,7 @@ class Waveform(QWidget):
             actual_x = 10**px if logarithmic else px
             if not (math.isfinite(actual_x) and math.isfinite(value)):
                 continue
-            coords.append((actual_x,value))
+            coords.append((actual_x, value, self.plot.units[column]))
             unit = self.plot.units[column]
             y_text = (f"{value:.7g} dB" if self.presentation==2 and unit not in ("power","expression") else
                       f"{value:.7g}°" if self.presentation==1 and unit not in ("power","expression") else
@@ -470,7 +487,16 @@ class Waveform(QWidget):
         if len(coords)==2:
             dx = coords[1][0]-coords[0][0]
             dy = coords[1][1]-coords[0][1]
-            readouts.append(f"ΔX {dx:.7g}   ΔY {dy:.7g}")
+            x_delta = display_value(dx, self.plot.units[self.x_column])
+            if coords[0][2] != coords[1][2]:
+                y_delta = "— (different units)"
+            elif self.presentation == 2 and coords[0][2] not in ("power", "expression"):
+                y_delta = f"{dy:.7g} dB"
+            elif self.presentation == 1 and coords[0][2] not in ("power", "expression"):
+                y_delta = f"{dy:.7g}°"
+            else:
+                y_delta = display_value(dy, coords[0][2])
+            readouts.append(f"ΔX {x_delta}   ΔY {y_delta}")
             if dx and self.plot.names[self.x_column].lower()=="time":
                 readouts.append(f"{1/abs(dx):.7g} Hz")
         readout = "   |   ".join(readouts)
@@ -606,10 +632,13 @@ class PlotPage(QWidget):
         self.presentation = QComboBox()
         self.presentation.addItems(["Magnitude / real", "Phase (degrees)", "Magnitude (dB)"])
         self.presentation.setEnabled(plot.names[0].lower() == "frequency")
-        readout = QLineEdit()
-        readout.setReadOnly(True)
-        readout.setPlaceholderText("Click or drag on the plot to read a sample · right-click to clear")
-        self.wave.readout.connect(readout.setText)
+        readout = QLabel()
+        readout.setWordWrap(True)
+        readout.setMinimumHeight(34)
+        readout.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        readout.setAccessibleName("Cursor positions and differences")
+        self.wave.readout.connect(lambda text: readout.setText(
+            text or "Click the plot for a reading. Right-click to clear."))
         add = QPushButton("Add trace…")
         add.clicked.connect(self.add_trace)
         drop = QPushButton("Remove trace")
@@ -673,7 +702,9 @@ class PlotPage(QWidget):
                 self.wave.reference = self.wave.cursor, self.wave.cursor_column
                 self.wave.update()
         anchor.clicked.connect(set_anchor)
-        toolbar.addWidget(anchor)
+        cursor_menu = QMenu(self.tools)
+        cursor_menu.addAction("Set A", anchor.click)
+
         set_b = QPushButton("Set B")
         set_b.setToolTip("Arm B, then click or drag to lock it. Click again to clear B.")
         def select_b():
@@ -688,12 +719,20 @@ class PlotPage(QWidget):
                 readout.setText("Click or drag on the waveform to lock B")
                 self.wave.update()
         set_b.clicked.connect(select_b)
-        toolbar.addWidget(set_b)
+        cursor_menu.addAction("Set B", set_b.click)
         precise = QPushButton("Cursor setup…")
         precise.clicked.connect(self.configure_cursors)
-        toolbar.addWidget(precise)
-        toolbar.addWidget(add)
-        toolbar.addWidget(drop)
+        cursor_menu.addAction("Cursor setup…", precise.click)
+        trace_menu = QMenu(self.tools)
+        trace_menu.addAction("Add trace…", add.click)
+        trace_menu.addAction("Remove selected trace", drop.click)
+        def menu_button(label, menu):
+            button = QToolButton()
+            button.setText(label)
+            button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+            button.setMenu(menu)
+            return button
+        toolbar.addWidget(menu_button("Trace", trace_menu))
         toolbar.addWidget(self.presentation)
         x_label = QLabel("X signal")
         x_label.setBuddy(self.x_axis)
@@ -708,7 +747,6 @@ class PlotPage(QWidget):
         right_layout = QVBoxLayout(right_tools)
         right_layout.setContentsMargins(0,0,0,0)
         right_layout.setSpacing(4)
-        graph_tools = QHBoxLayout()
         fit = QPushButton("Fit data")
         fit.setToolTip("Reset axis limits and zoom to show all data")
         fit.clicked.connect(lambda: self.set_axis_limits(None, None))
@@ -720,19 +758,34 @@ class PlotPage(QWidget):
                                 ("Chart text…", self.edit_chart_text), ("Background…", self.choose_background), ("Grid color…", self.choose_grid_color)):
             appearance_menu.addAction(label, callback)
         appearance.setMenu(appearance_menu)
-        for button in (self.limits_button, fit, appearance, self.grid_button):
-            graph_tools.addWidget(button)
-        graph_tools.addStretch()
-        left_layout.addLayout(graph_tools)
+        axes_menu = QMenu(self.tools)
+        axes_limits = axes_menu.addAction("Axis limits…", self.limits_button.click)
+        axes_menu.aboutToShow.connect(lambda: axes_limits.setEnabled(self.limits_button.isEnabled()))
+        axes_menu.addAction("Fit data", fit.click)
+        toolbar.insertWidget(1, menu_button("Axes", axes_menu))
+        toolbar.insertWidget(2, menu_button("Cursor tools", cursor_menu))
+        toolbar.insertWidget(3, appearance)
+        toolbar.insertWidget(4, self.grid_button)
+        for button in (anchor, set_b, precise, add, drop, self.limits_button, fit):
+            button.setParent(self.tools)
+            button.hide()
         pin_tools = QHBoxLayout()
-        for item in (self.cursor_button, self.auto_pin_button, self.pin_shape, pin, remove_pin):
+        for item in (self.cursor_button, self.pin_shape):
             pin_tools.addWidget(item)
         manage = QPushButton("Pinned points…")
         manage.clicked.connect(lambda: self.manage_points())
         crossing = QPushButton("Intersections…")
         crossing.clicked.connect(self.intersections)
-        pin_tools.addWidget(manage)
-        pin_tools.addWidget(crossing)
+        pin_menu = QMenu(self.tools)
+        cursor_pin = pin_menu.addAction("Pin on graph", self.auto_pin_button.click)
+        pin_menu.aboutToShow.connect(lambda: cursor_pin.setEnabled(self.auto_pin_button.isEnabled()))
+        for button in (pin, remove_pin, manage, crossing):
+            pin_menu.addAction(button.text(), button.click)
+            button.setParent(self.tools)
+            button.hide()
+        self.auto_pin_button.setParent(self.tools)
+        self.auto_pin_button.hide()
+        pin_tools.addWidget(menu_button("Pins", pin_menu))
         guides = self.guides = QComboBox()
         guides.addItems(["Vertical","Horizontal","Both"])
         guides.setAccessibleName("Cursor guide orientation")
@@ -1387,6 +1440,15 @@ class PlotReportPage(QWidget):
             controls.addWidget(button)
         controls.addStretch()
         layout.addWidget(self.page_controls)
+        self.notice = QWidget()
+        notice_layout = QHBoxLayout(self.notice)
+        self.notice_text = QLabel()
+        self.notice_text.setWordWrap(True)
+        notice_layout.addWidget(self.notice_text, 1)
+        self.notice_action = QPushButton()
+        notice_layout.addWidget(self.notice_action)
+        self.notice.hide()
+        layout.addWidget(self.notice)
         self.focus_plot = QPushButton("Focus plot")
         self.focus_plot.setCheckable(True)
         self.focus_plot.toggled.connect(self.arrange_subplots)
@@ -1446,6 +1508,12 @@ class PlotReportPage(QWidget):
         self.add_subplot(selected)
         for button in self.findChildren(QPushButton):
             button.setAutoDefault(False)
+
+    def show_notice(self, message, action, callback):
+        self.notice_text.setText(message)
+        self.notice_action.setText(action)
+        self.notice_action.clicked.connect(callback)
+        self.notice.show()
 
     @property
     def wave(self):

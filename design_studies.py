@@ -39,19 +39,10 @@ def fourier_data(path):
 
 
 def fourier_table(rows, parent):
-    table = QTableWidget(len(rows),6,parent)
-    table.setHorizontalHeaderLabels(("Harmonic","Frequency (Hz)","Magnitude","Phase (°)",
-                                      "Relative magnitude","Relative phase (°)"))
-    table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
-    table.verticalHeader().hide()
-    table.setAlternatingRowColors(True)
-    table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
-    for row,cells in enumerate(rows):
-        for column,value in enumerate(cells):
-            item = QTableWidgetItem(value)
-            item.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-            table.setItem(row,column,item)
-    return table
+    from engineering_table import EngineeringTable
+    return EngineeringTable(("Harmonic","Frequency (Hz)","Magnitude","Phase (°)",
+                             "Relative magnitude","Relative phase (°)"),
+                            rows, numeric=range(6), parent=parent)
 
 
 def edit_rows(editor, title, columns, rows, validate, fixed=False, choices=(), row_fields=None, new_row=None):
