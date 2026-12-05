@@ -1,5 +1,10 @@
 # CircuitBench releases
 
+## 0.6.2 beta
+
+- Properties groups part parameters, appearance and available pin readings. Source waveform previews update as you edit the settings, before you apply them.
+- Right-click a component, marker, wire or node to see its available editing and measurement actions. Pan with the middle mouse button.
+
 ## 0.6.1 beta
 
 - The dockable Inspector brings component parameters, source editing, rotation, appearance, and available DC readings together.

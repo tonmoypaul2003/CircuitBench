@@ -4,6 +4,12 @@
 
 [Download for Windows x64](https://github.com/tonmoypaul2003/CircuitBench/releases/download/v0.5.3-beta/CircuitBench.exe) · [Release notes](https://github.com/tonmoypaul2003/CircuitBench/releases/tag/v0.5.3-beta)
 
+## Desktop v0.6.2 beta
+
+- Open **View → Inspector** or right-click a component and choose **Properties**. Sections show the applicable parameters, appearance controls, and available voltage, current and power readings for the selection.
+- Select a voltage or current source to preview DC, sine, pulse, exponential, or piecewise-linear input and edit its parameters in place. Choose **Apply source parameters** to save. The preview describes the configured source waveform.
+- Right-click a node or a wire to inspect its readings, copy its name, edit its display label, or add available measurement markers. Right-click a component for its editing controls and a power marker where supported. Middle-drag still pans the canvas.
+
 ## Desktop v0.6.1 beta
 
 - **View → Inspector** opens the dockable panel for the selected component. Edit its parameters, rotate it or open its appearance controls. An available DC operating point adds pin voltages, currents and power.

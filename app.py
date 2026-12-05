@@ -12,7 +12,7 @@ from PyQt6.QtGui import QAction, QActionGroup, QColor, QDesktopServices, QFontDa
 from PyQt6.QtWidgets import (
     QApplication, QCheckBox, QColorDialog, QComboBox, QDialog, QDialogButtonBox, QDockWidget, QFileDialog,
     QFormLayout, QGroupBox, QInputDialog, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMainWindow, QAbstractItemView,
-    QMessageBox, QPlainTextEdit, QPushButton, QScrollArea, QSpinBox, QStackedWidget, QTabWidget, QToolBar,
+    QMenu, QMessageBox, QPlainTextEdit, QPushButton, QScrollArea, QSpinBox, QStackedWidget, QTabWidget, QToolBar,
     QHBoxLayout, QVBoxLayout, QWidget,
 )
 
@@ -21,6 +21,7 @@ from canvas import Canvas, engineering
 from circuit import (GENERIC_MODELS, Profile, Project, SOURCE_DEFAULTS, COMPONENT_SYMBOLS as SYMBOLS, WAVE_FIELDS, connectivity,
                      diode_model, example, marker_node, netlist, number, on_wire, part_parameters, source_tokens,
                      source_value, translate_selection, reusable_subcircuit)
+from inspector import SourcePreview
 from plotting import PlotReportPage, ToolbarGroups, Waveform
 from qucs_library import import_diodes
 from results import analysis_deck, bias_deck, bias_readings, load_plot, measurement_text, Plot, trim_bias_vectors
@@ -28,7 +29,7 @@ from spice_library import MODEL_PORTS, read_library
 from subcircuit_designer import SubcircuitDesigner
 
 
-VERSION = "0.6.1-beta"
+VERSION = "0.6.2-beta"
 
 RUNTIME = Path(__file__).resolve().parent / "runtime"
 BUNDLED_SOLVER = RUNTIME / "ngspice" / "bin" / "ngspice_con.exe"
@@ -256,18 +257,44 @@ class Editor(QMainWindow):
         properties = QWidget()
         inspector_layout = QVBoxLayout(properties)
         self.inspector_title = QLabel("No selection")
-        self.inspector_title.setStyleSheet("font-weight: 600")
+        self.inspector_title.setStyleSheet("font-size: 16px; font-weight: 600")
+        self.inspector_title.setWordWrap(True)
         inspector_layout.addWidget(self.inspector_title)
         parameters = QGroupBox("Parameters")
-        form = QFormLayout(parameters)
+        self.parameter_section = parameters
+        parameters.setCheckable(True)
+        parameters.toggled.connect(lambda visible: parameter_fields.setVisible(visible))
+        parameter_layout = QVBoxLayout(parameters)
+        parameter_fields = QWidget()
+        parameter_layout.addWidget(parameter_fields)
+        form = QFormLayout(parameter_fields)
         inspector_layout.addWidget(parameters)
         appearance = QGroupBox("Appearance and placement")
-        appearance_layout = QHBoxLayout(appearance)
+        appearance.setCheckable(True)
+        appearance_group = QVBoxLayout(appearance)
+        appearance_fields = QWidget()
+        appearance_group.addWidget(appearance_fields)
+        appearance.toggled.connect(appearance_fields.setVisible)
+        appearance_layout = QVBoxLayout(appearance_fields)
         inspector_layout.addWidget(appearance)
         self.inspector_readings = QLabel()
         self.inspector_readings.setWordWrap(True)
         self.inspector_readings.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-        inspector_layout.addWidget(self.inspector_readings)
+        self.inspector_summary = QLabel()
+        self.inspector_summary.setWordWrap(True)
+        self.inspector_summary.setStyleSheet("font-weight: 600")
+        inspector_layout.insertWidget(1, self.inspector_summary)
+        self.reading_section = QGroupBox("Pin readings")
+        self.reading_section.setCheckable(True)
+        readout_layout = QVBoxLayout(self.reading_section)
+        readout_layout.addWidget(self.inspector_readings)
+        self.reading_section.toggled.connect(self.inspector_readings.setVisible)
+        inspector_layout.insertWidget(2, self.reading_section)
+        self.source_panel = QWidget()
+        self.source_panel_layout = QVBoxLayout(self.source_panel)
+        self.source_panel_layout.setContentsMargins(0, 0, 0, 0)
+        self.source_panel.hide()
+        self.source_form = None
         self.inspector_status = QLabel()
         self.inspector_status.setWordWrap(True)
         inspector_layout.addWidget(self.inspector_status)
@@ -278,7 +305,7 @@ class Editor(QMainWindow):
         self.hint = QLabel()
         self.hint.setWordWrap(True)
         self.apply = QPushButton("Apply")
-        self.source_editor = QPushButton("Source parameters…")
+        self.source_editor = QPushButton("Open source editor…")
         self.source_editor.clicked.connect(self.edit_source)
         self.apply.clicked.connect(self.apply_part)
         self.value.returnPressed.connect(self.apply_part)
@@ -286,6 +313,7 @@ class Editor(QMainWindow):
         form.addRow(self.value_caption, self.value)
         form.addRow(self.hint)
         form.addRow(self.source_editor)
+        form.addRow(self.source_panel)
         form.addRow(self.apply)
         self.profiles = QLabel()
         tools.addSeparator()
@@ -600,6 +628,7 @@ class Editor(QMainWindow):
         part = self.selected
         reading = self.active_readings
         lines = []
+        summary = []
         if part is not None and reading:
             index = next((i for i, item in enumerate(self.project.parts) if item is part), -1)
             voltages = {node["net"]: node["value"] for node in reading["nodes"]}
@@ -613,10 +642,18 @@ class Editor(QMainWindow):
                 lines.append(f"{label} · {net}    {voltage}")
                 if pin in currents:
                     lines[-1] += f"    {engineering(currents[pin], 'A')}"
+            pins = [self.reading_nets.get(point) for point in part.pins()]
+            if len(pins) == 2 and all(net in voltages for net in pins):
+                summary.append("Voltage  " + engineering(voltages[pins[0]] - voltages[pins[1]], "V"))
+            if 0 in currents:
+                summary.append("Current  " + engineering(currents[0], "A"))
             if index in self.part_powers:
-                lines.append(f"Power    {engineering(self.part_powers[index], 'W')}")
+                summary.append("Power  " + engineering(self.part_powers[index], "W"))
+        self.inspector_summary.setText("\n".join(summary))
+        self.inspector_summary.setVisible(bool(summary))
         self.inspector_readings.setText("\n".join(lines))
-        self.inspector_readings.setVisible(bool(lines))
+        self.reading_section.setVisible(bool(lines))
+        self.inspector_readings.setVisible(bool(lines) and self.reading_section.isChecked())
 
     def toggle_live_dc(self, enabled):
         self.live_timer.stop()
@@ -1162,13 +1199,118 @@ class Editor(QMainWindow):
         self.value_caption.setVisible(bool(part and part.kind != "G"))
         is_source = bool(part and part.kind in "VI")
         self.source_editor.setVisible(is_source)
-        self.hint.setText("Use Source parameters to edit the waveform and AC settings." if is_source else
-                          "Model: " + part.value if part and part.kind == "X" else
+        self.parameter_section.setVisible(part is not None)
+        if self.source_form is not None:
+            self.source_panel_layout.removeWidget(self.source_form)
+            self.source_form.hide()
+            self.source_form.deleteLater()
+            self.source_form = None
+        if is_source:
+            self.source_form = QWidget()
+            self.source_panel_layout.addWidget(self.source_form)
+            self.build_source_form(self.source_form, part)
+        self.source_panel.setVisible(is_source)
+        self.hint.setText("Model: " + part.value if part and part.kind == "X" else
                           f"{count} items selected" if count > 1 else "")
         self.ref.setEnabled(part is not None)
         self.value.setEnabled(part is not None and part.kind not in "GXQMJS")
         self.apply.setEnabled(part is not None)
+        self.apply.setVisible(not is_source)
+        self.value.setVisible(bool(part and part.kind != "G" and not is_source))
+        self.value_caption.setVisible(bool(part and part.kind != "G" and not is_source))
         self.canvas.update()
+
+    def schematic_context_menu(self, point, position):
+        canvas = self.canvas
+        canvas.annotation_index = None
+        marker = canvas.marker_hit(position)
+        hit = canvas.selection_hit(point)
+        nets = self.reading_nets
+        net = nets.get(point)
+        if net is None:
+            try:
+                net = marker_node(point, self.project, nets)
+            except ValueError:
+                pass
+        if marker is None:
+            self.set_selection(*hit)
+        else:
+            self.select_marker(marker, False)
+        part = self.selected
+        menu = QMenu(canvas)
+
+        def action(title, callback, shortcut=None):
+            item = menu.addAction(title)
+            icon = icons.get(title)
+            if icon:
+                item.setIcon(self.style().standardIcon(getattr(QStyle.StandardPixmap, icon)))
+            if shortcut:
+                item.setShortcut(QKeySequence(shortcut))
+            item.triggered.connect(lambda _: callback())
+            return item
+
+        from PyQt6.QtWidgets import QStyle
+        icons = {
+            "Properties": "SP_FileDialogDetailedView", "Copy node name": "SP_FileIcon",
+            "Delete selection": "SP_TrashIcon", "Fit schematic": "SP_TitleBarMaxButton",
+            "Show node in Readings": "SP_FileDialogContentsView",
+            "Open source schematic": "SP_DialogOpenButton",
+        }
+        simulated = self.run_action.isVisible()
+        if part is not None:
+            action(f"Copy {part.ref} reference", lambda: QApplication.clipboard().setText(part.ref))
+            action("Properties", self.edit_selection, "Alt+Return")
+            action("Appearance and labels…", self.edit_label_appearance)
+            if part.kind in "VI":
+                action("Source parameters…", self.edit_source)
+            if part.kind == "X" and "source" in self.project.subcircuits.get(part.value, {}):
+                from studies import inspect_selected
+                action("Open source schematic", lambda: inspect_selected(self))
+            if part.kind != "G":
+                rotate = action("Rotate", self.rotate, "R")
+                rotate.setEnabled(not any(on_wire(pin, wire) for pin in part.pins() for wire in self.project.wires))
+            if simulated and part.kind not in "GNYZ" and len(part.pins()) == 2:
+                action("Add power marker", lambda: self.add_marker((part.x, part.y), "P", part=part))
+        elif marker is not None:
+            action("Marker properties…", self.edit_label_appearance, "Alt+Return")
+        if marker is None and net is not None:
+            if not menu.isEmpty():
+                menu.addSeparator()
+            action("Copy node name", lambda: QApplication.clipboard().setText(net))
+            action("Show node in Readings", lambda: self.show_node_reading(net)).setEnabled(simulated)
+            if net != "0":
+                action("Edit node display name…", lambda: self.edit_net_display_name(net))
+            if simulated:
+                action("Add voltage marker", lambda: self.add_marker(point, "V"))
+                action("Start differential voltage marker", lambda: self.start_differential_at(point))
+                if any(point in item.pins() for item in self.project.parts if item.kind not in "GNYZ"):
+                    action("Add current marker…", lambda: self.add_marker(point, "I"))
+            if point not in self.project.junctions and any(on_wire(point, wire) for wire in self.project.wires):
+                action("Add junction", lambda: self.add_context_junction(point))
+        if any(hit) or marker is not None:
+            if not menu.isEmpty():
+                menu.addSeparator()
+            action("Delete selection", self.delete, "Delete")
+        elif menu.isEmpty():
+            action("Fit schematic", self.fit_view)
+        return menu
+
+    def show_node_reading(self, net):
+        self.bias_dock.show()
+        for row in range(self.bias_list.count()):
+            item = self.bias_list.item(row)
+            if item.data(Qt.ItemDataRole.UserRole) == (net, None):
+                self.bias_list.setCurrentItem(item)
+                break
+
+    def start_differential_at(self, point):
+        self.set_mode("Mark VD")
+        self.add_marker(point)
+
+    def add_context_junction(self, point):
+        self.checkpoint()
+        self.project.junctions.append(point)
+        self.refresh()
 
     def select_box(self, start, end, extend=False):
         def inside(point):
@@ -1257,7 +1399,12 @@ class Editor(QMainWindow):
             return
         dialog = QDialog(self)
         dialog.setWindowTitle(f"{part.ref} source parameters")
-        form = QFormLayout(dialog)
+        dialog.resize(430, dialog.height())
+        self.build_source_form(dialog, part, dialog)
+        dialog.exec()
+
+    def build_source_form(self, target, part, dialog=None):
+        form = QFormLayout(target)
         tokens = source_tokens(part.value)
         wave_index = next((index for index, token in enumerate(tokens)
                            if token.upper() in WAVE_FIELDS), len(tokens))
@@ -1298,10 +1445,6 @@ class Editor(QMainWindow):
             layout.addRow(caption,row)
 
         units = "V" if part.kind=="V" else "A"
-        instructions = QLabel("Checkboxes control canvas labels. Changing a checkbox shows the source parameters as separate labels.")
-        instructions.setWordWrap(True)
-        form.addRow(instructions)
-        dialog.resize(410,dialog.height())
         add_parameter_row(form,f"DC bias ({units})",dc,"dc")
         add_parameter_row(form,f"AC magnitude ({units})",ac,"ac")
         add_parameter_row(form,"AC phase (°)",phase,"ac_phase")
@@ -1309,12 +1452,20 @@ class Editor(QMainWindow):
         modes = QComboBox()
         modes.addItems(["None", *WAVE_FIELDS])
         modes.setCurrentText(existing_mode)
-        add_parameter_row(form,"Transient waveform",modes,"waveform")
+        add_parameter_row(form,"Waveform",modes,"waveform")
+        preview = SourcePreview(units)
+        form.addRow(QLabel("Source preview"))
+        form.addRow(preview)
         group = QWidget()
         fields = QFormLayout(group)
         form.addRow(group)
         inputs = []
         edited = {}
+
+        def update_preview():
+            preview.update_source(modes.currentText(), [field.text() for field in inputs], dc.text())
+
+        dc.textChanged.connect(update_preview)
 
         def populate(mode):
             old_mode = edited.get("mode")
@@ -1325,6 +1476,7 @@ class Editor(QMainWindow):
             inputs.clear()
             edited["mode"] = mode
             if mode == "None":
+                update_preview()
                 return
             values = edited.get(mode, source_tokens(SOURCE_DEFAULTS[mode])[1:])
             if mode == existing_mode and mode not in edited:
@@ -1334,18 +1486,25 @@ class Editor(QMainWindow):
             for index, name in enumerate(WAVE_FIELDS[mode]):
                 widget = QLineEdit(values[index] if index < len(values) else "")
                 inputs.append(widget)
+                widget.textChanged.connect(update_preview)
                 add_parameter_row(fields,name,widget,f"{mode}:{index}")
+            update_preview()
 
         populate(existing_mode)
         modes.currentTextChanged.connect(populate)
         message = QLabel()
         message.setWordWrap(True)
         form.addRow(message)
-        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
-        buttons.rejected.connect(dialog.reject)
+        if dialog:
+            buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+            buttons.rejected.connect(dialog.reject)
+        else:
+            buttons = QPushButton("Apply source parameters")
         form.addRow(buttons)
 
         def save_source():
+            if self.selected is not part:
+                return
             parts = []
             if dc.text().strip():
                 parts.extend(("DC", dc.text().strip()))
@@ -1363,15 +1522,20 @@ class Editor(QMainWindow):
             except ValueError as error:
                 message.setText(str(error))
                 return
-            dialog.accept()
+            if dialog:
+                dialog.accept()
+            else:
+                message.setText("Source parameters applied.")
 
-        buttons.accepted.connect(save_source)
-        dialog.exec()
+        if dialog:
+            buttons.accepted.connect(save_source)
+        else:
+            buttons.clicked.connect(save_source)
 
-    def add_marker(self, point):
-        kind = self.mode.removeprefix("Mark ")
+    def add_marker(self, point, kind=None, *, part=None):
+        kind = kind or self.mode.removeprefix("Mark ")
         if kind == "P":
-            candidates = [p for p in self.project.parts if p.kind not in "YZ" and len(p.pins())==2
+            candidates = [part] if part is not None else [p for p in self.project.parts if p.kind not in "YZ" and len(p.pins())==2
                           and (point in p.pins() or point==(p.x,p.y))]
             if candidates:
                 self.checkpoint()
@@ -1463,7 +1627,7 @@ class Editor(QMainWindow):
         self.refresh()
 
     def rotate(self):
-        if self.selected:
+        if self.selected and self.selected.kind != "G":
             part = self.selected
             if any(on_wire(pin, wire) for pin in part.pins() for wire in self.project.wires):
                 self.error("Remove the connected wires before rotating this part")
@@ -1475,7 +1639,11 @@ class Editor(QMainWindow):
 
     def edit_reading_name(self, item):
         net,pin = item.data(Qt.ItemDataRole.UserRole)
-        if net=="0" or pin is not None:
+        if pin is None:
+            self.edit_net_display_name(net)
+
+    def edit_net_display_name(self, net):
+        if net == "0":
             return
         current = self.project.node_display_names.get(net,"")
         label,accepted = QInputDialog.getText(self,"Reading name","Display name for "+net,text=current)

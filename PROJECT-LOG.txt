@@ -939,3 +939,16 @@ entries for substantive historical mistakes.
     smoke passed handwriting recognition and insertion, simulation, model
     import and PNG/PDF export. Root and versioned executables match by SHA-256.
     Delivery: source pushed. Executables are local.
+
+2026-12-05 — Desktop v0.6.2 beta schematic inspector and context menus
+    Reorganized the themed Inspector around the selected part, its parameters,
+    appearance, and available voltage, current and power. Voltage and current
+    sources can be edited inline with an immediate preview of their configured
+    waveform. Added contextual schematic menus for components, nodes, wires,
+    junctions and measurement markers. Right-click opens the menu in Select
+    mode. Middle-drag and Alt-drag pan the schematic.
+    No schematic format changes. The preview is derived from source settings.
+    Verification: 78 desktop tests passed. Focused checks exercised live
+    preview updates, source persistence, available menu actions, and inserting
+    a voltage marker through the node menu.
+    Delivery: source prepared for GitHub main. Windows verification follows.

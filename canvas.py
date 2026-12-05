@@ -658,12 +658,16 @@ class Canvas(QWidget):
         self.pointer = point
         modifiers = event.modifiers()
         if (event.button() == Qt.MouseButton.MiddleButton
-                or (self.editor.mode == "Select" and event.button() == Qt.MouseButton.RightButton)
                 or (event.button() == Qt.MouseButton.LeftButton and modifiers & Qt.KeyboardModifier.AltModifier)):
             self.drag = ("pan", pos, self.offset)
             return
         if event.button() == Qt.MouseButton.RightButton:
-            self.editor.set_mode("Select")
+            if self.editor.mode != "Select":
+                self.editor.set_mode("Select")
+                return
+            menu = self.editor.schematic_context_menu(point, pos)
+            menu.aboutToHide.connect(menu.deleteLater)
+            menu.popup(event.globalPosition().toPoint())
             return
         if event.button() != Qt.MouseButton.LeftButton:
             return
