@@ -166,9 +166,13 @@ class WorkbenchTools:
         self.command_layout = QVBoxLayout(self.command_tab)
         self.command_layout.setContentsMargins(0, 0, 0, 0)
         self.command_bar = None
-        editor.tabs.addTab(self.command_tab, "Commands")
-        editor.tabs.currentChanged.connect(self.init_commands)
+        editor.tabs.setTabText(editor.tabs.indexOf(editor.diagnostics), "Diagnostics / Commands")
+        editor.diagnostics.addTab(self.command_tab, "Commands")
+        editor.diagnostics.currentChanged.connect(self.init_commands)
         editor.action(view, "Open Commands", "Ctrl+`", self.open_commands)
+        canvas_commands = QShortcut(QKeySequence("Ctrl+C"), editor.canvas)
+        canvas_commands.setContext(Qt.ShortcutContext.WidgetShortcut)
+        canvas_commands.activated.connect(self.open_commands)
         editor.action(view, "Command palette…", "Ctrl+K", self.open_palette)
         layouts = view.addMenu("Workspace layout")
         for label in ("Draw", "Debug", "Waveform Review"):
@@ -185,13 +189,16 @@ class WorkbenchTools:
         self.sync_canvas()
 
     def init_commands(self):
-        if self.editor.tabs.currentWidget() is self.command_tab and self.command_bar is None:
+        if self.editor.diagnostics.currentWidget() is self.command_tab and self.command_bar is None:
             from .command_bar import CommandBar
             self.command_bar = CommandBar(self.editor)
             self.command_layout.addWidget(self.command_bar)
 
     def open_commands(self, text=None):
-        self.editor.show_output_tab("Commands")
+        self.editor.output_dock.show()
+        self.editor.tabs.setCurrentWidget(self.editor.diagnostics)
+        self.editor.diagnostics.setCurrentWidget(self.command_tab)
+        self.editor.activateWindow()
         self.init_commands()
         self.command_bar.focus_command(text)
         return self.command_bar

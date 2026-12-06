@@ -419,8 +419,10 @@ class Editor(QMainWindow):
 
         self.tabs = QTabWidget()
         self.log = DiagnosticsLog()
-        self.diagnostics = QWidget()
-        log_layout = QVBoxLayout(self.diagnostics)
+        self.diagnostics = QTabWidget()
+        self.diagnostics_log = QWidget()
+        self.diagnostics.addTab(self.diagnostics_log, "Log")
+        log_layout = QVBoxLayout(self.diagnostics_log)
         controls_log = QHBoxLayout()
         clear_log = QPushButton("Clear")
         clear_log.clicked.connect(self.log.clear)
@@ -2354,9 +2356,16 @@ class Editor(QMainWindow):
 
     def show_output_tab(self, name):
         self.output_dock.show()
-        index = next(i for i in range(self.tabs.count()) if self.tabs.tabText(i) == name)
-        self.tabs.setCurrentIndex(index)
+        if name == "Diagnostics":
+            self.show_diagnostics()
+        else:
+            index = next(i for i in range(self.tabs.count()) if self.tabs.tabText(i) == name)
+            self.tabs.setCurrentIndex(index)
         self.activateWindow()
+
+    def show_diagnostics(self):
+        self.tabs.setCurrentWidget(self.diagnostics)
+        self.diagnostics.setCurrentWidget(self.diagnostics_log)
 
     def notify(self, title, message, *, level="info", plot=False, action=None):
         self.notification_history.append((datetime.now().strftime("%H:%M:%S"), title, message))
@@ -2373,7 +2382,7 @@ class Editor(QMainWindow):
     def error(self, message):
         self.output_dock.show()
         self.log.appendPlainText(message)
-        self.tabs.setCurrentWidget(self.diagnostics)
+        self.show_diagnostics()
         self.statusBar().showMessage(message, 6500)
         self.notify("Check the diagnostics", message[:300], level="error",
                     action=("View diagnostics", lambda: self.show_output_tab("Diagnostics")))
@@ -2502,7 +2511,7 @@ class Editor(QMainWindow):
         self.results_table.clear()
         self.log.setPlainText(str(folder))
         self.append_run_diagnostics(folder)
-        self.tabs.setCurrentWidget(self.diagnostics)
+        self.show_diagnostics()
         if (folder / "result.raw").is_file():
             snapshot = (folder / "project.cwb").read_text(encoding="utf-8")
             info_file = folder/"dataset.json"
@@ -2568,7 +2577,7 @@ class Editor(QMainWindow):
         self.cancelled = False
         from .desktop04 import run_title
         self.log.appendPlainText(f"Run: {run_title(folder,label)}\nRun folder: {folder}\nEngine: {self.solver}")
-        self.tabs.setCurrentWidget(self.diagnostics)
+        self.show_diagnostics()
         assignment = job.assignment or {}
         process = SimulationWorker(self.solver, folder, self, prepared=prepared, assignment=assignment)
         self.process = process

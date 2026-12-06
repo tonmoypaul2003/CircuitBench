@@ -1379,3 +1379,15 @@ entries for substantive historical mistakes.
     Python variables and API-only validation. Packaged Windows smoke
     passed, and the root and versioned executable hashes match.
     Delivery: local source commit and Windows build.
+
+2026-12-07 — Desktop v0.7.2 beta native CB-Engine console and API guide
+    Restored interactive Python in Commands and grouped the console
+    and engine log in a shared Simulation Output panel. Canvas Ctrl+C
+    opens Commands while text fields retain Copy. The Ctrl+K API catalog
+    and Python execution continue to use the shared interpreter.
+    Added a six-page LaTeX guide and PDF for desktop and headless use.
+    No project format changes.
+    Verification: 116 tests, the packaged Windows smoke check, and a
+    documented headless AC workflow with 151 samples passed. All six
+    PDF pages were rendered and reviewed. The executable hashes match.
+    Delivery: local source commit and Windows build.

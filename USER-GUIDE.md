@@ -29,21 +29,20 @@ The Inspector always displays each symbol in its standard orientation. Press **E
 
 ### Simulation commands and Python
 
-**Simulation output → Commands** accepts one CircuitBench API call at a time with literal arguments. Open it with **View → Open Commands** or **Ctrl+backtick**. **Examples** inserts a call, **Enter** runs it, and **Up** and **Down** recall previous input.
+While working on the schematic, press **Ctrl+C** to open **Simulation output → Diagnostics / Commands → Commands**. Inside text fields, **Ctrl+C** still copies the selected text. **View → Open Commands** and **Ctrl+backtick** also open the console. Switch to **Log** in the same panel for engine diagnostics.
 
-```text
-describe()
-component.get("R1")
-set_value("R1", "2k")
-ac("10", "10k")
-bode(node="out")
+Commands runs native Python with the active project and CB-Engine API already available as `cb`. Enter accepts assignments, imports, API calls, and indented blocks. Submit an empty line to finish an indented block. **Up** and **Down** recall commands, and **Esc** clears a pending block.
+
+```python
+parts = cb.component.list()
+print([part.ref for part in parts])
+result = cb.simulate(analysis="ac_sweep", start=10, end=10_000)
+bode(result, node="out")
 ```
 
-Use the component and node names in your schematic. `op()` runs an operating-point analysis, `plot()` shows the latest scripted result, and `run()` starts the desktop simulation with progress and cancellation.
+**Ctrl+K** continues to list editable API examples, run Python lines prefixed with **>**, and open local Python scripts. It shares variables and output with the console. The Windows executable includes Python. Long direct Python calls wait for completion. Use `run()` for normal desktop simulation, including progress and cancellation.
 
-**Ctrl+K** lists the desktop API calls by name and signature. Select one to load its editable form in Commands. To run a Python line, type **>** followed by Python and press Enter. For example, enter `> result = ac("10", "10k")`, then `> print(result.voltage("out")[:3])`. Python variables persist across palette invocations. Search **Run Python script** in the palette to run a local `.py` file. Execution output appears in Commands.
-
-The Windows executable bundles Python. Python lines and script files run with the permissions of the desktop application. Direct simulation calls wait for completion.
+See the [CB-Engine Python API guide](docs/python-api/CircuitBench-Python-API.pdf) for complete workflows, result formats, and headless examples.
 
 ## Desktop v0.7.1 beta
 

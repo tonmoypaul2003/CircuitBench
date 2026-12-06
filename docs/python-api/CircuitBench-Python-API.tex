@@ -1,0 +1,210 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage[margin=0.8in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\definecolor{ink}{HTML}{172B4D}
+\definecolor{blue}{HTML}{0055CC}
+\hypersetup{colorlinks=true,linkcolor=blue,urlcolor=blue,pdftitle={CircuitBench Python API},pdfauthor={CircuitBench}}
+\renewcommand{\familydefault}{\sfdefault}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+\setlength{\fboxsep}{8pt}
+\raggedbottom
+\raggedright
+\sloppy
+\newcommand{\api}[1]{\texttt{#1}}
+\newcommand{\step}[2]{\par\medskip{\color{blue}\bfseries #1}\par #2}
+\newcommand{\pageheader}[1]{\textcolor{blue}{\small\bfseries CIRCUITBENCH / PYTHON API}\par\smallskip\hrule\bigskip\section{#1}}
+\begin{document}
+\textcolor{blue}{\large\bfseries CIRCUITBENCH}\par
+\vspace{0.22in}
+{\color{ink}\Huge\bfseries Python API guide}\par
+\medskip
+{\Large Script an open schematic or run CB-Engine headlessly}\par
+\medskip
+Desktop v0.7.2 beta \quad | \quad 7 December 2026
+\bigskip\hrule\bigskip
+
+\section{Start in the desktop}
+On the schematic canvas, press \textbf{Ctrl+C} to open \textbf{Simulation output / Diagnostics / Commands}. Select \textbf{Log} in the same panel for engine diagnostics. In text fields, Ctrl+C still copies the selection. The Windows executable bundles its Python runtime.
+
+The console starts with \api{cb} bound to \api{circuitbench}. Enter executes Python. Indent the body of a loop or function, then submit an empty line to finish the block. Up and Down recall input. Escape clears a pending block. Use \textbf{Ctrl+K} to browse API examples, run a line prefixed with \texttt{>}, or choose \textbf{Run Python script}. The palette and console share variables.
+
+\begin{verbatim}
+info = cb.circuit.describe()
+print(info["active_profile"])
+for part in cb.component.list():
+    print(part.ref, part.kind, part.value)
+
+\end{verbatim}
+
+\begin{center}
+\fcolorbox{blue}{blue!5}{\parbox{0.91\linewidth}{\textbf{First simulation}\par
+Open a wired schematic with a ground and a source. Type \api{run()} for the desktop simulation workflow with progress, cancellation, diagnostics, and saved runs. Use \api{cb.simulate(...)} when Python needs the result as an object. Direct Python execution runs synchronously in the desktop.}}
+\end{center}
+
+\textbf{In this guide}\par
+\hyperref[sec:project]{Projects and mutations} \quad
+\hyperref[sec:sim]{Simulation and waveforms} \quad
+\hyperref[sec:headless]{Headless workflows}\par
+\hyperref[sec:advanced]{Batches, studies and errors} \quad
+\hyperref[sec:ref]{Function reference}
+
+\newpage
+\pageheader{Projects, circuits and mutations}\label{sec:project}
+
+\step{Inspect the active schematic}{\api{cb.circuit.active()} returns the active \api{Project}. \api{describe()} returns project-level counts and profile names. \api{cb.net.list()} returns electrical node names, while \api{cb.net.get("out")} returns the schematic points on that node. Use the actual node names from the project.}
+\begin{verbatim}
+project = cb.circuit.active()
+print(cb.circuit.describe(project))
+print(cb.net.list(project))
+print(cb.component.get("R1", project).value)
+\end{verbatim}
+
+\step{Edit with validation}{\api{component.edit()} applies the change to the specified project and returns the edited \api{Part}. References are case-insensitive and must stay unique. Engineering values use SPICE notation such as \api{"2.2k"} or \api{"100n"}. The desktop refreshes in-place project edits after a console submission and records Undo for that submission.}
+\begin{verbatim}
+part = cb.component.edit("R1", project, value="2.2k")
+print(part.ref, part.value)
+validation = cb.circuit.validate(project)
+if not validation.valid:
+    print(validation.errors)
+\end{verbatim}
+
+\step{Load, activate, or copy}{\api{load(path)} reads a project without selecting it. \api{construct(path)} activates the loaded project in the current engine session. In the desktop, replacing the open project follows the normal unsaved-changes prompt. \api{move()} returns a routed copy; save or activate that copy explicitly if desired. Its part and wire arguments are zero-based indices.}
+\begin{verbatim}
+draft = cb.circuit.load("design.cwb")
+moved = cb.circuit.move(1, 0, parts=[0], project=draft)
+cb.circuit.save("design-moved.cwb", moved)
+cb.netlist.export("design-moved.cir", moved)
+\end{verbatim}
+
+\textbf{State and files.} Relative paths resolve from the Python process working directory. Use absolute paths when working across different launch locations. Save an existing design through the desktop's normal \textbf{Save} action to update its editor path and saved state.
+
+\newpage
+\pageheader{Simulation and waveforms}\label{sec:sim}
+
+\step{Run the right analysis}{\api{cb.simulate()} runs a snapshot of the given or active project. Pass the exact saved profile name, a \api{Profile} instance, a solver mode, or a supported alias. Configured profiles carry additional settings such as a DC sweep source. A frequency response needs a nonzero small-signal AC magnitude on a source. Transient waveform amplitude is configured separately.}
+
+\begin{tabular}{@{}ll@{}}
+\textbf{Alias} & \textbf{Range parameters}\\\hline
+\texttt{operating\_point} & No start or end\\
+\texttt{ac\_sweep} & Start and end frequencies in Hz\\
+\texttt{dc\_sweep} & Start and end in the swept source's units\\
+\texttt{transient} & Start and end in seconds\\
+\end{tabular}
+
+\begin{verbatim}
+result = cb.simulate(analysis="ac_sweep", start=10, end=10_000)
+print(result.plot.names)
+frequency = result.frequency
+voltage = result.voltage("out")
+print(list(zip(frequency[:3], voltage[:3])))
+cb.results.export("ac-waveforms.csv", result)
+\end{verbatim}
+
+\step{Interpret the data}{\api{SimulationResult} exposes the plot, the run revision, metadata, and captured stdout and stderr. \api{result.signal("v(out)")} reads a named vector. \api{voltage("out")} and \api{current("V1")} are shortcuts for voltage and branch-current vectors. AC samples can be complex; use \api{abs(z)} for magnitude and \api{cmath.phase(z)} for phase in radians. If a vector is missing, inspect \api{result.plot.names}.}
+
+\begin{verbatim}
+# Desktop helpers
+plot(result, node=["out"])
+bode(result, node="out")
+# The latest scripted result remains available in this session.
+print(cb.results.latest().plot.title)
+\end{verbatim}
+
+\textbf{Output paths.} The desktop \api{run()} helper uses the normal saved-run workflow. \api{cb.simulate()} and headless batches use temporary solver workspaces. Export CSV or save the project explicitly to retain those files.
+
+\newpage
+\pageheader{Headless workflows and sessions}\label{sec:headless}
+
+\step{Install and choose a solver}{From the repository root, install the engine into a Python 3.10 or newer environment. Set the \api{NGSPICE} environment variable, put ngspice on \api{PATH}, or pass its executable path to \api{NgspiceBackend}. The desktop executable and a standalone Python environment are installed separately.}
+
+\begin{verbatim}
+python -m pip install -e .
+python examples/python/bandpass.py design.cwb out --solver PATH
+\end{verbatim}
+
+\step{Run a standalone script}{This script expects a CWB schematic containing an AC-driven source, ground, and a saved \api{out} voltage vector. Change the input path or node to match your schematic.}
+
+\begin{verbatim}
+import circuitbench as cb
+
+backend = cb.NgspiceBackend()  # NGSPICE or PATH
+session = cb.EngineSession(backend=backend)
+project = cb.circuit.construct("design.cwb", session=session)
+validation = cb.circuit.validate(project)
+if not validation.valid:
+    raise ValueError(validation.errors)
+
+cb.netlist.export("design.cir", project)
+result = session.simulate(analysis="ac_sweep",
+                          start="10", end="10k", timeout=30)
+print(result.voltage("out")[:3])
+cb.results.export("design.csv", result)
+\end{verbatim}
+
+\step{Isolate sessions}{An \api{EngineSession} owns its active project, backend, and latest completed result. Pass the intended project to operations that accept \api{project=}, or bind a session with \api{use\_session()} so implicit calls resolve consistently.}
+
+\begin{verbatim}
+with cb.use_session(session):
+    print(cb.circuit.describe())
+    assert cb.results.latest() is result
+\end{verbatim}
+
+\textbf{Portability.} The \api{plot()}, \api{bode()}, and \api{run()} helpers supplied by the desktop belong to its interface. For terminal scripts, use result vectors and CSV export. Package or install third-party Python dependencies in the environment where your standalone script runs.
+
+\newpage
+\pageheader{Batch runs, studies and errors}\label{sec:advanced}
+
+\step{Execute a saved analysis plan}{\api{run\_plan()} yields \api{(job, result)} in configured analysis and sweep order. The assignment on each job identifies the swept values. An unsuccessful job stops iteration. For standalone scripts, create \api{project} and \api{backend} as shown on the previous page.}
+
+\begin{verbatim}
+from circuitbench.analysis import run_plan
+from threading import Event
+
+cancel = Event()
+def report(event):
+    print(event.state, event.error or "")
+
+for i, (job, result) in enumerate(run_plan(
+        project, backend, timeout=30, cancel=cancel, notify=report)):
+    print(job.label, job.assignment)
+    cb.results.export(f"run-{i + 1}.csv", result)
+\end{verbatim}
+
+\step{Configure trials}{\api{circuitbench.study\_math.run\_trials()} accepts a project, \api{"Monte Carlo"} or \api{"Optimization"}, settings, and a backend. Common settings are \api{target}, \api{signal}, \api{min}, \api{max}, and \api{count}. Monte Carlo supports a seed and distribution, with required \api{pass\_min} and \api{pass\_max}. Optimization uses a \api{goal}. The returned record contains samples, failures, and cancellation status.}
+
+\step{Handle lifecycle events}{Simulation emits \api{pending} and \api{running} when execution reaches those stages, followed by \api{completed}, \api{failed}, or \api{cancelled}. Callbacks are synchronous; keep them short. Cancellation uses a \api{threading.Event}. To cancel from another thread, call \api{cancel.set()}.}
+
+\begin{tabular}{@{}p{0.27\linewidth}p{0.67\linewidth}@{}}
+\textbf{Signal} & \textbf{What to inspect}\\\hline
+\api{ValueError} & Validation errors, range values, analysis settings, and circuit connectivity.\\
+\api{KeyError} & The reference, profile, or vector name. Consult the project or \api{plot.names}.\\
+\api{OSError} & Paths, solver availability, permissions, and output filenames.\\
+\api{SimulationError} & Engine diagnostics, failure details, and configured timeout.\\
+\api{SimulationCancelled} & Cancellation outcome. Catch this before \api{SimulationError}.\\
+\end{tabular}
+
+\newpage
+\pageheader{Function reference}\label{sec:ref}
+
+In this reference, \api{project=None} means the active project unless the function advertises a different argument name. Common functions are searchable in the desktop palette by their qualified names.
+
+\small
+\begin{description}
+\item[Project] \api{circuit.load(path)}, \api{circuit.construct(path=None, *, session=None)}, \api{circuit.active(*, session=None)}, \api{circuit.describe(project=None)}, \api{circuit.validate(project=None)}, \api{circuit.save(path, project=None)}.
+\item[Geometry] \api{circuit.move(dx, dy, *, parts=(), wires=(), junctions=(), project=None)} returns a routed copy. Shared primitives are in \api{circuitbench.commands}, including \api{add\_wire}, \api{add\_junction}, \api{remove\_selection}, and \api{transform\_part}.
+\item[Components] \api{component.list(project=None)}, \api{component.get(reference, project=None)}, and \api{component.edit(reference, project=None, *, new\_reference=None, value=None)}. The last mutates the project.
+\item[Nets] \api{net.list(project=None)} returns sorted names. \api{net.get(name, project=None)} returns schematic points, with case-insensitive lookup.
+\item[SPICE] \api{netlist.generate(project=None)} returns text. \api{netlist.export(path, project=None)} writes that deck.
+\item[Simulation] \api{simulate(circuit=None, *, analysis=None, start=None, end=None, timeout=60, cancel=None, notify=None, session=None)} returns \api{SimulationResult}. \api{EngineSession.simulate()} accepts the same analysis arguments with the session supplied by the instance.
+\item[Results] \api{results.latest(*, session=None)} returns the last completed scripted result or \api{None}. \api{results.export(path, result=None)} writes waveform CSV. Results provide \api{signal(name)}, \api{voltage(node)}, \api{current(reference)}, \api{time}, and \api{frequency}.
+\item[Session] \api{EngineSession(project=None, backend=None)} constructs a session. \api{activate(project)} sets its project and clears its last result. \api{use\_session(session)} binds calls in the current context for the duration of the \api{with} block.
+\end{description}
+
+\bigskip\hrule\medskip
+\textbf{Source references}\par
+See \texttt{docs/architecture/PYTHON-API.md} for the repository API overview and \texttt{examples/python/bandpass.py} for a standalone script. Public signatures come from the \texttt{circuitbench} package. The desktop console uses the same simulation and model-editing services.
+\end{document}
