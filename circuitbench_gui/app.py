@@ -36,7 +36,7 @@ from circuitbench.simulation import discover_solver, prepare
 from .simulation_worker import SimulationWorker
 
 
-VERSION = "0.7.0-beta"
+VERSION = "0.7.0.1"
 
 RUNTIME = Path(os.environ.get("CB_RUNTIME", Path(__file__).resolve().parent.parent / "runtime"))
 BUNDLED_SOLVER = RUNTIME / "ngspice" / "bin" / "ngspice_con.exe"
@@ -532,8 +532,10 @@ class Editor(QMainWindow):
         ):
             button.setIcon(self.style().standardIcon(icon))
         self.workspace_ribbon = None
+        self.workspace_sidebar = None
         if not editorial_only:
             self.install_workspace_ribbon(view, tools, drawing_tools, edit, draw, analysis, simulation, markers)
+            self.install_workspace_sidebar(view)
         self.coordinates = QLabel("X 0   Y 0")
         self.coordinates.setMinimumWidth(100)
         self.statusBar().addPermanentWidget(self.coordinates)
@@ -580,6 +582,65 @@ class Editor(QMainWindow):
         toggle.setChecked(enabled)
         if not enabled:
             use_ribbon(False)
+
+    def install_workspace_sidebar(self, view):
+        from .workspace_sidebar import WorkspaceSidebar
+
+        central = QWidget(self)
+        self.takeCentralWidget()
+        layout = QHBoxLayout(central)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+
+        def open_commands(index):
+            if self.workspace_ribbon.isVisible():
+                self.workspace_ribbon.tabs.setCurrentIndex(index)
+                self.workspace_ribbon.expand.setChecked(True)
+            elif index == 1:
+                analysis_menu = next(action.menu() for action in self.menuBar().actions()
+                                     if action.text().replace("&", "") == "Analysis")
+                if analysis_menu:
+                    analysis_menu.popup(self.canvas.mapToGlobal(self.canvas.rect().topLeft()))
+                    return
+            self.canvas.setFocus()
+
+        def show_results():
+            self.output_dock.show()
+            self.tabs.setCurrentIndex(1)
+
+        routes = (
+            ("Draw", "Workspace Draw", "Draw and edit the schematic", lambda: open_commands(0)),
+            ("Components", "Workspace Components", "Open the component library", self.library_dock.show),
+            ("Simulate", "Run", "Open simulation commands", lambda: open_commands(1)),
+            ("Results", "Plots", "Open simulation results", show_results),
+            ("History", "Workspace History", "Open the session tree", self.session_tree.parentWidget().show),
+        )
+        sidebar = self.workspace_sidebar = WorkspaceSidebar(self, self.theme_settings, routes)
+        layout.addWidget(sidebar)
+        layout.addWidget(self.canvas, 1)
+        self.setCentralWidget(central)
+
+        def sync_ribbon(index):
+            if index in (0, 1):
+                sidebar.select(("Draw", "Simulate")[index])
+
+        self.workspace_ribbon.tabs.currentChanged.connect(sync_ribbon)
+        view.addSeparator()
+        shown = QAction("Workspace sidebar", view)
+        view.addAction(shown)
+        shown.setCheckable(True)
+        shown.setChecked(self.theme_settings.value("sidebar_visible", True, type=bool))
+        sidebar.setVisible(shown.isChecked())
+        shown.toggled.connect(sidebar.setVisible)
+        shown.toggled.connect(lambda visible: self.theme_settings.setValue("sidebar_visible", visible))
+        toggle = self.action(view, "Expand or collapse sidebar", "Ctrl+Shift+B", sidebar.toggle_expanded)
+        toggle.setEnabled(shown.isChecked())
+        shown.toggled.connect(toggle.setEnabled)
+        motion = QAction("Reduce sidebar motion", view)
+        view.addAction(motion)
+        motion.setCheckable(True)
+        motion.setChecked(sidebar.reduced_motion)
+        motion.toggled.connect(sidebar.set_reduced_motion)
 
     def restrict_to_schematic_editing(self, tools, edit, draw, view):
         editorial = {
@@ -672,6 +733,8 @@ class Editor(QMainWindow):
         QApplication.instance().setProperty("circuitbenchDark", self.dark_theme)
         accent = self.theme_settings.value("accent_color","",type=str)
         apply_desktop_theme(self,self.dark_theme,accent)
+        if getattr(self, "workspace_sidebar", None) is not None:
+            self.workspace_sidebar.refresh_icons(self.palette().windowText().color())
         if self.selected is not None:
             self.inspector_symbol.setPixmap(self.canvas.symbol_thumbnail(self.selected))
         self.canvas.update()

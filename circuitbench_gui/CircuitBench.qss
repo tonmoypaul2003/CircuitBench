@@ -132,3 +132,18 @@ QSlider::handle:vertical { height: 12px; margin: 0 -5px; }
 QSlider::handle { background: @well@; border: 1px solid @mute@; border-radius: 5px; }
 QSlider::handle:hover, QSlider:focus::handle { border-color: @focus@; }
 QSlider::handle:disabled { background: @disabled@; border-color: @line@; }
+
+QWidget#workspaceSidebar { background: @panel@; border-right: 1px solid @line@; }
+QFrame#workspaceSidebarPanel { background: @panel@; border: 0; }
+QFrame#workspaceSidebarLine { background: @line@; border: 0; }
+QPushButton#workspaceNavButton {
+    text-align: left; padding: 0 8px; color: @ink@; background: transparent;
+    border: 1px solid transparent; border-radius: 8px; font-weight: 500;
+}
+QPushButton#workspaceNavButton:hover { background: @hover@; }
+QPushButton#workspaceNavButton:checked { background: @active@; border-color: @line@; }
+QPushButton#workspaceNavButton:focus { border-color: @focus@; }
+QPushButton#workspaceNavButton:disabled { color: @mute@; }
+QWidget#subplotTools { background: @panel@; border: 1px solid @line@; border-radius: 8px; }
+QWidget#subplotTools QToolButton:checked { background: @active@; border-color: @focus@; }
+QToolButton#inspectorSectionHeader { border-radius: 7px; }

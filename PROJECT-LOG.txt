@@ -1248,3 +1248,15 @@ entries for substantive historical mistakes.
     The release remains Latest. Existing users download this build once
     to enable automatic installation of newer versions.
     Delivery: published at https://github.com/tonmoypaul2003/CircuitBench/releases/tag/v0.7.0-beta
+
+2026-12-06 — Desktop v0.7.0.1 workspace navigation
+    Added an animated sidebar with Draw, Components, Simulate, Results
+    and History. It supports a compact layout, keyboard navigation,
+    reduced motion, and saved preferences. Added a plot tools toggle
+    and applied the shared theme to the new controls.
+    The updater accepts four-part versions. Users on v0.7.0 beta
+    need a manual download for the first upgrade to this numbering.
+    Verification: 98 tests, the pre-split numerical matrix, light and
+    dark visual checks, both Python wheels, and frozen smoke passed.
+    The root and versioned executables match. No CWB format changes.
+    Delivery: local Windows build and source commit.

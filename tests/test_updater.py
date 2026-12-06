@@ -29,6 +29,9 @@ class UpdaterTests(unittest.TestCase):
         data = self.release_data("v0.7.0")
         with patch.object(updater, "request", return_value=BytesIO(json.dumps(data).encode())):
             self.assertEqual(updater.newer_release("0.7.0-beta").tag, "v0.7.0")
+        with patch.object(updater, "request", return_value=BytesIO(json.dumps(self.release_data("v0.7.0.1")).encode())):
+            self.assertEqual(updater.newer_release("0.7.0").tag, "v0.7.0.1")
+        self.assertEqual(updater.version_key("0.7.0"), updater.version_key("0.7.0.0"))
         data["assets"][0]["digest"] = None
         with patch.object(updater, "request", return_value=BytesIO(json.dumps(data).encode())):
             with self.assertRaisesRegex(ValueError, "verifiable"):

@@ -1,8 +1,16 @@
 # CircuitBench user guide
 
-**Desktop source guide · v0.7.0 beta**
+**Desktop source guide · v0.7.0.1**
 
 [Published Windows releases](https://github.com/tonmoypaul2003/CircuitBench/releases) · [Contributor setup](CONTRIBUTING.md)
+
+## Desktop v0.7.0.1
+
+Use the sidebar to open Draw, Components, Simulate, Results, or History. Use the top sidebar button or **Ctrl+Shift+B** to switch between labeled and compact views. In narrow windows the sidebar stays compact until more space is available. **View → Workspace sidebar** controls visibility. **View → Reduce sidebar motion** switches between animated and instant transitions. Use Tab or the arrow keys to move between sidebar buttons and Space to activate one.
+
+In CircuitBench Simulation, toggle **Plot tools** to give the waveform extra space. The active plot and its settings are retained.
+
+The v0.7.0 beta updater accepts three-part version numbers. Download v0.7.0.1 manually when upgrading from that build. The v0.7.0.1 updater accepts both three- and four-part versions.
 
 ## Desktop v0.7.0 beta
 

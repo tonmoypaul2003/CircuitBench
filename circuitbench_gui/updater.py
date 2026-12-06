@@ -27,12 +27,12 @@ class Release:
 
 
 def version_key(tag):
-    match = re.fullmatch(r"v?(\d+)\.(\d+)(?:\.(\d+))?(?:-(alpha|beta|rc)(?:[.-]?(\d+))?)?", tag)
+    match = re.fullmatch(r"v?(\d+)\.(\d+)(?:\.(\d+))?(?:\.(\d+))?(?:-(alpha|beta|rc)(?:[.-]?(\d+))?)?", tag)
     if match is None:
         raise ValueError("GitHub returned an unsupported version tag.")
-    major, minor, patch, suffix, revision = match.groups()
+    major, minor, patch, build, suffix, revision = match.groups()
     rank = {"alpha": 0, "beta": 1, "rc": 2, None: 3}[suffix]
-    return int(major), int(minor), int(patch or 0), rank, int(revision or 0)
+    return int(major), int(minor), int(patch or 0), int(build or 0), rank, int(revision or 0)
 
 
 class HttpsRedirect(HTTPRedirectHandler):
