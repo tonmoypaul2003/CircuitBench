@@ -153,23 +153,13 @@ class WorkbenchTools:
         self.minimap_action.setCheckable(True)
         self.minimap_action.setChecked(editor.theme_settings.value("schematic_minimap", True, type=bool))
         self.minimap_action.toggled.connect(self.set_minimap)
-        from .command_bar import CommandBar
-        canvas = editor.takeCentralWidget()
-        workspace = QWidget()
-        layout = QVBoxLayout(workspace)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(0)
-        layout.addWidget(canvas, 1)
-        self.command_bar = CommandBar(editor)
-        self.command_bar.setObjectName("canvasCommandBar")
-        self.command_bar.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
-        layout.addWidget(self.command_bar)
-        editor.setCentralWidget(workspace)
-        self.command_action = editor.action(view, "Show command bar", "Ctrl+`", lambda: None)
-        self.command_action.setCheckable(True)
-        self.command_action.setChecked(editor.theme_settings.value("canvas_command_bar", True, type=bool))
-        self.command_bar.setVisible(self.command_action.isChecked())
-        self.command_action.toggled.connect(self.set_command_bar)
+        self.command_tab = QWidget()
+        self.command_layout = QVBoxLayout(self.command_tab)
+        self.command_layout.setContentsMargins(0, 0, 0, 0)
+        self.command_bar = None
+        editor.tabs.addTab(self.command_tab, "Commands")
+        editor.tabs.currentChanged.connect(self.init_commands)
+        editor.action(view, "Open Commands", "Ctrl+`", self.open_commands)
         editor.action(view, "Command palette…", "Ctrl+K", self.open_palette)
         layouts = view.addMenu("Workspace layout")
         for label in ("Draw", "Debug", "Waveform Review"):
@@ -185,13 +175,20 @@ class WorkbenchTools:
         self.editor.theme_settings.setValue("schematic_minimap", enabled)
         self.sync_canvas()
 
-    def set_command_bar(self, enabled):
-        self.editor.theme_settings.setValue("canvas_command_bar", enabled)
-        self.command_bar.setVisible(enabled)
-        if enabled:
-            self.command_bar.input.setFocus()
-        else:
-            self.editor.canvas.setFocus()
+    def init_commands(self):
+        if self.editor.tabs.currentWidget() is self.command_tab and self.command_bar is None:
+            from .command_bar import CommandBar
+            self.command_bar = CommandBar(self.editor)
+            self.command_layout.addWidget(self.command_bar)
+
+    def open_commands(self, text=None):
+        self.editor.show_output_tab("Commands")
+        self.init_commands()
+        self.command_bar.focus_command(text)
+        return self.command_bar
+
+    def run_script(self):
+        self.open_commands().choose_script()
 
     def open_palette(self):
         editor = self.editor
@@ -214,6 +211,10 @@ class WorkbenchTools:
                         for name in editor.project.profiles)
         commands.extend((part.ref, "Go to component", lambda index=index: self.select_part(index))
                         for index, part in enumerate(editor.project.parts))
+        from .command_bar import COMMAND_EXAMPLES
+        commands.extend((label, "Commands · Insert Python example", lambda text=text: self.open_commands(text))
+                        for label, text in COMMAND_EXAMPLES)
+        commands.append(("Run Python script…", "Commands", self.run_script))
         commands.append(("Export CSV", "Waveform data", editor.export_waveform))
         command_palette(editor, commands)
 

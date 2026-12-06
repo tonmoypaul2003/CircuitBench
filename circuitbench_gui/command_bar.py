@@ -9,10 +9,21 @@ from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QFontDatabase, QKeySequence, QShortcut
 from PyQt6.QtWidgets import (
     QFileDialog, QHBoxLayout, QLabel, QLineEdit, QPlainTextEdit, QPushButton,
-    QToolButton, QVBoxLayout, QWidget,
+    QMenu, QToolButton, QVBoxLayout, QWidget,
 )
 
 import circuitbench as cb
+
+
+COMMAND_EXAMPLES = (
+    ("Describe circuit", "describe()"),
+    ("List components", "parts()"),
+    ("Set component value", 'set_value("R1", "2k")'),
+    ("Run operating point", "result = op()"),
+    ("Run AC sweep", 'result = ac("10", "10k")'),
+    ("Show Bode plot", "bode()"),
+    ("Show waveform", "plot()"),
+)
 
 
 class CommandBar(QWidget):
@@ -22,6 +33,8 @@ class CommandBar(QWidget):
         self.session = cb.EngineSession(editor.project)
         self.console = code.InteractiveConsole({
             "cb": cb, "plot": self.plot, "bode": self.bode, "run": editor.run,
+            "describe": cb.circuit.describe, "parts": self.parts, "set_value": self.set_value,
+            "op": self.operating_point, "ac": self.ac,
         })
         self.history = []
         self.history_index = 0
@@ -31,24 +44,29 @@ class CommandBar(QWidget):
         layout.setSpacing(4)
         self.transcript = QPlainTextEdit(readOnly=True)
         self.transcript.setAccessibleName("Command output")
-        self.transcript.setMaximumHeight(130)
         self.transcript.setMaximumBlockCount(500)
         self.transcript.setFont(QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont))
-        layout.addWidget(self.transcript)
-        self.transcript.hide()
+        layout.addWidget(self.transcript, 1)
 
         row = QHBoxLayout()
         layout.addLayout(row)
         self.prompt = QLabel(">>>")
         row.addWidget(self.prompt)
-        self.input = QLineEdit(placeholderText="Python command · try cb.circuit.describe()")
+        self.input = QLineEdit(placeholderText="Try describe() or choose an example")
         self.input.setAccessibleName("Python command")
         self.input.setFont(self.transcript.font())
         self.input.returnPressed.connect(self.submit)
         row.addWidget(self.input, 1)
-        self.output_button = QToolButton(text="Output", checkable=True)
-        self.output_button.toggled.connect(self.transcript.setVisible)
-        row.addWidget(self.output_button)
+        examples = QToolButton(text="Examples")
+        examples.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        menu = QMenu(examples)
+        for label, text in COMMAND_EXAMPLES:
+            menu.addAction(label, lambda checked=False, text=text: self.focus_command(text))
+        examples.setMenu(menu)
+        row.addWidget(examples)
+        clear = QPushButton("Clear")
+        clear.clicked.connect(self.transcript.clear)
+        row.addWidget(clear)
         script = QPushButton("Run script…")
         script.setToolTip("Run a trusted local Python script in this console session")
         script.clicked.connect(self.choose_script)
@@ -60,6 +78,28 @@ class CommandBar(QWidget):
         abandon = QShortcut(QKeySequence("Escape"), self.input)
         abandon.setContext(Qt.ShortcutContext.WidgetShortcut)
         abandon.activated.connect(self.abandon)
+
+    def focus_command(self, text=None):
+        if text is not None:
+            self.input.setText(text)
+            self.input.selectAll()
+        self.input.setFocus()
+
+    @staticmethod
+    def parts():
+        return {part.ref: part.value for part in cb.component.list()}
+
+    @staticmethod
+    def set_value(reference, value):
+        return cb.component.edit(reference, value=str(value)).value
+
+    @staticmethod
+    def operating_point():
+        return cb.simulate(analysis="operating_point")
+
+    @staticmethod
+    def ac(start="10", end="10k"):
+        return cb.simulate(analysis="ac_sweep", start=start, end=end)
 
     def abandon(self):
         self.console.resetbuffer()
@@ -111,7 +151,6 @@ class CommandBar(QWidget):
         self.history_index = len(self.history)
         self.draft = ""
         self.transcript.appendPlainText(f"{self.prompt.text()} {line}")
-        self.output_button.setChecked(True)
 
         def push():
             more = self.console.push(line)
@@ -128,7 +167,6 @@ class CommandBar(QWidget):
         self.console.resetbuffer()
         self.prompt.setText(">>>")
         self.transcript.appendPlainText(f"Running {path.name}")
-        self.output_button.setChecked(True)
         try:
             compiled = compile(path.read_bytes(), str(path), "exec")
         except (OSError, SyntaxError, ValueError) as error:

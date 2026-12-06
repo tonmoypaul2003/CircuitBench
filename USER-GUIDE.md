@@ -27,20 +27,21 @@ In Simulation, the response display selector offers magnitude, phase, and decibe
 
 The Inspector always displays each symbol in its standard orientation. Press **Enter** in a reference, value, or inline source field to apply the edit. **Selection appearance** lets you set and reset text and symbol colors independently. Use **View → Show schematic minimap** to control whether the minimap appears when zoomed in.
 
-### Canvas commands
+### Simulation commands
 
-Toggle **View → Show command bar** or press **Ctrl+backtick**. Enter runs Python, Up and Down recall commands, and Escape clears the input or an unfinished block and returns focus to the canvas. **Output** collapses the transcript. **Run script…** executes a trusted local Python file in the same session.
+Open **Simulation output → Commands** using **View → Open Commands** or **Ctrl+backtick**. **Ctrl+K** also finds the Commands tab, script runner, and editable command examples. Choose an example to insert it and press Enter when ready. **Up** and **Down** recall previous input. **Clear** clears console output, and **Run script…** runs a trusted local Python file in the same session.
 
-The command bar starts with `cb` bound to the CircuitBench API and the open schematic as the active circuit. Variables and imported modules persist for the current window.
+The Windows executable bundles Python. The Commands tab initializes its console when first opened. The active schematic and `cb` API are available without setup, and common tasks have short commands.
 
 ```python
-cb.circuit.describe()
-cb.component.edit("R1", value="2k")
-result = cb.simulate(analysis="ac_sweep", start=10, end=10_000)
+describe()
+parts()
+set_value("R1", "2k")
+result = ac("10", "10k")
 bode(result, node="out")
 ```
 
-Use the actual component and node names in your schematic. `plot(result, node=["in", "out"])` selects those traces in the existing waveform viewer. Call `run()` to start the normal desktop run with its asynchronous progress, cancellation, and run history. Direct Python calls, including `cb.simulate()`, wait for completion. Python scripts run with the permissions of the desktop application.
+Use the component and node names in your schematic. `op()` runs an operating-point analysis, `plot()` shows the most recent scripted result, and `run()` starts the desktop simulation with progress, cancellation and run history. Direct scripting calls wait for completion. Python scripts run with the permissions of the desktop application.
 
 ## Desktop v0.7.1 beta
 

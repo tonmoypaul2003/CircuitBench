@@ -1356,3 +1356,15 @@ entries for substantive historical mistakes.
     Bode presentation, Undo, light/dark workspace captures and
     packaged Windows smoke passed. Root and versioned hashes match.
     Delivery: local source commit and Windows build.
+
+2026-12-07 — Desktop v0.7.2 beta Commands in Simulation Output
+    Moved the Python console from the schematic canvas into a Commands
+    tab and delayed initialization until first use. Added palette
+    entries for the console, script runner and editable examples, plus
+    short commands for component inspection and editing, operating
+    point, and AC analysis. No project format changes.
+    Verification: 114 automated tests, clean startup and shortcut
+    checks, ngspice and Bode from a script, and packaged Windows smoke
+    with external Python removed from the launch environment passed.
+    The root and versioned executables match.
+    Delivery: local source commit and Windows build.

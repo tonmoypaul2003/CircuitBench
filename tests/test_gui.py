@@ -62,7 +62,7 @@ class GuiTests(unittest.TestCase):
         QTest.keyClick(ac, Qt.Key.Key_Return)
         self.assertIn("AC 3", source.value)
 
-    def test_canvas_command_bar_and_minimap_toggles(self):
+    def test_commands_dock_and_minimap_toggle(self):
         from PyQt6.QtCore import QSettings
 
         editor = self.window
@@ -77,30 +77,53 @@ class GuiTests(unittest.TestCase):
                 self.assertTrue(tools.minimap.isHidden())
                 tools.minimap_action.setChecked(True)
                 self.assertFalse(tools.minimap.isHidden())
-                tools.command_action.setChecked(False)
-                self.assertTrue(tools.command_bar.isHidden())
-                tools.command_action.setChecked(True)
-                self.assertFalse(tools.command_bar.isHidden())
+                self.assertIs(editor.centralWidget(), editor.canvas)
+                self.assertIsNone(tools.command_bar)
+                self.assertFalse(editor.output_dock.isVisible())
+                console = tools.open_commands("describe()")
+                self.assertIs(editor.tabs.currentWidget(), tools.command_tab)
+                self.assertTrue(editor.output_dock.isVisible())
+                self.assertEqual(console.input.text(), "describe()")
+                editor.show_output_tab("Diagnostics")
+                self.assertFalse(console.isVisible())
+                self.assertIs(tools.open_commands(), console)
             finally:
                 editor.theme_settings = original
 
+    def test_command_palette_prefills_scripting_example(self):
+        from unittest.mock import patch
+        from PyQt6.QtWidgets import QDialog, QListWidget, QLineEdit
+
+        editor = self.window
+
+        def choose_example(dialog):
+            dialog.findChild(QLineEdit).setText("set component value")
+            item = dialog.findChild(QListWidget).currentItem()
+            self.assertTrue(item.text().startswith("Set component value"))
+            return QDialog.DialogCode.Accepted
+
+        with patch.object(QDialog, "exec", choose_example):
+            editor.workbench_tools.open_palette()
+        self.assertEqual(editor.tabs.tabText(editor.tabs.currentIndex()), "Commands")
+        self.assertEqual(editor.workbench_tools.command_bar.input.text(), 'set_value("R1", "2k")')
+
     @unittest.skipUnless(SOLVER, "ngspice is needed for a live console simulation")
-    def test_canvas_python_api_script_undo_and_bode(self):
+    def test_python_api_script_undo_and_bode(self):
         editor = self.window
         editor.load_ac_example()
         editor.solver = SOLVER
-        console = editor.workbench_tools.command_bar
-        console.input.setText("cb.circuit.describe()")
+        console = editor.workbench_tools.open_commands()
+        console.input.setText("describe()")
         QTest.keyClick(console.input, Qt.Key.Key_Return)
         self.assertIn("'components'", console.transcript.toPlainText())
-        console.input.setText('cb.component.edit("R1", value="2k")')
+        console.input.setText('set_value("R1", "2k")')
         QTest.keyClick(console.input, Qt.Key.Key_Return)
         self.assertEqual(next(p.value for p in editor.project.parts if p.ref == "R1"), "2k")
         editor.restore(editor.undo_stack, editor.redo_stack)
         self.assertEqual(next(p.value for p in editor.project.parts if p.ref == "R1"), "1k")
         with tempfile.TemporaryDirectory() as folder:
             script = Path(folder) / "bode.py"
-            script.write_text('result = cb.simulate(analysis="ac_sweep", start=10, end=1000)\nbode(result)\n',
+            script.write_text('result = ac("10", "1k")\nbode(result)\n',
                               encoding="utf-8")
             console.run_script(script)
         self.assertIsNotNone(console.session.latest, console.transcript.toPlainText())
