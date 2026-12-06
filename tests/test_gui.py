@@ -81,8 +81,9 @@ class GuiTests(unittest.TestCase):
                 self.assertIsNone(tools.command_bar)
                 self.assertFalse(editor.output_dock.isVisible())
                 console = tools.open_commands("describe()")
-                self.assertIs(editor.tabs.currentWidget(), editor.diagnostics)
-                self.assertIs(editor.diagnostics.currentWidget(), tools.command_tab)
+                self.assertEqual([editor.tabs.tabText(i) for i in range(editor.tabs.count())],
+                                 ["Command", "Diagnostics", "Results", "Netlist"])
+                self.assertIs(editor.tabs.currentWidget(), tools.command_tab)
                 self.assertTrue(editor.output_dock.isVisible())
                 self.assertEqual(console.input.text(), "describe()")
                 editor.show_output_tab("Diagnostics")
@@ -105,7 +106,7 @@ class GuiTests(unittest.TestCase):
 
         with patch.object(QDialog, "exec", choose_example):
             editor.workbench_tools.open_palette()
-        self.assertEqual(editor.diagnostics.tabText(editor.diagnostics.currentIndex()), "Commands")
+        self.assertEqual(editor.tabs.tabText(editor.tabs.currentIndex()), "Command")
         self.assertEqual(editor.workbench_tools.command_bar.input.text(), 'set_value("R1", "2k")')
 
     def test_palette_and_console_share_native_python(self):
@@ -166,7 +167,7 @@ class GuiTests(unittest.TestCase):
         finally:
             clipboard.setMimeData(snapshot)
         editor.error("Test diagnostic")
-        self.assertIs(editor.diagnostics.currentWidget(), editor.diagnostics_log)
+        self.assertIs(editor.tabs.currentWidget(), editor.diagnostics)
 
     @unittest.skipUnless(SOLVER, "ngspice is needed for a live console simulation")
     def test_python_api_script_undo_and_bode(self):

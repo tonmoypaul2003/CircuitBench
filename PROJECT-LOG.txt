@@ -1391,3 +1391,13 @@ entries for substantive historical mistakes.
     documented headless AC workflow with 151 samples passed. All six
     PDF pages were rendered and reviewed. The executable hashes match.
     Delivery: local source commit and Windows build.
+
+2026-12-07 — Desktop v0.7.2 beta Simulation Output tab order
+    Separated Command and Diagnostics into adjacent top-level tabs.
+    The order is Command, Diagnostics, Results, and Netlist. Updated
+    the user guide and LaTeX API guide to show the new location.
+    No project format changes.
+    Verification: 116 tests, including tab order, keyboard shortcuts
+    and diagnostic routing, and packaged Windows smoke passed. The
+    revised PDF page was reviewed and the executable copies match.
+    Delivery: local source commit and Windows build.

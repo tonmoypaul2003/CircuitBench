@@ -419,10 +419,8 @@ class Editor(QMainWindow):
 
         self.tabs = QTabWidget()
         self.log = DiagnosticsLog()
-        self.diagnostics = QTabWidget()
-        self.diagnostics_log = QWidget()
-        self.diagnostics.addTab(self.diagnostics_log, "Log")
-        log_layout = QVBoxLayout(self.diagnostics_log)
+        self.diagnostics = QWidget()
+        log_layout = QVBoxLayout(self.diagnostics)
         controls_log = QHBoxLayout()
         clear_log = QPushButton("Clear")
         clear_log.clicked.connect(self.log.clear)
@@ -2356,16 +2354,12 @@ class Editor(QMainWindow):
 
     def show_output_tab(self, name):
         self.output_dock.show()
-        if name == "Diagnostics":
-            self.show_diagnostics()
-        else:
-            index = next(i for i in range(self.tabs.count()) if self.tabs.tabText(i) == name)
-            self.tabs.setCurrentIndex(index)
+        index = next(i for i in range(self.tabs.count()) if self.tabs.tabText(i) == name)
+        self.tabs.setCurrentIndex(index)
         self.activateWindow()
 
     def show_diagnostics(self):
         self.tabs.setCurrentWidget(self.diagnostics)
-        self.diagnostics.setCurrentWidget(self.diagnostics_log)
 
     def notify(self, title, message, *, level="info", plot=False, action=None):
         self.notification_history.append((datetime.now().strftime("%H:%M:%S"), title, message))

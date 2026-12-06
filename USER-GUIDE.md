@@ -29,7 +29,7 @@ The Inspector always displays each symbol in its standard orientation. Press **E
 
 ### Simulation commands and Python
 
-While working on the schematic, press **Ctrl+C** to open **Simulation output → Diagnostics / Commands → Commands**. Inside text fields, **Ctrl+C** still copies the selected text. **View → Open Commands** and **Ctrl+backtick** also open the console. Switch to **Log** in the same panel for engine diagnostics.
+While working on the schematic, press **Ctrl+C** to open **Simulation output → Command**. Inside text fields, **Ctrl+C** still copies the selected text. **View → Open Commands** and **Ctrl+backtick** also open the console. Select the adjacent **Diagnostics** tab for the engine log.
 
 Commands runs native Python with the active project and CB-Engine API already available as `cb`. Enter accepts assignments, imports, API calls, and indented blocks. Submit an empty line to finish an indented block. **Up** and **Down** recall commands, and **Esc** clears a pending block.
 
