@@ -688,7 +688,7 @@ class PlotPage(QWidget):
         self.traces.setMinimumWidth(82)
         self.presentation = QComboBox()
         self.presentation.addItems(["Magnitude / real", "Phase (degrees)", "Magnitude (dB)"])
-        self.presentation.setEnabled(plot.names[0].lower() == "frequency")
+        self.presentation.setAccessibleName("Response display")
         readout = QLabel()
         readout.setWordWrap(True)
         readout.setMinimumHeight(34)
@@ -741,6 +741,7 @@ class PlotPage(QWidget):
         self.x_axis.setAccessibleName("Horizontal axis signal")
         self.x_axis.setMaximumWidth(155)
         self.x_axis.currentIndexChanged.connect(self.set_x_axis)
+        self.update_presentation_availability()
         layout = QVBoxLayout(self)
         self.tools = QWidget(self)
         self.tools.setObjectName("subplotTools")
@@ -1106,9 +1107,23 @@ class PlotPage(QWidget):
         self.wave.x_scale = "Automatic"
         if index:
             self.presentation.setCurrentIndex(0)
-        self.presentation.setEnabled(index == 0 and self.wave.plot.names[0].lower() == "frequency")
+        self.update_presentation_availability()
         self.wave.clear_cursor()
         self.set_axis_limits(None, None)
+
+    def update_presentation_availability(self):
+        frequency_plot = self.wave.plot.names[0].lower() == "frequency"
+        enabled = frequency_plot and self.wave.x_column == 0
+        if enabled:
+            hint = "Display the frequency response as magnitude, phase, or decibels."
+        elif frequency_plot:
+            hint = "Choose Frequency as the X signal to enable phase and decibels."
+        else:
+            hint = "Phase and decibels are available for frequency-domain results."
+        self.presentation.setEnabled(enabled)
+        self.presentation.setToolTip(hint)
+        self.presentation.setAccessibleDescription(hint)
+        self.x_axis.setToolTip(hint)
 
     def edit_chart_text(self):
         dialog = QDialog(self)

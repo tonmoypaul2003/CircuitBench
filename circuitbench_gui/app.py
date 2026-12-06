@@ -185,15 +185,19 @@ class Editor(QMainWindow):
         view = self.menuBar().addMenu("&View")
         dots = view.addAction("Canvas dots")
         dots.setCheckable(True)
-        dots.setChecked(True)
+        self.dots_action = dots
         def toggle_dots(enabled):
             self.show_dots = enabled
+            self.theme_settings.setValue("canvas_dots", enabled)
             self.canvas.update()
-        dots.toggled.connect(toggle_dots)
         view.addAction(self.action(tools, "Fit schematic", "fit", self.fit_view))
         self.action(view, "Reset zoom", "", self.reset_view)
         theme_menu = view.addMenu("Theme")
         self.theme_settings = QSettings("CircuitBench", "CircuitBench")
+        self.show_dots = self.theme_settings.value("canvas_dots", True, type=bool)
+        dots.setChecked(self.show_dots)
+        dots.toggled.connect(toggle_dots)
+        self.solver = self.theme_settings.value("solver_path", "", type=str) or self.solver
         self.install_notification_settings(view)
         self.theme_options = QActionGroup(self)
         for theme in ("System", "Light", "Dark"):
@@ -239,10 +243,11 @@ class Editor(QMainWindow):
         self.action(markers, "Remove last marker", "", self.remove_last_marker)
         self.action(markers, "Clear all markers", "", self.clear_markers)
         help_menu = self.menuBar().addMenu("&Help")
-        self.action(help_menu, "Keyboard shortcuts…", "F1", lambda: show_shortcut_reference(self))
+        self.action(help_menu, "Keyboard shortcuts…", "F1", self.shortcut_reference)
         from .update_dialog import check_for_updates
         self.pending_update = None
         self.action(help_menu, "Check for updates…", "", lambda: check_for_updates(self, VERSION))
+        self.action(edit, "Settings…", "Ctrl+,", self.show_settings)
         self.action(help_menu, "About CircuitBench…", "", self.show_about)
 
         library = QWidget()
@@ -521,8 +526,9 @@ class Editor(QMainWindow):
         self.voltage_style_button.clicked.connect(self.edit_voltage_labels)
         bias_layout.addWidget(self.voltage_style_button)
         self.bias_dock = self.dock("Readings", bias_panel, Qt.DockWidgetArea.RightDockWidgetArea)
-        self.bias_action = self.action(simulation, "Show schematic readings", "", self.canvas.update)
+        self.bias_action = self.action(simulation, "Show schematic readings", "", lambda: None)
         self.bias_action.setCheckable(True)
+        self.bias_action.toggled.connect(self.canvas.update)
         self.bias_action.setChecked(True)
         tools.addAction(self.bias_action)
         apply_shortcuts(self.bias_action, SCHEMATIC_KEYS["readings"])
@@ -572,6 +578,16 @@ class Editor(QMainWindow):
         if editorial_only:
             self.restrict_to_schematic_editing(tools, edit, draw, view)
 
+    def shortcut_reference(self):
+        show_shortcut_reference(self)
+
+    def show_settings(self):
+        from .settings_dialog import SettingsDialog
+        from .update_dialog import check_for_updates
+        dialog = SettingsDialog(self, lambda: check_for_updates(self, VERSION))
+        dialog.exec()
+        dialog.deleteLater()
+
     def install_workspace_ribbon(self, view, tools, drawing_tools, *menus):
         from .workspace_ribbon import WorkspaceRibbon
         panel_docks = (self.library_dock, self.component_dock, self.properties_dock,
@@ -590,7 +606,7 @@ class Editor(QMainWindow):
         ribbon = WorkspaceRibbon(self, actions, panels)
         self.workspace_ribbon = ribbon
         self.addToolBar(Qt.ToolBarArea.TopToolBarArea, ribbon)
-        toggle = QAction("CAD ribbon workspace", self, checkable=True)
+        toggle = self.ribbon_action = QAction("CAD ribbon workspace", self, checkable=True)
         view.addSeparator()
         view.addAction(toggle)
 
@@ -2255,7 +2271,7 @@ class Editor(QMainWindow):
 
     def install_notification_settings(self, view):
         menu = view.addMenu("Notification placement")
-        group = QActionGroup(menu)
+        group = self.notification_placement_actions = QActionGroup(menu)
         group.setExclusive(True)
         saved = self.theme_settings.value("notification_placement", DEFAULT_POSITION, type=str)
         self.notification_placement = saved if saved in POSITIONS else DEFAULT_POSITION
@@ -2263,6 +2279,7 @@ class Editor(QMainWindow):
             action = QAction(label, menu, checkable=True)
             action.setChecked(key == self.notification_placement)
             action.triggered.connect(lambda checked, position=key: self.set_notification_placement(position))
+            action.setData(key)
             group.addAction(action)
             menu.addAction(action)
         saved_delay = self.theme_settings.value("notification_delay_ms", DEFAULT_DELAY_MS, type=int)
@@ -2277,12 +2294,17 @@ class Editor(QMainWindow):
             self.notification_delay_ms / 1000, 0.5, 60.0, 1,
         )
         if accepted:
-            self.notification_delay_ms = round(seconds * 1000)
-            self.theme_settings.setValue("notification_delay_ms", self.notification_delay_ms)
+            self.set_notification_delay(seconds)
+
+    def set_notification_delay(self, seconds):
+        self.notification_delay_ms = round(seconds * 1000)
+        self.theme_settings.setValue("notification_delay_ms", self.notification_delay_ms)
 
     def set_notification_placement(self, placement):
         self.notification_placement = placement
         self.theme_settings.setValue("notification_placement", placement)
+        for action in self.notification_placement_actions.actions():
+            action.setChecked(action.data() == placement)
         for card in self.findChildren(Notification):
             card.set_placement(placement)
 
@@ -2342,10 +2364,17 @@ class Editor(QMainWindow):
     def choose_solver(self):
         name, _ = QFileDialog.getOpenFileName(self, "Choose ngspice executable")
         if name:
-            self.solver = name
-            if self.live_action.isChecked():
-                self.toggle_live_dc(True)
-            self.statusBar().showMessage(f"Simulator: {name}", 6000)
+            self.set_solver_path(name)
+
+    def reset_solver(self):
+        self.set_solver_path("")
+
+    def set_solver_path(self, path):
+        self.theme_settings.setValue("solver_path", path)
+        self.solver = path or discover_solver(BUNDLED_SOLVER)
+        if self.live_action.isChecked():
+            self.toggle_live_dc(True)
+        self.statusBar().showMessage(f"Simulator: {self.solver or 'not found'}", 6000)
 
     def runs_root(self):
         return (self.path.parent if self.path else Path.home()) / "Simulation Runs"

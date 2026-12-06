@@ -1331,3 +1331,14 @@ entries for substantive historical mistakes.
     Verification: 108 tests, an offscreen right-click interaction and
     packaged Windows smoke passed. The executable copies match.
     Delivery: local source commit and Windows build.
+
+2026-12-07 — Desktop v0.7.2 beta Settings and plot response help
+    Added Edit → Settings with Ctrl+, access to appearance, workspace
+    layouts, simulator configuration, notifications, updates and help.
+    Canvas dots and a manually chosen ngspice path now persist across
+    launches. Time and DC plots explain why phase and dB are unavailable.
+    No CWB format changes.
+    Verification: 110 automated tests, the Settings shortcut and light
+    and dark previews, and packaged Windows smoke passed. The root and
+    versioned executable hashes match.
+    Delivery: source commit and local Windows executable.

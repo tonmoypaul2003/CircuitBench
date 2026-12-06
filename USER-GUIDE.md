@@ -10,6 +10,10 @@ The desktop uses neutral light and dark surfaces with distinct colors for select
 
 Use **Show results**, **View diagnostics**, or **Open folder** when a notification offers an action. **View → Notification history** keeps the latest 50 messages for the current session. If an Inspector edit fails validation, read the message next to the fields and correct the input. The full message is also available in Diagnostics.
 
+Open **Edit → Settings…** or press **Ctrl+,** to adjust appearance, workspace layout, the ngspice executable, schematic readings, current flow, and notifications. The same window provides update checks and keyboard help. Changes apply immediately. The default notification position is bottom left, with a 2-second delay.
+
+In Simulation, the response display selector offers magnitude, phase, and decibels when Frequency is the X signal. Time-domain, DC and other plots without a frequency axis show their real values. Hover over **X signal** for details.
+
 ### Workbench tools
 
 - Press **Ctrl+K** to search commands, component references, and analysis profiles. Press Enter to run the selected entry. Press Down to move focus to the results list.

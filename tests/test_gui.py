@@ -21,6 +21,56 @@ except ModuleNotFoundError as error:
 
 @unittest.skipUnless(QApplication, "Install PyQt6 to run GUI tests")
 class GuiTests(unittest.TestCase):
+    def test_desktop_settings_apply_and_restore_preferences(self):
+        from PyQt6.QtCore import QSettings
+        from circuitbench_gui.settings_dialog import SettingsDialog
+
+        editor = self.window
+        original_settings = editor.theme_settings
+        original_theme = editor.theme_preference
+        with tempfile.TemporaryDirectory() as folder:
+            settings = QSettings(str(Path(folder) / "desktop.ini"), QSettings.Format.IniFormat)
+            editor.theme_settings = settings
+            try:
+                dialog = SettingsDialog(editor, lambda: None)
+                self.assertEqual(dialog.categories.count(), 5)
+                dialog.theme.setCurrentText("Dark")
+                self.assertTrue(editor.dark_theme)
+                dialog.theme.setCurrentText("Light")
+                self.assertFalse(editor.dark_theme)
+                dialog.categories.setCurrentRow(3)
+                dialog.placement.setCurrentIndex(dialog.placement.findData("top-right"))
+                dialog.delay.setValue(3.5)
+                self.assertEqual(settings.value("notification_delay_ms", type=int), 3500)
+                self.assertEqual(settings.value("notification_placement"), "top-right")
+                self.assertEqual(editor.notification_placement_actions.checkedAction().data(), "top-right")
+                dialog.close()
+                reopened = SettingsDialog(editor, lambda: None)
+                self.assertEqual(reopened.placement.currentData(), "top-right")
+                self.assertEqual(reopened.delay.value(), 3.5)
+                reopened.close()
+            finally:
+                editor.theme_settings = original_settings
+                editor.set_theme(original_theme)
+
+    def test_plot_response_modes_require_frequency_as_x_signal(self):
+        editor = self.window
+        for axis, expected in (("frequency", True), ("time", False), ("v-sweep", False)):
+            with self.subTest(axis=axis):
+                plot = Plot(axis, [axis, "v(out)"], [axis, "voltage"], [[1, 1], [10, 2]])
+                subplot = editor.add_plot_page(plot, None).subplots[0]
+                self.assertEqual(subplot.presentation.isEnabled(), expected)
+                if expected:
+                    subplot.presentation.setCurrentIndex(1)
+                    subplot.x_axis.setCurrentIndex(1)
+                    self.assertFalse(subplot.presentation.isEnabled())
+                    self.assertEqual(subplot.presentation.currentIndex(), 0)
+                    self.assertIn("Choose Frequency", subplot.x_axis.toolTip())
+                    subplot.x_axis.setCurrentIndex(0)
+                    self.assertTrue(subplot.presentation.isEnabled())
+                else:
+                    self.assertIn("frequency-domain", subplot.x_axis.toolTip())
+
     def test_notifications_keep_focus_and_offer_keyboard_dismissal(self):
         from PyQt6.QtWidgets import QToolButton
 
