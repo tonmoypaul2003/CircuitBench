@@ -1,7 +1,7 @@
 """Nonmodal desktop notifications anchored to the active work area."""
-from PyQt6.QtCore import QEvent, QPropertyAnimation, QSize, QTimer, Qt
-from PyQt6.QtGui import QColor
-from PyQt6.QtWidgets import (QFrame, QGraphicsDropShadowEffect, QGraphicsOpacityEffect, QHBoxLayout, QLabel,
+from PyQt6.QtCore import QEvent, QPropertyAnimation, QRectF, QSize, QTimer, Qt
+from PyQt6.QtGui import QColor, QPainter
+from PyQt6.QtWidgets import (QFrame, QGraphicsOpacityEffect, QHBoxLayout, QLabel,
                              QToolButton, QVBoxLayout, QWidget)
 
 from .desktop_theme import action_icon
@@ -28,11 +28,6 @@ class Notification(QWidget):
         self.card = QFrame()
         self.card.setObjectName("notificationCard")
         layout.addWidget(self.card)
-        shadow = QGraphicsDropShadowEffect(self.card)
-        shadow.setBlurRadius(24)
-        shadow.setOffset(0, 7)
-        shadow.setColor(QColor(25, 38, 63, 75))
-        self.card.setGraphicsEffect(shadow)
 
         row = QHBoxLayout(self.card)
         row.setContentsMargins(13, 11, 9, 12)
@@ -109,6 +104,18 @@ class Notification(QWidget):
         x = self.host.width() - self.width() - 6 if self.placement.endswith("right") else 6
         y = self.host.height() - self.height() - 4 if self.placement.startswith("bottom") else 4
         self.move(max(0, x), max(0, y))
+
+    def paintEvent(self, event):
+        # Draw the shadow in the same pass as the overlay so the opacity
+        # effect applies uniformly to the card, text and shadow.
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setPen(Qt.PenStyle.NoPen)
+        rect = QRectF(self.card.geometry()).translated(0, 5)
+        for spread, alpha in ((9, 6), (6, 9), (3, 14), (0, 25)):
+            painter.setBrush(QColor(25, 38, 63, alpha))
+            painter.drawRoundedRect(rect.adjusted(-spread, -spread, spread, spread), 11, 11)
+        painter.end()
 
     def eventFilter(self, watched, event):
         if watched is self.host and event.type() == QEvent.Type.Resize and self.isVisible():

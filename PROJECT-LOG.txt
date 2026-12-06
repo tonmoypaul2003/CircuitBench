@@ -1288,3 +1288,12 @@ entries for substantive historical mistakes.
     Verification: 99 tests and packaged smoke passed. Root and versioned
     executables match by SHA-256. No schematic format change.
     Delivery: local source commit and Windows build.
+
+2026-12-06 — Desktop v0.7.1 beta notification rendering
+    Replaced the nested Qt shadow and opacity effects that allowed
+    notifications to remain invisible while their fade timer ran.
+    The card draws its shadow in the overlay paint pass. Existing
+    placement, timing and schematic format are preserved.
+    Verification: 100 tests passed, including the rendered color
+    regression. Packaged smoke passed and executable hashes match.
+    Delivery: local source commit and Windows build.

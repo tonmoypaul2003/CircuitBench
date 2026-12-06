@@ -47,6 +47,22 @@ class GuiTests(unittest.TestCase):
         self.assertIn("Example failure", editor.log.toPlainText())
         self.assertIs(editor.tabs.currentWidget(), editor.diagnostics)
 
+    def test_notification_paints_on_canvas_before_fade(self):
+        from circuitbench_gui.desktop_theme import desktop_colors
+
+        editor = self.window
+        editor.notify("Schematic saved", "divider.cwb", level="success")
+        card = editor.canvas._notification
+        self.application.processEvents()
+        origin = card.icon.mapTo(editor.canvas, QPoint(0, 0))
+        image = editor.canvas.grab().toImage()
+        scale = image.devicePixelRatio()
+        colors = {
+            image.pixelColor(round((origin.x() + x) * scale), round((origin.y() + y) * scale)).name()
+            for x in range(4, 19) for y in range(4, 19)
+        }
+        self.assertIn(desktop_colors(editor.dark_theme)["success"], colors)
+
     def test_simulation_notification_stays_in_plot_viewport(self):
         editor = self.window
         page = editor.add_plot_page(
