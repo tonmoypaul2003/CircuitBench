@@ -47,6 +47,12 @@ class Notification(QWidget):
             label.setTextFormat(Qt.TextFormat.PlainText)
             label.setWordWrap(True)
             copy.addWidget(label)
+        self.action = QToolButton()
+        self.action.setObjectName("notificationAction")
+        self.action.clicked.connect(self.activate_action)
+        self.action.installEventFilter(self)
+        copy.addWidget(self.action, 0, Qt.AlignmentFlag.AlignLeft)
+        self.callback = None
         row.addLayout(copy, 1)
         close = QToolButton()
         close.setObjectName("notificationDismiss")
@@ -70,7 +76,13 @@ class Notification(QWidget):
         host.installEventFilter(self)
         self.hide()
 
-    def notify(self, title, message, level, delay_ms=DEFAULT_DELAY_MS):
+    def activate_action(self):
+        callback = self.callback
+        self.hide()
+        if callback is not None:
+            callback()
+
+    def notify(self, title, message, level, delay_ms=DEFAULT_DELAY_MS, action=None):
         glyph = "warning" if level == "error" else level
         self.icon.setPixmap(action_icon(f"Notice {glyph}", "#FFFFFF").pixmap(QSize(15, 15)))
         self.icon.setAccessibleName(level.capitalize())
@@ -80,6 +92,10 @@ class Notification(QWidget):
         style.polish(self.icon)
         self.title.setText(title)
         self.message.setText(message)
+        label, self.callback = action or ("", None)
+        self.action.setText(label)
+        self.action.setAccessibleName(label)
+        self.action.setVisible(self.callback is not None)
         self.setAccessibleName(title)
         self.setAccessibleDescription(message)
         self.duration = delay_ms if level in ("success", "info") else 0
@@ -120,6 +136,12 @@ class Notification(QWidget):
     def eventFilter(self, watched, event):
         if watched is self.host and event.type() == QEvent.Type.Resize and self.isVisible():
             self.reposition()
+        if watched is self.action and event.type() == QEvent.Type.FocusIn:
+            self.timer.stop()
+            self.fade.stop()
+            self.opacity.setOpacity(1.0)
+        elif watched is self.action and event.type() == QEvent.Type.FocusOut and self.duration and not self.underMouse():
+            self.timer.start(self.duration)
         return super().eventFilter(watched, event)
 
     def enterEvent(self, event):
@@ -129,7 +151,7 @@ class Notification(QWidget):
         super().enterEvent(event)
 
     def leaveEvent(self, event):
-        if self.duration:
+        if self.duration and not self.action.hasFocus():
             self.timer.start(self.duration)
         super().leaveEvent(event)
 

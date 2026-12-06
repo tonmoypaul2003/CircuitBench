@@ -47,6 +47,43 @@ class GuiTests(unittest.TestCase):
         self.assertIn("Example failure", editor.log.toPlainText())
         self.assertIs(editor.tabs.currentWidget(), editor.diagnostics)
 
+    def test_notification_action_opens_results_and_history_retains_message(self):
+        from unittest.mock import patch
+        from PyQt6.QtWidgets import QDialog, QPlainTextEdit
+
+        editor = self.window
+        editor.notify("Simulation complete", "Results are ready.", level="success",
+                      action=("Show results", lambda: editor.show_output_tab("Results")))
+        card = editor.canvas._notification
+        self.assertTrue(card.action.isVisible())
+        self.assertEqual(card.action.accessibleName(), "Show results")
+        card.action.click()
+        self.assertFalse(card.isVisible())
+        self.assertTrue(editor.output_dock.isVisible())
+        self.assertEqual(editor.tabs.tabText(editor.tabs.currentIndex()), "Results")
+        shown = []
+        with patch.object(QDialog, "exec", new=lambda dialog: shown.append(
+                dialog.findChild(QPlainTextEdit).toPlainText())):
+            editor.show_notification_history()
+        self.assertIn("Results are ready.", shown[0])
+
+    def test_invalid_part_value_appears_inline_and_clears_on_edit(self):
+        editor = self.window
+        editor.project = example()
+        part = next(part for part in editor.project.parts if part.ref == "R1")
+        editor.select(part)
+        editor.properties_dock.show()
+        editor.value.setText("-1")
+        self.assertFalse(editor.apply_part())
+        self.assertTrue(editor.inspector_validation.isVisible())
+        self.assertIn("positive", editor.inspector_validation.text())
+        self.assertIn("positive", editor.log.toPlainText())
+        self.assertEqual(part.value, "1k")
+        editor.value.setText("2k")
+        self.assertFalse(editor.inspector_validation.isVisible())
+        self.assertTrue(editor.apply_part())
+        self.assertEqual(part.value, "2k")
+
     def test_notification_paints_on_canvas_before_fade(self):
         from circuitbench_gui.desktop_theme import desktop_colors
 
@@ -61,7 +98,7 @@ class GuiTests(unittest.TestCase):
             image.pixelColor(round((origin.x() + x) * scale), round((origin.y() + y) * scale)).name()
             for x in range(4, 19) for y in range(4, 19)
         }
-        self.assertIn(desktop_colors(editor.dark_theme)["success"], colors)
+        self.assertIn(desktop_colors(editor.dark_theme)["success"].lower(), colors)
 
     def test_simulation_notification_stays_in_plot_viewport(self):
         editor = self.window

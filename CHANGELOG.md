@@ -1,5 +1,11 @@
 # CircuitBench releases
 
+## 0.7.2 beta
+
+- Applied Atlassian-inspired semantic colors and clearer control states across the editor, Inspector, Results, and Simulation.
+- Notifications can open Results, Diagnostics, or an export folder. **View → Notification history** keeps the most recent 50 messages for the current session.
+- Invalid component edits show a message next to the Inspector fields and keep full details in Diagnostics.
+
 ## 0.7.1 beta
 
 - Pan zoomed simulation graphs by middle-dragging, or enable left-drag panning under **Axes**.

@@ -11,7 +11,7 @@
   "design_variable_volts": 7.5,
   "noise_samples": 201,
   "status": "passed",
-  "source_tests_passed": 101,
-  "executable_path": "build/0.7.1-beta/CircuitBench.exe",
-  "executable_sha256": "1800428228d00980ea6f13a3c1d8b89a4cd548359e7fa6c643e10dd5347a2800"
+  "source_tests_passed": 103,
+  "executable_path": "build/0.7.2-beta/CircuitBench.exe",
+  "executable_sha256": "5d41f788bf5f5be2502b9afb32cc30a8fa3f30c6bdf35ef3172dfd4a1153aeab"
 }

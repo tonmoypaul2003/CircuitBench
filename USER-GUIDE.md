@@ -1,8 +1,14 @@
 # CircuitBench user guide
 
-**Desktop source guide · v0.7.1 beta**
+**Desktop source guide · v0.7.2 beta**
 
 [Published Windows releases](https://github.com/tonmoypaul2003/CircuitBench/releases) · [Contributor setup](CONTRIBUTING.md)
+
+## Desktop v0.7.2 beta
+
+The desktop uses neutral light and dark surfaces with distinct colors for selection, focus and status. The existing theme and accent options apply throughout the editor and Simulation.
+
+Use **Show results**, **View diagnostics**, or **Open folder** when a notification offers an action. **View → Notification history** keeps the latest 50 messages for the current session. If an Inspector edit fails validation, read the message next to the fields and correct the input. The full message is also available in Diagnostics.
 
 ## Desktop v0.7.1 beta
 

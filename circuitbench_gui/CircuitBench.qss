@@ -1,14 +1,14 @@
 /* CircuitBench desktop theme. Edit the light and dark token values or the Qt widget rules.
    Keep token names and use six-digit hex colors. The same palette supplies widget, schematic and plot colors. */
-/* light panel=#F4F5F8 well=#FFFFFF ink=#1C2536 mute=#526075 line=#DCE1EA disabled=#E7EAF0 hover=#EDF1F8 active=#E1EBFD focus=#245BCD run=#0758CB runhover=#0648AE grid=#E0E4EE net=#187769 copper=#A44C28 sheet=#FDFDFF boundary=#A5AEC2 selection=#B34F27 marker=#6742B6 highlight=#245BCD current=#B34B1D traceviolet=#5B4BAA traceberry=#9B3B70 traceolive=#426925 success=#167653 info=#1454B1 warning=#975200 danger=#AE312F */
-/* dark panel=#171C26 well=#212837 ink=#F1F4FA mute=#B8C4D8 line=#39465A disabled=#2C3444 hover=#303C51 active=#344B76 focus=#93B8FF run=#2764C9 runhover=#2055B0 grid=#333E50 net=#73D4BD copper=#EFA577 sheet=#131822 boundary=#7E8DA5 selection=#FFAB72 marker=#C6ACFF highlight=#93B8FF current=#FFAB72 traceviolet=#AFA1F4 traceberry=#E694C8 traceolive=#A2CE76 success=#197653 info=#2561B0 warning=#935719 danger=#AB3738 */
+/* light panel=#F7F8F9 well=#FFFFFF ink=#172B4D mute=#44546F line=#DCDFE4 disabled=#F1F2F4 hover=#EBECF0 active=#E9F2FF focus=#0C66E4 run=#0055CC runhover=#0747A6 grid=#E3E8EF net=#187769 copper=#A44C28 sheet=#FFFFFF boundary=#8590A2 selection=#B34F27 marker=#6742B6 highlight=#245BCD current=#B34B1D traceviolet=#5B4BAA traceberry=#9B3B70 traceolive=#426925 success=#216E4E info=#0055CC warning=#7F5F01 danger=#AE2E24 dangertext=#AE2E24 dangerwell=#FFECEB link=#0055CC */
+/* dark panel=#1D2125 well=#22272B ink=#DEE4EA mute=#B6C2CF line=#454F59 disabled=#2C333A hover=#333C45 active=#1C2B42 focus=#85B8FF run=#2764B8 runhover=#2055A0 grid=#333C45 net=#73D4BD copper=#EFA577 sheet=#161A1D boundary=#8C9BAB selection=#FFAB72 marker=#C6ACFF highlight=#93B8FF current=#FFAB72 traceviolet=#AFA1F4 traceberry=#E694C8 traceolive=#A2CE76 success=#216E4E info=#0055CC warning=#7F5F01 danger=#AE2E24 dangertext=#FD9891 dangerwell=#3D2425 link=#85B8FF */
 
 QMainWindow, QDialog { background: @panel@; color: @ink@; }
 QToolBar, QStatusBar, QMenuBar { background: @panel@; color: @ink@; }
 QMenuBar::item { background: transparent; padding: 4px 8px; border-radius: 5px; }
 QMenuBar::item:selected, QMenuBar::item:pressed { background: @active@; color: @ink@; }
 QMenu { background: @well@; color: @ink@; border: 1px solid @line@; border-radius: 10px; padding: 5px; }
-QMenu::item { padding: 6px 24px 6px 22px; border-radius: 6px; }
+QMenu::item { padding: 6px 24px 6px 24px; border-radius: 4px; }
 QMenu::item:selected { background: @active@; color: @ink@; }
 QMenu::item:disabled { color: @mute@; }
 QMenu::separator { height: 1px; background: @line@; margin: 4px 2px; }
@@ -26,7 +26,7 @@ QComboBox QAbstractItemView::item:hover { background: @hover@; color: @ink@; }
 QComboBox QAbstractItemView::item:selected { background: @active@; color: @ink@; }
 QComboBox QAbstractItemView { background: @panel@; color: @ink@; border: 1px solid @line@; border-radius: 7px; padding: 3px; selection-background-color: @active@; selection-color: @ink@; }
 QLabel#analysisMode { border: 1px solid @line@; border-radius: 5px; padding: 5px 8px; color: @mute@; }
-QPushButton, QToolButton { background: @panel@; color: @ink@; border: 1px solid transparent; border-radius: 7px; padding: 5px 9px; }
+QPushButton, QToolButton { background: @panel@; color: @ink@; border: 1px solid transparent; border-radius: 6px; padding: 6px 8px; }
 QPushButton:hover, QToolButton:hover { background: @hover@; }
 QPushButton:checked, QToolButton:checked { background: @active@; border-color: @focus@; }
 QPushButton:focus, QToolButton:focus, QLineEdit:focus { border-color: @focus@; }
@@ -47,7 +47,8 @@ QTabBar::tab {
     border: 1px solid transparent; border-radius: 6px;
 }
 QTabBar::tab:hover { background: @hover@; color: @ink@; }
-QTabBar::tab:selected { background: @active@; color: @ink@; font-weight: 600; }
+QTabBar::tab:selected { background: @active@; color: @link@; font-weight: 600;
+    border-bottom: 2px solid @focus@; }
 QTabBar::tab:focus { border-color: @focus@; }
 
 QLineEdit:disabled, QPlainTextEdit:disabled, QComboBox:disabled, QSpinBox:disabled, QDoubleSpinBox:disabled {
@@ -149,7 +150,7 @@ QAbstractItemView::item:enabled:hover:!selected { background: @hover@; }
 QWidget#subplotTools { background: @well@; border: 1px solid @line@; border-radius: 9px; }
 QToolTip { background: @well@; color: @ink@; border: 1px solid @line@; padding: 5px; }
 
-QFrame#notificationCard { background: @well@; border: 1px solid @line@; border-radius: 10px; }
+QFrame#notificationCard { background: @well@; border: 1px solid @line@; border-radius: 8px; }
 QLabel#notificationTitle { color: @ink@; font-weight: 650; }
 QLabel#notificationMessage { color: @mute@; }
 QLabel#notificationIcon { color: white; border-radius: 11px; font-weight: 750; }
@@ -159,3 +160,12 @@ QLabel#notificationIcon[severity="warning"] { background: @warning@; }
 QLabel#notificationIcon[severity="error"] { background: @danger@; }
 QToolButton#notificationDismiss { background: transparent; color: @mute@; padding: 0; font-size: 19px; }
 QToolButton#notificationDismiss:hover { background: @hover@; color: @ink@; }
+
+QToolButton#notificationAction { color: @link@; background: transparent; font-weight: 600;
+    padding: 3px 7px; border: 1px solid transparent; border-radius: 4px; }
+QToolButton#notificationAction:hover { background: @active@; }
+QToolButton#notificationAction:focus { border-color: @focus@; }
+QLabel#inlineValidation { background: @dangerwell@; color: @dangertext@; border-radius: 4px;
+    padding: 8px; }
+QHeaderView::section { font-weight: 600; }
+QHeaderView::section:horizontal:hover { background: @hover@; }

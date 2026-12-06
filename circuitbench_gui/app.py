@@ -37,7 +37,7 @@ from circuitbench.simulation import discover_solver, prepare
 from .simulation_worker import SimulationWorker
 
 
-VERSION = "0.7.1-beta"
+VERSION = "0.7.2-beta"
 
 RUNTIME = Path(os.environ.get("CB_RUNTIME", Path(__file__).resolve().parent.parent / "runtime"))
 BUNDLED_SOLVER = RUNTIME / "ngspice" / "bin" / "ngspice_con.exe"
@@ -370,6 +370,14 @@ class Editor(QMainWindow):
         form.addRow("Reference", self.ref)
         form.addRow(self.value_caption, self.value)
         form.addRow(self.hint)
+        self.inspector_validation = QLabel()
+        self.inspector_validation.setObjectName("inlineValidation")
+        self.inspector_validation.setTextFormat(Qt.TextFormat.PlainText)
+        self.inspector_validation.setWordWrap(True)
+        self.inspector_validation.hide()
+        self.ref.textChanged.connect(self.inspector_validation.hide)
+        self.value.textChanged.connect(self.inspector_validation.hide)
+        form.addRow(self.inspector_validation)
         form.addRow(self.source_editor)
         form.addRow(self.source_panel)
         form.addRow(self.apply)
@@ -1548,8 +1556,11 @@ class Editor(QMainWindow):
                       value=self.value.text(), hidden_parameters=hidden_parameters,
                       before_edit=self.checkpoint)
         except (KeyError, ValueError) as error:
-            self.error(str(error))
+            self.inspector_validation.setText(str(error))
+            self.inspector_validation.show()
+            self.log.appendPlainText(str(error))
             return False
+        self.inspector_validation.hide()
         self.refresh()
         return True
 
@@ -1684,6 +1695,7 @@ class Editor(QMainWindow):
                 self.value.setText(value)
                 visibility = hidden if hidden!=original_hidden else None
                 if not self.apply_part(hidden_parameters=visibility):
+                    message.setText(self.inspector_validation.text())
                     return
             except ValueError as error:
                 message.setText(str(error))
@@ -2184,6 +2196,8 @@ class Editor(QMainWindow):
         saved_delay = self.theme_settings.value("notification_delay_ms", DEFAULT_DELAY_MS, type=int)
         self.notification_delay_ms = saved_delay if 500 <= saved_delay <= 60000 else DEFAULT_DELAY_MS
         self.action(view, "Notification fade-out delay…", "", self.edit_notification_delay)
+        self.action(view, "Notification history…", "", self.show_notification_history)
+        self.notification_history = []
 
     def edit_notification_delay(self):
         seconds, accepted = QInputDialog.getDouble(
@@ -2200,7 +2214,31 @@ class Editor(QMainWindow):
         for card in self.findChildren(Notification):
             card.set_placement(placement)
 
-    def notify(self, title, message, *, level="info", plot=False):
+    def show_notification_history(self):
+        dialog = QDialog(self)
+        dialog.setWindowTitle("Notification history")
+        dialog.resize(520, 320)
+        layout = QVBoxLayout(dialog)
+        history = QPlainTextEdit(readOnly=True)
+        history.setAccessibleName("Recent notifications")
+        history.setPlainText("\n\n".join(
+            f"{stamp}   {title}\n{message}" for stamp, title, message in reversed(self.notification_history)
+        ) or "No notifications in this session.")
+        layout.addWidget(history)
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
+        buttons.rejected.connect(dialog.reject)
+        layout.addWidget(buttons)
+        dialog.exec()
+
+    def show_output_tab(self, name):
+        self.output_dock.show()
+        index = next(i for i in range(self.tabs.count()) if self.tabs.tabText(i) == name)
+        self.tabs.setCurrentIndex(index)
+        self.activateWindow()
+
+    def notify(self, title, message, *, level="info", plot=False, action=None):
+        self.notification_history.append((datetime.now().strftime("%H:%M:%S"), title, message))
+        del self.notification_history[:-50]
         host = self.canvas
         if plot and self.plot_window.isVisible():
             page = self.plot_pages.currentWidget()
@@ -2208,14 +2246,15 @@ class Editor(QMainWindow):
         card = getattr(host, "_notification", None)
         if card is None:
             card = host._notification = Notification(host, self.notification_placement)
-        card.notify(title, message, level, self.notification_delay_ms)
+        card.notify(title, message, level, self.notification_delay_ms, action)
 
     def error(self, message):
         self.output_dock.show()
         self.log.appendPlainText(message)
         self.tabs.setCurrentWidget(self.diagnostics)
         self.statusBar().showMessage(message, 6500)
-        self.notify("Check the diagnostics", message[:300], level="error")
+        self.notify("Check the diagnostics", message[:300], level="error",
+                    action=("View diagnostics", lambda: self.show_output_tab("Diagnostics")))
 
     def preview(self):
         try:
@@ -2478,7 +2517,8 @@ class Editor(QMainWindow):
                 completion_error = True
                 self.error(str(error))
         if status == "completed" and not completion_error and self.process is None:
-            self.notify("Simulation complete", "Results are ready to inspect.", level="success", plot=True)
+            self.notify("Simulation complete", "Results are ready to inspect.", level="success", plot=True,
+                        action=("Show results", lambda: self.show_output_tab("Results")))
         if self.process is None and self.live_action.isChecked():
             self.refresh()
 
@@ -2710,7 +2750,9 @@ class Editor(QMainWindow):
         if name:
             try:
                 plot.export(name)
-                self.notify("Waveform exported", Path(name).name, level="success", plot=True)
+                self.notify("Waveform exported", Path(name).name, level="success", plot=True,
+                            action=("Open folder", lambda: QDesktopServices.openUrl(
+                                QUrl.fromLocalFile(str(Path(name).resolve().parent)))))
             except OSError as error:
                 self.error(str(error))
 
