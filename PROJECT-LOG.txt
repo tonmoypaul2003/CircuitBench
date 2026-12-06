@@ -1189,3 +1189,10 @@ entries for substantive historical mistakes.
     Windows builds. Verified that the two required v0.7.0 beta executable
     copies still match. No source or project format changes.
     Delivery: local cleanup.
+
+2026-12-06 — Desktop repository organization
+    Moved the source regression suites under tests/ and added a repository
+    map in docs/. Standard unittest discovery, the root launch and packaging
+    entry points, and the existing executable locations are preserved.
+    Verification: 92 offscreen tests and the pre-split numerical matrix passed.
+    No runtime or schematic format changes. Delivery: local source commit.

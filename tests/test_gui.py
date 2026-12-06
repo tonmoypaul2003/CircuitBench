@@ -2,7 +2,7 @@ import os
 from pathlib import Path
 import tempfile
 import unittest
-from test_workbench import QUCS_REFERENCE, SOLVER, STARTER_ROOT
+from tests.test_workbench import QUCS_REFERENCE, SOLVER, STARTER_ROOT
 from results import Plot
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")

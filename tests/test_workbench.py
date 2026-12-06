@@ -204,7 +204,7 @@ class CircuitTests(unittest.TestCase):
                 load_plot(path)
 
 
-RUNTIME = Path(__file__).resolve().parent / "runtime"
+RUNTIME = Path(__file__).resolve().parents[1] / "runtime"
 BUNDLED_SOLVER = RUNTIME / "ngspice" / "bin" / "ngspice_con.exe"
 SOLVER = os.environ.get("NGSPICE") or (str(BUNDLED_SOLVER) if BUNDLED_SOLVER.is_file() else shutil.which("ngspice"))
 QUCS_REFERENCE = RUNTIME / "models" / "qucs-diodes.lib"

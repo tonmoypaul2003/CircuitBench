@@ -12,7 +12,7 @@ from circuitbench.model import example
 from circuitbench.simulation import discover_solver
 
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[1]
 SOLVER = discover_solver(ROOT / "runtime/ngspice/bin/ngspice_con.exe")
 
 
