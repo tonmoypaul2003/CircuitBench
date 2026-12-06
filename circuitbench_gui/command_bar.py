@@ -1,6 +1,8 @@
 """Interactive native Python commands for the active schematic."""
 
+import ast
 import code
+from inspect import signature
 from contextlib import redirect_stdout, redirect_stderr
 from io import StringIO
 from pathlib import Path
@@ -19,11 +21,59 @@ COMMAND_EXAMPLES = (
     ("Describe circuit", "describe()"),
     ("List components", "parts()"),
     ("Set component value", 'set_value("R1", "2k")'),
-    ("Run operating point", "result = op()"),
-    ("Run AC sweep", 'result = ac("10", "10k")'),
+    ("Run operating point", "op()"),
+    ("Run AC sweep", 'ac("10", "10k")'),
     ("Show Bode plot", "bode()"),
     ("Show waveform", "plot()"),
 )
+
+
+# Public schematic, simulation and results commands exposed by the desktop.
+API_COMMANDS = (
+    (cb.circuit.load, 'circuit.load("schematic.cwb")'),
+    (cb.circuit.construct, 'circuit.construct("schematic.cwb")'),
+    (cb.circuit.active, "circuit.active()"),
+    (cb.circuit.describe, "circuit.describe()"),
+    (cb.circuit.validate, "circuit.validate()"),
+    (cb.circuit.save, 'circuit.save("schematic.cwb")'),
+    (cb.circuit.move, "circuit.move(1, 0, parts=[0])"),
+    (cb.component.list, "component.list()"),
+    (cb.component.get, 'component.get("R1")'),
+    (cb.component.edit, 'component.edit("R1", value="2k")'),
+    (cb.net.list, "net.list()"),
+    (cb.net.get, 'net.get("out")'),
+    (cb.netlist.generate, "netlist.generate()"),
+    (cb.netlist.export, 'netlist.export("schematic.cir")'),
+    (cb.simulate, 'simulate(analysis="operating_point")'),
+    (cb.results.latest, "results.latest()"),
+    (cb.results.export, 'results.export("waveforms.csv")'),
+)
+
+
+def command_catalog():
+    for function, template in API_COMMANDS:
+        name = template.split("(", 1)[0]
+        yield f"cb.{name}", f"{signature(function)} · {template}", template
+
+
+def parse_api_call(source):
+    try:
+        call = ast.parse(source.strip(), mode="eval").body
+    except SyntaxError:
+        raise ValueError("Enter one API call, such as describe(). Use Ctrl+K and > for Python.") from None
+    if not isinstance(call, ast.Call):
+        raise ValueError("Enter one API call, such as describe(). Use Ctrl+K and > for Python.")
+    name = ast.unparse(call.func).removeprefix("cb.")
+    try:
+        if any(keyword.arg is None for keyword in call.keywords):
+            raise ValueError
+        args = [ast.literal_eval(arg) for arg in call.args]
+        kwargs = {keyword.arg: ast.literal_eval(keyword.value) for keyword in call.keywords}
+        if len(kwargs) != len(call.keywords):
+            raise ValueError
+    except (ValueError, TypeError):
+        raise ValueError("Use literal arguments in Commands. Use Ctrl+K and > for Python expressions.") from None
+    return name, args, kwargs
 
 
 class CommandBar(QWidget):
@@ -31,11 +81,14 @@ class CommandBar(QWidget):
         super().__init__()
         self.editor = editor
         self.session = cb.EngineSession(editor.project)
-        self.console = code.InteractiveConsole({
+        namespace = {
             "cb": cb, "plot": self.plot, "bode": self.bode, "run": editor.run,
             "describe": cb.circuit.describe, "parts": self.parts, "set_value": self.set_value,
             "op": self.operating_point, "ac": self.ac,
-        })
+        }
+        self.python = code.InteractiveConsole(namespace.copy())
+        self.api = {name: function for name, function in namespace.items() if callable(function)}
+        self.api.update((template.split("(", 1)[0], function) for function, template in API_COMMANDS)
         self.history = []
         self.history_index = 0
         self.draft = ""
@@ -50,10 +103,10 @@ class CommandBar(QWidget):
 
         row = QHBoxLayout()
         layout.addLayout(row)
-        self.prompt = QLabel(">>>")
+        self.prompt = QLabel("API")
         row.addWidget(self.prompt)
         self.input = QLineEdit(placeholderText="Try describe() or choose an example")
-        self.input.setAccessibleName("Python command")
+        self.input.setAccessibleName("CircuitBench API command")
         self.input.setFont(self.transcript.font())
         self.input.returnPressed.connect(self.submit)
         row.addWidget(self.input, 1)
@@ -67,10 +120,6 @@ class CommandBar(QWidget):
         clear = QPushButton("Clear")
         clear.clicked.connect(self.transcript.clear)
         row.addWidget(clear)
-        script = QPushButton("Run script…")
-        script.setToolTip("Run a trusted local Python script in this console session")
-        script.clicked.connect(self.choose_script)
-        row.addWidget(script)
         for key, delta in (("Up", -1), ("Down", 1)):
             shortcut = QShortcut(QKeySequence(key), self.input)
             shortcut.setContext(Qt.ShortcutContext.WidgetShortcut)
@@ -102,8 +151,6 @@ class CommandBar(QWidget):
         return cb.simulate(analysis="ac_sweep", start=start, end=end)
 
     def abandon(self):
-        self.console.resetbuffer()
-        self.prompt.setText(">>>")
         self.input.clear()
         self.editor.canvas.setFocus()
 
@@ -143,20 +190,38 @@ class CommandBar(QWidget):
     def submit(self):
         line = self.input.text()
         self.input.clear()
-        if not line and not self.console.buffer:
+        if not line.strip():
             return
-        if line and (not self.history or line != self.history[-1]):
+        if not self.history or line != self.history[-1]:
             self.history.append(line)
             self.history = self.history[-100:]
         self.history_index = len(self.history)
         self.draft = ""
-        self.transcript.appendPlainText(f"{self.prompt.text()} {line}")
+        self.transcript.appendPlainText(f"API › {line}")
 
-        def push():
-            more = self.console.push(line)
-            self.prompt.setText("..." if more else ">>>")
+        def invoke():
+            try:
+                name, args, kwargs = parse_api_call(line)
+                if name not in self.api:
+                    raise ValueError(f"Unknown API command: {name}. Use Ctrl+K to browse commands.")
+                result = self.api[name](*args, **kwargs)
+                if isinstance(result, cb.simulation.SimulationResult):
+                    print(f"{result.plot.title}: {len(result.plot.rows)} samples. Use plot(), bode(), or results.export().")
+                elif result is not None:
+                    print(result)
+            except (ValueError, TypeError, KeyError, OSError) as error:
+                print(str(error))
 
-        self.execute(push)
+        self.execute(invoke)
+
+    def run_python_line(self, line):
+        self.transcript.appendPlainText(f"Python › {line}")
+        try:
+            compiled = compile(line, "<CircuitBench palette>", "single")
+        except (SyntaxError, ValueError) as error:
+            self.transcript.appendPlainText(str(error))
+            return
+        self.execute(lambda: self.python.runcode(compiled))
 
     def choose_script(self):
         name, _ = QFileDialog.getOpenFileName(self, "Run Python script", filter="Python scripts (*.py)")
@@ -164,15 +229,13 @@ class CommandBar(QWidget):
             self.run_script(Path(name))
 
     def run_script(self, path):
-        self.console.resetbuffer()
-        self.prompt.setText(">>>")
         self.transcript.appendPlainText(f"Running {path.name}")
         try:
             compiled = compile(path.read_bytes(), str(path), "exec")
         except (OSError, SyntaxError, ValueError) as error:
             self.transcript.appendPlainText(str(error))
             return
-        self.execute(lambda: self.console.runcode(compiled))
+        self.execute(lambda: self.python.runcode(compiled))
 
     def plot(self, result=None, *, node=None):
         """Display a result in the waveform viewer."""

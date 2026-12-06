@@ -9,12 +9,12 @@ from circuitbench.model import number, schematic_bounds
 from circuitbench.commands import arrange_parts
 
 
-def command_palette(editor, commands):
+def command_palette(editor, commands, run_python):
     dialog = QDialog(editor)
     dialog.setWindowTitle("Command palette")
     dialog.resize(550, 340)
     layout = QVBoxLayout(dialog)
-    search = QLineEdit(placeholderText="Search commands, profiles, or part references")
+    search = QLineEdit(placeholderText="Search actions or API calls · > Python line")
     search.setAccessibleName("Search commands")
     results = QListWidget()
     layout.addWidget(search)
@@ -24,6 +24,13 @@ def command_palette(editor, commands):
     def filter_entries(query):
         words = query.casefold().split()
         results.clear()
+        if query.lstrip().startswith(">"):
+            line = query.lstrip()[1:].strip()
+            if line:
+                results.addItem(f"Run Python   ·   {line}")
+                results.item(0).setData(Qt.ItemDataRole.UserRole, line)
+                results.setCurrentRow(0)
+            return
         matches = []
         for index, (label, detail, _) in enumerate(entries):
             name = label.casefold()
@@ -52,10 +59,12 @@ def command_palette(editor, commands):
     search.setFocus()
     accepted = dialog.exec()
     selected = results.currentItem()
-    callback = entries[selected.data(Qt.ItemDataRole.UserRole)][2] if accepted and selected else None
+    choice = selected.data(Qt.ItemDataRole.UserRole) if accepted and selected else None
     dialog.deleteLater()
-    if callback is not None:
-        callback()
+    if isinstance(choice, str):
+        run_python(choice)
+    elif choice is not None:
+        entries[choice][2]()
 
 
 class PrecisionValue(QLineEdit):
@@ -190,6 +199,9 @@ class WorkbenchTools:
     def run_script(self):
         self.open_commands().choose_script()
 
+    def run_python(self, line):
+        self.open_commands().run_python_line(line)
+
     def open_palette(self):
         editor = self.editor
         actions = {}
@@ -211,12 +223,14 @@ class WorkbenchTools:
                         for name in editor.project.profiles)
         commands.extend((part.ref, "Go to component", lambda index=index: self.select_part(index))
                         for index, part in enumerate(editor.project.parts))
-        from .command_bar import COMMAND_EXAMPLES
+        from .command_bar import COMMAND_EXAMPLES, command_catalog
         commands.extend((label, "Commands · Insert Python example", lambda text=text: self.open_commands(text))
                         for label, text in COMMAND_EXAMPLES)
-        commands.append(("Run Python script…", "Commands", self.run_script))
+        commands.extend((name, detail, lambda text=text: self.open_commands(text))
+                        for name, detail, text in command_catalog())
+        commands.append(("Run Python script…", "Python", self.run_script))
         commands.append(("Export CSV", "Waveform data", editor.export_waveform))
-        command_palette(editor, commands)
+        command_palette(editor, commands, self.run_python)
 
     def select_part(self, index):
         editor = self.editor

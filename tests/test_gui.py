@@ -107,6 +107,39 @@ class GuiTests(unittest.TestCase):
         self.assertEqual(editor.tabs.tabText(editor.tabs.currentIndex()), "Commands")
         self.assertEqual(editor.workbench_tools.command_bar.input.text(), 'set_value("R1", "2k")')
 
+    def test_palette_python_line_and_api_only_console(self):
+        from unittest.mock import patch
+        from PyQt6.QtWidgets import QDialog, QListWidget, QLineEdit
+
+        editor = self.window
+        editor.project = example()
+        tools = editor.workbench_tools
+
+        def choose(query, expected):
+            def select(dialog):
+                dialog.findChild(QLineEdit).setText(query)
+                item = dialog.findChild(QListWidget).currentItem()
+                self.assertTrue(item.text().startswith(expected))
+                return QDialog.DialogCode.Accepted
+            with patch.object(QDialog, "exec", select):
+                tools.open_palette()
+
+        choose("cb.component.get", "cb.component.get")
+        console = tools.command_bar
+        self.assertEqual(console.input.text(), 'component.get("R1")')
+        console.submit()
+        self.assertIn("Part(ref='R1'", console.transcript.toPlainText())
+        console.input.setText('set_value("R1", str(99))')
+        console.submit()
+        self.assertIn("Use literal arguments", console.transcript.toPlainText())
+        self.assertEqual(next(p.value for p in editor.project.parts if p.ref == "R1"), "1k")
+        console.input.setText("import sys")
+        console.submit()
+        self.assertIn("Enter one API call", console.transcript.toPlainText())
+        choose("> label = str(42)", "Run Python")
+        choose("> print(label)", "Run Python")
+        self.assertEqual(console.transcript.toPlainText().splitlines()[-1], "42")
+
     @unittest.skipUnless(SOLVER, "ngspice is needed for a live console simulation")
     def test_python_api_script_undo_and_bode(self):
         editor = self.window

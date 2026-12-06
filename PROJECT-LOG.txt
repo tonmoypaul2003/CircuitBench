@@ -1368,3 +1368,14 @@ entries for substantive historical mistakes.
     with external Python removed from the launch environment passed.
     The root and versioned executables match.
     Delivery: local source commit and Windows build.
+
+2026-12-07 — Desktop v0.7.2 beta API commands and palette Python
+    Added the desktop API catalog with signatures and editable examples
+    to Ctrl+K. Added explicit Python-line execution and retained local
+    script execution there. The Commands tab accepts one registered
+    API call with literal arguments and displays execution output.
+    No CWB format or external Python requirement changes.
+    Verification: 115 tests, including palette dispatch, persistent
+    Python variables and API-only validation. Packaged Windows smoke
+    passed, and the root and versioned executable hashes match.
+    Delivery: local source commit and Windows build.

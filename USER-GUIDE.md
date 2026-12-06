@@ -27,21 +27,23 @@ In Simulation, the response display selector offers magnitude, phase, and decibe
 
 The Inspector always displays each symbol in its standard orientation. Press **Enter** in a reference, value, or inline source field to apply the edit. **Selection appearance** lets you set and reset text and symbol colors independently. Use **View → Show schematic minimap** to control whether the minimap appears when zoomed in.
 
-### Simulation commands
+### Simulation commands and Python
 
-Open **Simulation output → Commands** using **View → Open Commands** or **Ctrl+backtick**. **Ctrl+K** also finds the Commands tab, script runner, and editable command examples. Choose an example to insert it and press Enter when ready. **Up** and **Down** recall previous input. **Clear** clears console output, and **Run script…** runs a trusted local Python file in the same session.
+**Simulation output → Commands** accepts one CircuitBench API call at a time with literal arguments. Open it with **View → Open Commands** or **Ctrl+backtick**. **Examples** inserts a call, **Enter** runs it, and **Up** and **Down** recall previous input.
 
-The Windows executable bundles Python. The Commands tab initializes its console when first opened. The active schematic and `cb` API are available without setup, and common tasks have short commands.
-
-```python
+```text
 describe()
-parts()
+component.get("R1")
 set_value("R1", "2k")
-result = ac("10", "10k")
-bode(result, node="out")
+ac("10", "10k")
+bode(node="out")
 ```
 
-Use the component and node names in your schematic. `op()` runs an operating-point analysis, `plot()` shows the most recent scripted result, and `run()` starts the desktop simulation with progress, cancellation and run history. Direct scripting calls wait for completion. Python scripts run with the permissions of the desktop application.
+Use the component and node names in your schematic. `op()` runs an operating-point analysis, `plot()` shows the latest scripted result, and `run()` starts the desktop simulation with progress and cancellation.
+
+**Ctrl+K** lists the desktop API calls by name and signature. Select one to load its editable form in Commands. To run a Python line, type **>** followed by Python and press Enter. For example, enter `> result = ac("10", "10k")`, then `> print(result.voltage("out")[:3])`. Python variables persist across palette invocations. Search **Run Python script** in the palette to run a local `.py` file. Execution output appears in Commands.
+
+The Windows executable bundles Python. Python lines and script files run with the permissions of the desktop application. Direct simulation calls wait for completion.
 
 ## Desktop v0.7.1 beta
 
