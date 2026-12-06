@@ -1214,3 +1214,10 @@ entries for substantive historical mistakes.
     Verification: local links resolved, both editable packages installed,
     and the desktop launched offscreen. No runtime or file format changes.
     Delivery: local source commit.
+
+2026-12-06 — Desktop GitHub delivery
+    Pushed ten local commits through 508f5d7 to GitHub main. This includes
+    the v0.6.8 beta restyle, v0.7.0 beta engine split and verification,
+    and repository organization. Existing tags were already on GitHub.
+    The CircuitBench-Web checkout had no pending commits or tags to push.
+    Delivery: source pushed. No release assets were uploaded.
