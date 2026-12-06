@@ -1,8 +1,12 @@
 # CircuitBench user guide
 
-**Latest release · v0.5.3 beta**
+**Desktop source guide · v0.7.0 beta**
 
-[Download for Windows x64](https://github.com/tonmoypaul2003/CircuitBench/releases/download/v0.5.3-beta/CircuitBench.exe) · [Release notes](https://github.com/tonmoypaul2003/CircuitBench/releases/tag/v0.5.3-beta)
+[Published Windows releases](https://github.com/tonmoypaul2003/CircuitBench/releases) · [Contributor setup](CONTRIBUTING.md)
+
+## Desktop v0.7.0 beta
+
+The desktop and the standalone Python API share CB-Engine. Existing .cwb schematics open through the same desktop workflow. To validate or simulate a schematic from Python without Qt, see the [Python API guide](docs/architecture/PYTHON-API.md).
 
 ## Desktop v0.6.8 beta
 
@@ -234,7 +238,7 @@ The verification catalog comes from the [Qucs-S Diodes library at commit 941b4b2
 
 ## Build the Windows executable
 
-Use 64-bit Python 3.15 and install `requirements-build.txt`. Run `.\build-windows.ps1` from this folder to build `CircuitBench.exe`. The executable embeds the `runtime` directory and uses the native windowed bootloader. The [runtime notices](runtime/licenses/NOTICES.md) identify the embedded components. [PyInstaller usage](https://www.pyinstaller.org/en/stable/usage.html)
+Use a supported 64-bit Python installation. The current Windows build was verified with Python 3.12. Install `requirements-build.txt` before building. Run `.\build-windows.ps1` from this folder to build `CircuitBench.exe`. The executable embeds the `runtime` directory and uses the native windowed bootloader. The [runtime notices](runtime/licenses/NOTICES.md) identify the embedded components. [PyInstaller usage](https://www.pyinstaller.org/en/stable/usage.html)
 
 ## Desktop simulation studies
 

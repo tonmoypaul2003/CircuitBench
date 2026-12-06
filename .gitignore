@@ -7,3 +7,4 @@ __pycache__/
 /models/
 *.egg-info/
 /packages/cb-gui/build/
+/.venv/

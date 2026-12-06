@@ -1205,3 +1205,12 @@ entries for substantive historical mistakes.
     Verification: 92 tests, the pre-split matrix, source and packaged
     smoke checks passed. Root and versioned executables match.
     Delivery: local source and v0.7.0 beta Windows build.
+
+2026-12-06 — Desktop repository documentation
+    Refreshed the landing README for the desktop and Python engine, added
+    contributor setup and verification commands, and updated the user
+    guide for v0.7.0 beta source and the verified Python 3.12 build.
+    Added the documented local virtual environment to the ignore list.
+    Verification: local links resolved, both editable packages installed,
+    and the desktop launched offscreen. No runtime or file format changes.
+    Delivery: local source commit.
