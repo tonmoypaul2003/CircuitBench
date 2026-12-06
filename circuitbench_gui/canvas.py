@@ -5,6 +5,7 @@ from PyQt6.QtCore import QPointF, QRectF, Qt
 from PyQt6.QtGui import QPolygonF, QColor, QFontMetrics, QPainter, QPen, QPixmap
 from PyQt6.QtWidgets import QApplication, QLineEdit, QWidget
 
+from circuitbench.commands import add_wire
 from circuitbench.model import schematic_bounds, MODELED_SYMBOLS, Part, COMPONENT_SYMBOLS as SYMBOLS, connectivity, on_wire, part_parameters, symbol_geometry
 from .desktop_theme import desktop_colors
 from .device_symbols import draw_device
@@ -797,19 +798,14 @@ class Canvas(QWidget):
             editor.add_marker(point)
         elif editor.mode == "Wire":
             if self.begin is not None and self.begin != point:
-                bend = (point[0], self.begin[1])
                 editor.checkpoint()
-                editor.project.wires.extend((a, b) for a, b in
-                                            ((self.begin, bend), (bend, point)) if a != b)
+                add_wire(editor.project, self.begin, point)
                 editor.refresh()
                 self.begin = None
             else:
                 self.begin = point
         elif editor.mode == "Junction":
-            if point not in editor.project.junctions:
-                editor.checkpoint()
-                editor.project.junctions.append(point)
-                editor.refresh()
+            editor.add_context_junction(point)
         elif editor.mode != "Select":
             editor.place_part(point)
         else:

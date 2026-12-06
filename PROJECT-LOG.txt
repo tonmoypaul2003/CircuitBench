@@ -1164,3 +1164,13 @@ entries for substantive historical mistakes.
     wiring and undo/redo coverage.
     No runtime or file format changes. Retained the verified Windows build.
     Delivery: local verification and documentation.
+
+2026-12-06 — Desktop v0.7.0 beta schematic command boundary
+    Moved wiring, junction placement, selection deletion and connectivity-safe
+    transforms into CB-Engine. Existing CWB format and GUI undo checkpoints
+    are preserved. Added rollback coverage and compared desktop and headless
+    outputs from the same saved schematic through an integration test.
+    Verification: 92 offscreen tests, the pre-split numerical matrix, four
+    unchanged offscreen visual captures, isolated wheel checks and packaged
+    smoke all passed. Root and versioned Windows executables matched.
+    Delivery: local source, wheels and Windows build.

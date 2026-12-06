@@ -73,6 +73,38 @@ assert not any(key.partition('.')[0] in ('PyQt6', 'circuitbench_gui', 'handwritt
         self.assertEqual(project.markers[-1]["ref"], "R3")
         self.assertIn("R3 n_cwb1 out 2k", cb.netlist.generate(project))
 
+    def test_shared_wire_junction_and_removal_commands(self):
+        from circuitbench.commands import add_junction, add_wire, remove_selection
+
+        project = example()
+        first = len(project.wires)
+        self.assertEqual(add_wire(project, (50, 50), (52, 51)),
+                         [((50, 50), (52, 50)), ((52, 50), (52, 51))])
+        self.assertTrue(add_junction(project, (52, 50)))
+        self.assertFalse(add_junction(project, (52, 50)))
+        part_index = next(index for index, part in enumerate(project.parts) if part.ref == "R1")
+        project.markers.append({"kind": "I", "ref": "R1", "pin": 0, "power": True})
+        remove_selection(project, parts={part_index}, wires={first, first + 1},
+                         junctions={len(project.junctions) - 1})
+        self.assertEqual(len(project.wires), first)
+        self.assertNotIn((52, 50), project.junctions)
+        self.assertFalse(any(marker.get("ref") == "R1" for marker in project.markers))
+        with self.assertRaises(KeyError):
+            cb.component.get("R1", project)
+
+    def test_transform_that_merges_nets_restores_project(self):
+        from circuitbench.commands import transform_part
+        from circuitbench.model import Part, Project
+
+        project = Project()
+        first = Part("R1", "R", 0, 0, "1k")
+        project.parts = [first, Part("R2", "R", 10, 0, "1k")]
+        before = project.dump()
+        with self.assertRaisesRegex(ValueError, "would change electrical connectivity"):
+            transform_part(project, first, 10, 0, 0)
+        self.assertEqual(project.dump(), before)
+        self.assertIs(project.parts[0], first)
+
     @unittest.skipUnless(SOLVER, "ngspice executable unavailable")
     def test_plan_and_design_trials_share_run_lifecycle(self):
         from circuitbench.analysis import run_plan

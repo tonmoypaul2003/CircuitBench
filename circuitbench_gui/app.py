@@ -31,7 +31,7 @@ from circuitbench.spice_library import MODEL_PORTS, read_library
 from .subcircuit_designer import SubcircuitDesigner
 from circuitbench import EngineSession
 from circuitbench.circuit import load as load_project
-from circuitbench.commands import edit_part, restore_snapshot, routed_move
+from circuitbench.commands import add_junction, edit_part, remove_selection, restore_snapshot, routed_move, transform_part
 from circuitbench.simulation import discover_solver, prepare
 from .simulation_worker import SimulationWorker
 
@@ -1489,9 +1489,10 @@ class Editor(QMainWindow):
         self.add_marker(point)
 
     def add_context_junction(self, point):
-        self.checkpoint()
-        self.project.junctions.append(point)
-        self.refresh()
+        if point not in self.project.junctions:
+            self.checkpoint()
+            add_junction(self.project, point)
+            self.refresh()
 
     def select_box(self, start, end, extend=False):
         def inside(point):
@@ -1759,27 +1760,9 @@ class Editor(QMainWindow):
         if not part:
             return
         snapshot = self.project.dump()
-        old_nodes = connectivity(self.project)
-        terminals = [p for p in self.project.parts if p.kind != "N"]
-        before = [old_nodes[pin] for p in terminals for pin in p.pins()]
-        previous = part.pins()
-        part.x, part.y, part.rotation = x, y, rotation
-        for old, new in zip(previous, part.pins()):
-            if old == new or not any(on_wire(old, wire) for wire in self.project.wires):
-                continue
-            bend = (new[0], old[1])
-            self.project.wires.extend((a, b) for a, b in ((old, bend), (bend, new)) if a != b)
         try:
-            new_nodes = connectivity(self.project)
-            after = [new_nodes[pin] for p in terminals for pin in p.pins()]
-            pairs = set(zip(before, after))
-            if (len(pairs) != len(set(before)) or len(pairs) != len(set(after))
-                    or any((a == "0") != (b == "0") for a, b in pairs)):
-                raise ValueError("This move would change electrical connectivity. Edit the wires first.")
-        except ValueError as error:
-            index = self.project.parts.index(part)
-            self.project = Project.load(snapshot)
-            self.select(self.project.parts[index])
+            transform_part(self.project, part, x, y, rotation)
+        except (KeyError, ValueError) as error:
             self.error(str(error))
             return
         self.undo_stack.append(snapshot)
@@ -1957,16 +1940,8 @@ class Editor(QMainWindow):
             return
         if self.selected_parts or self.selected_wires or self.selected_junctions or self.selected_markers:
             self.checkpoint()
-            refs = {self.project.parts[index].ref.upper() for index in self.selected_parts}
-            self.project.instance_variables = {ref:value for ref,value in self.project.instance_variables.items()
-                                               if ref.upper() not in refs}
-            self.project.markers = [marker for index, marker in enumerate(self.project.markers)
-                                    if index not in self.selected_markers
-                                    and (marker["kind"] != "I" or marker["ref"].upper() not in refs)]
-            for name, selected in (("parts", self.selected_parts), ("wires", self.selected_wires),
-                                   ("junctions", self.selected_junctions)):
-                setattr(self.project, name, [item for index, item in enumerate(getattr(self.project, name))
-                                             if index not in selected])
+            remove_selection(self.project, parts=self.selected_parts, wires=self.selected_wires,
+                             junctions=self.selected_junctions, markers=self.selected_markers)
             self.select(None)
             self.refresh()
 

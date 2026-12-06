@@ -829,6 +829,7 @@ class GuiTests(unittest.TestCase):
     def test_open_edit_save_reopen_and_plot(self):
         from unittest.mock import patch
 
+        import circuitbench as cb
         from circuitbench.circuit import load
 
         editor = self.window
@@ -836,6 +837,7 @@ class GuiTests(unittest.TestCase):
         project = example()
         project.active = "AC sweep"
         project.analysis_plan = {"enabled": [project.active]}
+        project.run_measurements = [["at_1k", "Value at X", "v(out)", "1k", ""]]
         with tempfile.TemporaryDirectory(dir=".") as directory:
             folder = Path(directory).resolve()
             original = folder / "divider.cwb"
@@ -854,6 +856,10 @@ class GuiTests(unittest.TestCase):
             self.assertEqual(load(saved).dump(), editor.project.dump())
             with patch("app.QFileDialog.getOpenFileName", return_value=(str(saved), "")):
                 editor.open_project()
+            session = cb.EngineSession(backend=cb.NgspiceBackend(SOLVER))
+            restored = cb.circuit.construct(saved, session=session)
+            headless = session.simulate()
+            self.assertTrue(cb.circuit.validate(restored).valid)
             editor.run()
             for _ in range(100):
                 if editor.process is None:
@@ -866,7 +872,9 @@ class GuiTests(unittest.TestCase):
             column = page.plot.names.index("v(out)")
             self.assertGreater(len(page.plot.rows), 1)
             self.assertAlmostEqual(page.plot.rows[0][column].real, .75, places=9)
-            self.assertEqual(page.plot.rows, editor.engine.latest.plot.rows)
+            self.assertEqual(page.plot.rows, headless.plot.rows)
+            self.assertEqual(page.plot.names, headless.plot.names)
+            self.assertEqual(page.measurement_results, headless.metadata["measurements"])
 
     def test_component_list_selects_and_reveals_component(self):
         editor = self.window

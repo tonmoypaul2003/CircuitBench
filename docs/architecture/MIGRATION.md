@@ -74,3 +74,13 @@ All 2,967 vector samples matched component-wise in real and imaginary parts at a
 The offscreen suite passed 90 tests. The added desktop workflow opened an existing CWB file, edited its resistor, saved a new CWB, reopened it and displayed the expected 0.75 V AC response. Existing wiring, move, undo/redo and study cancellation checks passed. The four pixel-identical light and dark captures remain the visual evidence for this source state because this pass changed only tests and documentation.
 
 The matrix covers the listed fixtures and the bundled Windows solver. Noise, distortion, Fourier, pole-zero, sensitivity, transfer function, additional devices and solver versions are outside this pre-split comparison. Existing suite and smoke coverage for those features remains in place. Native-window appearance and interactive theme exploration are outside the offscreen check.
+
+## Acceptance workflow
+
+The desktop open/edit/save/reopen integration test now loads the same saved schematic into an independent EngineSession. It compares the desktop waveform names and every plotted value with the headless result, and checks that both routes expose the same named measurement. This fixture is generated from the built-in divider and does not depend on an external band-pass file. The earlier workspace band-pass comparison still provides evidence for a real saved design.
+
+The circuit command boundary now includes orthogonal wiring, junction placement, deletion with electrical metadata cleanup, and single-part transforms that roll back if connectivity changes. Component placement already calls Project.add. Model and subcircuit parsers are shared, while import dialogs and placement workflows still coordinate their edits in CB-GUI. Run notifications cross the worker boundary. General project and edit subscriptions are outside the implemented event interface.
+
+Existing schematics use .cwb. The loader does not key off the extension, but no separate historical .cbs schema or fixture is present in this repository. Compatibility with a distinct .cbs format is unverified.
+
+The current command-boundary change passed 92 offscreen tests, including rollback of a transform that would merge nets. The d36f965 comparison passed again, and the earlier four visual states were reproduced pixel for pixel. Both new wheels installed locally and passed their isolated engine and offscreen desktop checks. The rebuilt executable passed the packaged smoke test and matched the SHA-256 of the root copy.
