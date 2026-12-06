@@ -1240,3 +1240,11 @@ entries for substantive historical mistakes.
     verification, isolated Windows replacement, and frozen smoke passed.
     The root and versioned executables match. Delivery: local executable
     build and source commit. Existing GitHub release asset retained.
+
+2026-12-06 — Desktop v0.7.0 beta updater publication
+    Replaced the executable on the existing v0.7.0 beta release with
+    the updater-enabled build from 26d48dd. The tag and version remain.
+    Verified one executable asset and a matching GitHub SHA-256 digest.
+    The release remains Latest. Existing users download this build once
+    to enable automatic installation of newer versions.
+    Delivery: published at https://github.com/tonmoypaul2003/CircuitBench/releases/tag/v0.7.0-beta
