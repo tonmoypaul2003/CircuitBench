@@ -21,8 +21,8 @@ ABS_TOL = 1e-12
 REL_TOL = 1e-9
 
 
-def cases():
-    from circuit import Part, example
+def cases(model):
+    Part, example = model.Part, model.example
 
     divider = example()
     divider.run_measurements = [["bias", "Mean", "v(out)", "", "", "4.9", "5.1"]]
@@ -48,23 +48,23 @@ def cases():
 
 
 def circuit_data(solver, baseline):
-    from circuit import connectivity, netlist
-    from results import analysis_deck, named_measurements
-
     if baseline:
+        import circuit as model
+        import results as waveforms
         from studies import simulate
     else:
         import circuitbench as cb
+        from circuitbench import model, waveforms
         engine = cb.EngineSession(backend=cb.NgspiceBackend(solver))
         from circuitbench.simulation import prepare
 
     data = {}
-    for name, project in cases().items():
+    for name, project in cases(model).items():
         if baseline:
             plot = simulate(SimpleNamespace(solver=solver), project)
-            measurements = named_measurements(plot, project.run_measurements)
-            deck = netlist(project)
-            solver_deck = analysis_deck(deck, project.profiles[project.active])
+            measurements = waveforms.named_measurements(plot, project.run_measurements)
+            deck = model.netlist(project)
+            solver_deck = waveforms.analysis_deck(deck, project.profiles[project.active])
         else:
             result = engine.simulate(project)
             plot = result.plot
@@ -74,7 +74,7 @@ def circuit_data(solver, baseline):
         data[name] = {
             "netlist": deck.splitlines(),
             "solver deck": solver_deck.splitlines(),
-            "nodes": sorted(connectivity(project).items()),
+            "nodes": sorted(model.connectivity(project).items()),
             "plot": [plot.title, plot.names, plot.units],
             "samples": [[(value.real, value.imag) for value in row] for row in plot.rows],
             "measurements": measurements,
@@ -83,10 +83,16 @@ def circuit_data(solver, baseline):
 
 
 def study_data(solver, baseline, scratch):
-    from app import QApplication, Editor
-    from circuit import example
-    from desktop04 import history_root
-    import design_studies
+    if baseline:
+        from app import QApplication, Editor
+        from circuit import example
+        from desktop04 import history_root
+        import design_studies
+    else:
+        from circuitbench.model import example
+        from circuitbench_gui import design_studies
+        from circuitbench_gui.app import QApplication, Editor
+        from circuitbench_gui.desktop04 import history_root
 
     application = QApplication([])
     editor = Editor()

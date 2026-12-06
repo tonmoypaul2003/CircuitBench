@@ -9,7 +9,7 @@ import traceback
 
 from PyQt6.QtCore import QEventLoop, QTimer
 
-from circuit import Profile, Project, example, netlist
+from circuitbench.model import Profile, Project, example, netlist
 
 
 def run_profile(window, application, folder, profile):
@@ -75,7 +75,7 @@ def verify(application, window, report):
     try:
         if not window.solver or Path(window.solver).name != "ngspice_con.exe":
             raise RuntimeError("The bundled ngspice was not selected")
-        payload = Path(__file__).resolve().parent / "runtime"
+        payload = Path(__file__).resolve().parent.parent / "runtime"
         if not Path(window.solver).resolve().is_relative_to(payload):
             raise RuntimeError("The solver was resolved outside the application payload")
         if application.windowIcon().isNull() or window.canvas.grab().isNull():

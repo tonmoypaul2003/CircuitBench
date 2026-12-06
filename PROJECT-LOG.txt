@@ -1196,3 +1196,12 @@ entries for substantive historical mistakes.
     entry points, and the existing executable locations are preserved.
     Verification: 92 offscreen tests and the pre-split numerical matrix passed.
     No runtime or schematic format changes. Delivery: local source commit.
+
+2026-12-06 — Desktop Python layout
+    Moved 20 legacy import aliases into compat/ and the packaged smoke
+    test into circuitbench_gui/. app.py remains the root launcher.
+    Current code and tests import the packages directly. Old source
+    scripts that use flat module names can add compat/ to PYTHONPATH.
+    Verification: 92 tests, the pre-split matrix, source and packaged
+    smoke checks passed. Root and versioned executables match.
+    Delivery: local source and v0.7.0 beta Windows build.

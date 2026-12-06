@@ -2682,7 +2682,7 @@ def main():
     window = Editor()
     window.show()
     if smoke_test:
-        from smoke_test import verify
+        from .smoke_test import verify
 
         return verify(application, window, Path(sys.argv[2]))
     return application.exec()

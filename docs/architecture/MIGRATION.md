@@ -23,7 +23,7 @@ flowchart LR
 | Remaining desktop modules | circuitbench_gui/ | Widgets, interaction and resources |
 | handwritten/ | handwritten/ | Optional recognition, bound to the canonical model |
 
-Legacy root imports resolve to the relocated modules. Existing CWB loading and serialization use the same schema and validation as before. No separate CBS format or fixture was found. Existing projects and saved desktop settings do not need migration.
+Legacy flat imports resolve to the relocated modules when compat/ is on PYTHONPATH. Current tests and application code import the packages directly. Existing CWB loading and serialization use the same schema and validation as before. No separate CBS format or fixture was found. Existing projects and saved desktop settings do not need migration.
 
 ## State and execution
 

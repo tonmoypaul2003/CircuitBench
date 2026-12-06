@@ -3,7 +3,7 @@ from pathlib import Path
 import tempfile
 import unittest
 from tests.test_workbench import QUCS_REFERENCE, SOLVER, STARTER_ROOT
-from results import Plot
+from circuitbench.waveforms import Plot
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
@@ -12,7 +12,7 @@ try:
     from PyQt6.QtGui import QColor, QImage
     from PyQt6.QtTest import QTest
     from PyQt6.QtWidgets import QCheckBox, QComboBox, QSpinBox
-    from app import QApplication, Editor, example
+    from circuitbench_gui.app import QApplication, Editor, example
 except ModuleNotFoundError as error:
     if error.name != "PyQt6":
         raise
@@ -38,7 +38,7 @@ class GuiTests(unittest.TestCase):
 
     def test_annotation_is_created_and_edited_in_place(self):
         from PyQt6.QtCore import QPointF
-        from analysis_setup import annotation
+        from circuitbench_gui.analysis_setup import annotation
         editor = self.window
         editor.show()
         editor.activateWindow()
@@ -126,7 +126,7 @@ class GuiTests(unittest.TestCase):
     def test_study_forms_select_temperature_without_code(self):
         from unittest.mock import patch
         from PyQt6.QtWidgets import QDialog, QDialogButtonBox, QLineEdit, QPlainTextEdit
-        from design_studies import trial_setup
+        from circuitbench_gui.design_studies import trial_setup
 
         self.window.project = example()
         defaults = {"target":"R1","min":"1k","max":"3k","count":21,"signal":"v(out)",
@@ -175,8 +175,8 @@ class GuiTests(unittest.TestCase):
 
     def test_study_layout_roundtrip_and_report(self):
         from unittest.mock import patch
-        from circuit import Project
-        from studies import save_layout, report
+        from circuitbench.model import Project
+        from circuitbench_gui.studies import save_layout, report
         editor = self.window
         editor.project = example()
         editor.project.active = "Transient"
@@ -197,18 +197,18 @@ class GuiTests(unittest.TestCase):
         self.assertEqual(restored.tiles.currentIndex(), 1)
         with tempfile.TemporaryDirectory() as folder:
             pdf = Path(folder) / "report.pdf"
-            with patch("studies.report_selection",return_value=({"Schematic and settings"},[restored])), patch("studies.QFileDialog.getSaveFileName", return_value=(str(pdf), "")):
+            with patch("circuitbench_gui.studies.report_selection",return_value=({"Schematic and settings"},[restored])), patch("circuitbench_gui.studies.QFileDialog.getSaveFileName", return_value=(str(pdf), "")):
                 report(editor)
             self.assertTrue(pdf.read_bytes().startswith(b"%PDF"))
 
     def test_transient_power_and_spectrum(self):
         import math
         from unittest.mock import patch
-        from studies import measurements, transient_power
+        from circuitbench_gui.studies import measurements, transient_power
         editor = self.window
         editor.project = example()
         editor.project.active = "Transient"
-        with patch("studies.choose", return_value="R1"), patch("studies.prompt", side_effect=lambda *a: a[-1]):
+        with patch("circuitbench_gui.studies.choose", return_value="R1"), patch("circuitbench_gui.studies.prompt", side_effect=lambda *a: a[-1]):
             transient_power(editor)
         power = editor.plot_pages.currentWidget()
         self.assertAlmostEqual(power.plot.rows[-1][1], .025)
@@ -216,7 +216,7 @@ class GuiTests(unittest.TestCase):
         rows = [[i/1024, math.sin(2*math.pi*32*i/1024) + .1*math.sin(2*math.pi*64*i/1024)]
                 for i in range(1025)]
         editor.add_plot_page(Plot("Transient", ["time", "out"], ["time", "voltage"], rows), None)
-        with patch("studies.choose", return_value="out"), patch("studies.prompt", return_value="0,1"):
+        with patch("circuitbench_gui.studies.choose", return_value="out"), patch("circuitbench_gui.studies.prompt", return_value="0,1"):
             measurements(editor, True)
         spectrum = editor.plot_pages.currentWidget()
         self.assertAlmostEqual(spectrum.plot.rows[32][1], 1)
@@ -224,8 +224,8 @@ class GuiTests(unittest.TestCase):
 
     def test_parameter_sweep_preserves_project(self):
         import time
-        from circuit import Profile
-        from results import load_plot
+        from circuitbench.model import Profile
+        from circuitbench.waveforms import load_plot
         editor = self.window
         editor.project = example()
         editor.project.profiles["DC sweep"] = Profile("DC")
@@ -264,7 +264,7 @@ class GuiTests(unittest.TestCase):
         self.assertEqual(editor.plot_pages.count(),1)
         self.assertEqual(page.plot.names.count("level"),1)
         sub = page.subplots[0]
-        with patch("plotting.QInputDialog.getItem",side_effect=[("v(out)",True),("level",True)]), patch("plotting.QInputDialog.getInt",return_value=(2,True)), patch("PyQt6.QtWidgets.QMessageBox.information"):
+        with patch("circuitbench_gui.plotting.QInputDialog.getItem",side_effect=[("v(out)",True),("level",True)]), patch("circuitbench_gui.plotting.QInputDialog.getInt",return_value=(2,True)), patch("PyQt6.QtWidgets.QMessageBox.information"):
             sub.intersections()
         self.assertEqual([p[1] for p in sub.wave.pins],[.5,1.5])
         sub.wave.grab()
@@ -309,7 +309,7 @@ class GuiTests(unittest.TestCase):
     def test_parametric_setup_uses_range_if_value_list_is_empty(self):
         from unittest.mock import patch
         from PyQt6.QtWidgets import QDialog, QLineEdit
-        from analysis_setup import setup
+        from circuitbench_gui.analysis_setup import setup
 
         self.window.project = example()
         def configure(dialog):
@@ -357,7 +357,7 @@ class GuiTests(unittest.TestCase):
     def test_measurement_pin_cap_prioritizes_selected_minimum(self):
         from unittest.mock import patch
         from PyQt6.QtWidgets import QMessageBox
-        from studies import measurements
+        from circuitbench_gui.studies import measurements
 
         editor = self.window
         page = editor.add_plot_page(
@@ -370,17 +370,17 @@ class GuiTests(unittest.TestCase):
                 check.setChecked(check.text() == "Minimum")
             return 1
 
-        with patch("studies.choose", return_value="v(out)"), patch("studies.prompt", return_value="1,3"), \
-                patch("studies.QDialog.exec", select_minimum), \
-                patch("studies.QMessageBox.question", return_value=QMessageBox.StandardButton.Yes), \
-                patch("studies.QInputDialog.getInt", return_value=(1, True)):
+        with patch("circuitbench_gui.studies.choose", return_value="v(out)"), patch("circuitbench_gui.studies.prompt", return_value="1,3"), \
+                patch("circuitbench_gui.studies.QDialog.exec", select_minimum), \
+                patch("circuitbench_gui.studies.QMessageBox.question", return_value=QMessageBox.StandardButton.Yes), \
+                patch("circuitbench_gui.studies.QInputDialog.getInt", return_value=(1, True)):
             measurements(editor)
         self.assertEqual(page.wave.pins, [(1, 2, "Minimum")])
 
     def test_waveform_rms_only_pins_first_crossing(self):
         from unittest.mock import patch
         from PyQt6.QtWidgets import QMessageBox
-        from studies import measurements
+        from circuitbench_gui.studies import measurements
 
         editor = self.window
         page = editor.add_plot_page(Plot("AC",["frequency","i(l1)"],["frequency","current"],
@@ -392,13 +392,13 @@ class GuiTests(unittest.TestCase):
                 check.setChecked(check.text()=="RMS")
             return 1
 
-        with (patch("studies.choose",return_value="i(l1)"),patch("studies.prompt",return_value="1,100"),
-              patch("studies.QDialog.exec",select_rms),
-              patch("studies.QMessageBox.question",return_value=QMessageBox.StandardButton.Yes),
-              patch("studies.QInputDialog.getInt",return_value=(1,True))):
+        with (patch("circuitbench_gui.studies.choose",return_value="i(l1)"),patch("circuitbench_gui.studies.prompt",return_value="1,100"),
+              patch("circuitbench_gui.studies.QDialog.exec",select_rms),
+              patch("circuitbench_gui.studies.QMessageBox.question",return_value=QMessageBox.StandardButton.Yes),
+              patch("circuitbench_gui.studies.QInputDialog.getInt",return_value=(1,True))):
             measurements(editor)
         self.assertEqual([name for _,_,name in page.wave.pins],["RMS"])
-        from plot_math import evaluate
+        from circuitbench.plot_math import evaluate
         reading = evaluate("RMS(i(l1))",page.plot)[0].real
         self.assertAlmostEqual(page.wave.pins[0][1],reading/2)
         self.assertFalse(page.wave.pin_levels)
@@ -407,7 +407,7 @@ class GuiTests(unittest.TestCase):
     def test_waveform_transient_cycle_measurements_offer_valid_edges(self):
         from unittest.mock import patch
         from PyQt6.QtWidgets import QMessageBox
-        from studies import measurements
+        from circuitbench_gui.studies import measurements
 
         editor = self.window
         page = editor.add_plot_page(Plot("Transient",["time","v(out)"],["time","voltage"],
@@ -421,9 +421,9 @@ class GuiTests(unittest.TestCase):
                 check.setChecked(check.text() in expected)
             return 1
 
-        with (patch("studies.choose",return_value="v(out)"),patch("studies.prompt",return_value="0,4"),
-              patch("studies.QDialog.exec",select_cycle),
-              patch("studies.QMessageBox.question",return_value=QMessageBox.StandardButton.No)):
+        with (patch("circuitbench_gui.studies.choose",return_value="v(out)"),patch("circuitbench_gui.studies.prompt",return_value="0,4"),
+              patch("circuitbench_gui.studies.QDialog.exec",select_cycle),
+              patch("circuitbench_gui.studies.QMessageBox.question",return_value=QMessageBox.StandardButton.No)):
             measurements(editor)
         self.assertIn("Period (s): 2",page.message.text())
         self.assertIn("Frequency (Hz): 0.5",page.message.text())
@@ -432,7 +432,7 @@ class GuiTests(unittest.TestCase):
     def test_waveform_measurements_integrate_visible_segments_only(self):
         from unittest.mock import patch
         from PyQt6.QtWidgets import QMessageBox
-        from studies import measurements
+        from circuitbench_gui.studies import measurements
 
         editor = self.window
         page = editor.add_plot_page(
@@ -440,9 +440,9 @@ class GuiTests(unittest.TestCase):
                  [[0, 0], [1, 10], [2, 0]]), None, [1])
         page.subplots[0].set_axis_limits((0, 2), (0, 2))
         editor.open_plots()
-        with patch("studies.choose", return_value="v(out)"), patch("studies.prompt", return_value="0,2"), \
-                patch("studies.QDialog.exec", return_value=1), \
-                patch("studies.QMessageBox.question", return_value=QMessageBox.StandardButton.No):
+        with patch("circuitbench_gui.studies.choose", return_value="v(out)"), patch("circuitbench_gui.studies.prompt", return_value="0,2"), \
+                patch("circuitbench_gui.studies.QDialog.exec", return_value=1), \
+                patch("circuitbench_gui.studies.QMessageBox.question", return_value=QMessageBox.StandardButton.No):
             measurements(editor)
         self.assertIn("Maximum: 2, Mean: 1, RMS: 5.773503", page.message.text())
         self.assertFalse(page.wave.pins)
@@ -491,8 +491,8 @@ class GuiTests(unittest.TestCase):
         from pathlib import Path
         from tempfile import TemporaryDirectory
         from unittest.mock import patch
-        from design_studies import run_trials,trial_values
-        from desktop04 import history_root
+        from circuitbench_gui.design_studies import run_trials,trial_values
+        from circuitbench_gui.desktop04 import history_root
 
         editor = self.window
         editor.project = example()
@@ -500,7 +500,7 @@ class GuiTests(unittest.TestCase):
                         seed=13,distribution="uniform",pass_min="2",pass_max="6")
         with TemporaryDirectory(dir=".") as directory:
             editor.path = Path(directory).resolve()/"study.cwb"
-            with patch("design_studies.trial_setup",return_value=settings):
+            with patch("circuitbench_gui.design_studies.trial_setup",return_value=settings):
                 run_trials(editor,"Monte Carlo")
                 run_trials(editor,"Optimization")
             records = {record["mode"]:record for record in (
@@ -520,8 +520,8 @@ class GuiTests(unittest.TestCase):
 
         from PyQt6.QtWidgets import QProgressDialog, QPushButton
         from circuitbench.simulation import NgspiceBackend, SimulationCancelled
-        from design_studies import run_trials
-        from desktop04 import history_root
+        from circuitbench_gui.design_studies import run_trials
+        from circuitbench_gui.desktop04 import history_root
 
         editor = self.window
         editor.project = example()
@@ -554,7 +554,7 @@ class GuiTests(unittest.TestCase):
             editor.path = Path(directory).resolve() / "cancelled-study.cwb"
             try:
                 timer.start(10)
-                with patch("design_studies.trial_setup", return_value=settings), patch(
+                with patch("circuitbench_gui.design_studies.trial_setup", return_value=settings), patch(
                         "circuitbench_gui.simulation_worker.NgspiceBackend", SlowSecondTrial):
                     run_trials(editor, "Optimization")
             finally:
@@ -570,7 +570,7 @@ class GuiTests(unittest.TestCase):
     def test_live_tuning_previews_without_editing_until_applied(self):
         from unittest.mock import patch
         from PyQt6.QtWidgets import QDialog, QLabel, QSlider
-        from design_studies import tune
+        from circuitbench_gui.design_studies import tune
 
         window = self.window
         window.solver = str(SOLVER)
@@ -600,8 +600,8 @@ class GuiTests(unittest.TestCase):
             return original_exec(dialog)
 
         original_exec = QDialog.exec
-        with (patch("design_studies.QInputDialog.getItem", return_value=("R2", True)),
-              patch("design_studies.QInputDialog.getText", return_value=("1k, 3k", True))):
+        with (patch("circuitbench_gui.design_studies.QInputDialog.getItem", return_value=("R2", True)),
+              patch("circuitbench_gui.design_studies.QInputDialog.getText", return_value=("1k, 3k", True))):
             for accept in (False, True):
                 with patch.object(QDialog, "exec", lambda dialog: interact(dialog, accept)):
                     tune(window)
@@ -618,8 +618,8 @@ class GuiTests(unittest.TestCase):
         sub = page.subplots[0]
         sub.set_axis_limits((1,4),(0,2))
         sub.wave.grab()
-        with patch("plotting.QInputDialog.getItem",side_effect=[("v(out)",True),("level",True)]), \
-                patch("plotting.QInputDialog.getInt",return_value=(1,True)), \
+        with patch("circuitbench_gui.plotting.QInputDialog.getItem",side_effect=[("v(out)",True),("level",True)]), \
+                patch("circuitbench_gui.plotting.QInputDialog.getInt",return_value=(1,True)), \
                 patch("PyQt6.QtWidgets.QMessageBox.information"):
             sub.intersections()
         self.assertEqual([pin[1] for pin in sub.wave.pins],[1.5])
@@ -629,7 +629,7 @@ class GuiTests(unittest.TestCase):
     def test_source_visibility_is_saved_without_changing_netlist(self):
         from unittest.mock import patch
         from PyQt6.QtWidgets import QDialog, QDialogButtonBox
-        from circuit import Project, netlist
+        from circuitbench.model import Project, netlist
 
         editor = self.window
         editor.project = example()
@@ -662,7 +662,7 @@ class GuiTests(unittest.TestCase):
     def test_model_parameter_visibility_is_per_part(self):
         from unittest.mock import patch
         from PyQt6.QtWidgets import QDialog
-        from circuit import Project
+        from circuitbench.model import Project
 
         editor = self.window
         editor.project.add("D",(1,1))
@@ -685,7 +685,7 @@ class GuiTests(unittest.TestCase):
         self.assertNotIn("hidden_parameters",other.label_style)
 
     def test_schematic_label_drag_preserves_connections(self):
-        from circuit import Project, netlist
+        from circuitbench.model import Project, netlist
         self.window.project = example()
         self.window.project.markers = [{"kind":"V","points":[[5,-2]]}]
         self.window.refresh()
@@ -733,7 +733,7 @@ class GuiTests(unittest.TestCase):
         self.assertNotIn("OP07", self.window.project.subcircuits)
 
     def test_reusable_cwb_import_and_symbol(self):
-        from subcircuit_designer import SubcircuitDesigner
+        from circuitbench_gui.subcircuit_designer import SubcircuitDesigner
 
         source = example()
         source.subcircuit_design = {"name": "DEMO_BLOCK", "ports": [
@@ -843,18 +843,18 @@ class GuiTests(unittest.TestCase):
             original = folder / "divider.cwb"
             saved = folder / "edited.cwb"
             project.save(original)
-            with patch("app.QFileDialog.getOpenFileName", return_value=(str(original), "")):
+            with patch("circuitbench_gui.app.QFileDialog.getOpenFileName", return_value=(str(original), "")):
                 editor.open_project()
             self.assertEqual(editor.path, original)
             editor.select(next(part for part in editor.project.parts if part.ref == "R2"))
             editor.value.setText("3k")
             editor.apply.click()
-            with patch("app.QFileDialog.getSaveFileName", return_value=(str(saved.with_suffix("")), "")):
+            with patch("circuitbench_gui.app.QFileDialog.getSaveFileName", return_value=(str(saved.with_suffix("")), "")):
                 self.assertTrue(editor.save(save_as=True))
             self.assertEqual(editor.path, saved)
             self.assertEqual(load(original).dump(), project.dump())
             self.assertEqual(load(saved).dump(), editor.project.dump())
-            with patch("app.QFileDialog.getOpenFileName", return_value=(str(saved), "")):
+            with patch("circuitbench_gui.app.QFileDialog.getOpenFileName", return_value=(str(saved), "")):
                 editor.open_project()
             session = cb.EngineSession(backend=cb.NgspiceBackend(SOLVER))
             restored = cb.circuit.construct(saved, session=session)
@@ -894,7 +894,7 @@ class GuiTests(unittest.TestCase):
     def test_measurement_dialog_prefills_vector_and_analysis_interval(self):
         from unittest.mock import patch
         from PyQt6.QtWidgets import QDialog, QDialogButtonBox, QPushButton, QTableWidget
-        from design_studies import edit_run_measurements
+        from circuitbench_gui.design_studies import edit_run_measurements
 
         editor = self.window
         editor.project = example()
@@ -916,7 +916,7 @@ class GuiTests(unittest.TestCase):
     def test_simulation_options_offer_nodes_and_disable_irrelevant_fields(self):
         from unittest.mock import patch
         from PyQt6.QtWidgets import QDialog, QDialogButtonBox, QTableWidget
-        from design_studies import edit_options
+        from circuitbench_gui.design_studies import edit_options
 
         editor = self.window
         editor.project = example()
@@ -938,8 +938,8 @@ class GuiTests(unittest.TestCase):
     @unittest.skipUnless(SOLVER, "Bundled ngspice is required")
     def test_fourier_harmonics_use_a_table_and_diagnostics_are_copyable(self):
         from PyQt6.QtWidgets import QTableWidget
-        from circuit import Profile
-        from smoke_test import run_profile
+        from circuitbench.model import Profile
+        from circuitbench_gui.smoke_test import run_profile
         editor = self.window
         editor.solver = str(SOLVER)
         editor.project = example()

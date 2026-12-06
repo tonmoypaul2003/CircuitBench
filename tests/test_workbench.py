@@ -7,11 +7,11 @@ import subprocess
 import tempfile
 import unittest
 
-from circuit import Part, Profile, Project, connectivity, example, netlist, number, source_value
-from results import Plot, analysis_deck, load_plot, named_measurements
-from plot_math import evaluate, level_crossings
-from qucs_library import import_diodes
-from spice_library import read_library, read_subcircuits
+from circuitbench.model import Part, Profile, Project, connectivity, example, netlist, number, source_value
+from circuitbench.waveforms import Plot, analysis_deck, load_plot, named_measurements
+from circuitbench.plot_math import evaluate, level_crossings
+from circuitbench.qucs_library import import_diodes
+from circuitbench.spice_library import read_library, read_subcircuits
 
 
 class CircuitTests(unittest.TestCase):
@@ -416,8 +416,8 @@ class ElectricalTests(unittest.TestCase):
             self.assertAlmostEqual(plot.rows[0][plot.names.index("v(out)")].real, expected, delta=.001)
 
     def test_rc_subcircuit_with_four_named_pins_and_common_return(self):
-        from circuit import reusable_subcircuit
-        from results import bias_deck
+        from circuitbench.model import reusable_subcircuit
+        from circuitbench.waveforms import bias_deck
 
         rc = Project()
         rc.parts = [Part("R1", "R", 0, 0, "1k"), Part("C1", "C", 0, 6, "1u")]
@@ -446,7 +446,7 @@ class ElectricalTests(unittest.TestCase):
         self.assertAlmostEqual(plot.rows[0][plot.names.index("v(output+)")].real, 5)
 
     def test_nested_reusable_schematic_with_explicit_return(self):
-        from circuit import reusable_subcircuit
+        from circuitbench.model import reusable_subcircuit
 
         divider = Project()
         divider.parts = [Part("R1", "R", 0, 0, "1k"), Part("R2", "R", 0, 6, "1k")]
