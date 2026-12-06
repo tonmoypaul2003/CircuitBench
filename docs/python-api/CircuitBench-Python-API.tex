@@ -114,7 +114,7 @@ bode(result, node="out")
 print(cb.results.latest().plot.title)
 \end{verbatim}
 
-\textbf{Output paths.} The desktop \api{run()} helper uses the normal saved-run workflow. \api{cb.simulate()} and headless batches use temporary solver workspaces. Export CSV or save the project explicitly to retain those files.
+\textbf{Output paths.} The desktop \api{run()} helper runs the complete Analysis Setup plan. Desktop \api{cb.simulate()} saves a run, fills Results, and opens waveforms for sweeps. Without an explicit analysis, it uses the active enabled profile or the first enabled profile. Headless calls use temporary solver workspaces; export CSV to keep the data.
 
 \newpage
 \pageheader{Headless workflows and sessions}\label{sec:headless}

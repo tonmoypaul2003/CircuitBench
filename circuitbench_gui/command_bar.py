@@ -1,6 +1,7 @@
 """Interactive native Python commands for the active schematic."""
 
 import code
+import sys
 from inspect import signature
 from contextlib import redirect_stdout, redirect_stderr
 from io import StringIO
@@ -55,11 +56,30 @@ def command_catalog():
         yield f"cb.{name}", f"{signature(function)} · {template}", template
 
 
+class DesktopScriptSession(cb.EngineSession):
+    def __init__(self, editor):
+        super().__init__(editor.project)
+        self.editor = editor
+
+    def simulate(self, circuit=None, *, analysis=None, **options):
+        if circuit is None and analysis is None:
+            project = self.require_project()
+            enabled = project.analysis_plan.get("enabled", [project.active])
+            if enabled and project.active not in enabled:
+                analysis = enabled[0]
+            elif not enabled and project.analysis_plan.get("parametric"):
+                analysis = project.analysis_plan["profile"]
+        return super().simulate(circuit, analysis=analysis, **options)
+
+    def _run_snapshot(self, snapshot, backend, **options):
+        return self.editor.run_scripted_analysis(snapshot, backend, **options)
+
+
 class CommandBar(QWidget):
     def __init__(self, editor):
         super().__init__()
         self.editor = editor
-        self.session = cb.EngineSession(editor.project)
+        self.session = DesktopScriptSession(editor)
         namespace = {
             "cb": cb, "plot": self.plot, "bode": self.bode, "run": editor.run,
             "describe": cb.circuit.describe, "parts": self.parts, "set_value": self.set_value,
@@ -150,11 +170,22 @@ class CommandBar(QWidget):
         self.session.backend = cb.NgspiceBackend(editor.solver)
         previous = project.dump()
         output = StringIO()
+        display = sys.displayhook
+
+        def display_result(value):
+            if isinstance(value, cb.simulation.SimulationResult):
+                print(f"{value.plot.title}: {len(value.plot.rows):,} samples. See Results.")
+            else:
+                display(value)
+
         with cb.use_session(self.session), redirect_stdout(output), redirect_stderr(output):
+            sys.displayhook = display_result
             try:
                 operation()
             except SystemExit:
                 print("Use the window controls to exit CircuitBench.")
+            finally:
+                sys.displayhook = display
         if self.session.project is not project:
             candidate = self.session.project
             editor.replace(candidate)

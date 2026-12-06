@@ -2603,17 +2603,15 @@ class Editor(QMainWindow):
                 snapshot = Project.load(process.result.revision)
                 assignment = process.assignment
                 result_info = process.result.metadata
-                self.describe_run(raw,snapshot,assignment,self.run_dir,result_info.get("measurements",{}))
-                (self.run_dir/"dataset.json").write_text(json.dumps(result_info,indent=2),encoding="utf8")
                 if self.sweep_job:
+                    self.describe_run(raw,snapshot,assignment,self.run_dir,result_info.get("measurements",{}))
+                    (self.run_dir/"dataset.json").write_text(json.dumps(result_info,indent=2),encoding="utf8")
                     self.sweep_values[self.run_dir] = assignment
                     self.sweep_runs.append(self.run_dir)
                 else:
-                    self.show_run_result(self.run_dir, self.pending_revision, plot=raw)
-                    page = self.plot_pages.currentWidget()
-                    from .desktop04 import run_title
-                    page.title = run_title(self.run_dir,self.run_label)
-                    self.plot_pages.setTabText(self.plot_pages.currentIndex(),page.title)
+                    self.publish_run_result(self.run_dir, process.result, assignment, self.run_label)
+                    if snapshot.profiles[snapshot.active].mode == "OP":
+                        self.show_output_tab("Results")
                 self.engine.latest = process.result
                 status = "completed"
             else:
@@ -2653,6 +2651,50 @@ class Editor(QMainWindow):
                         action=("Show results", lambda: self.show_output_tab("Results")))
         if self.process is None and self.live_action.isChecked():
             self.refresh()
+
+    def publish_run_result(self, folder, result, assignment, label):
+        from copy import deepcopy
+        from .desktop04 import run_title
+        snapshot = Project.load(result.revision)
+        self.describe_run(result.plot, snapshot, assignment, folder, result.metadata.get("measurements", {}))
+        (folder / "dataset.json").write_text(json.dumps(result.metadata, indent=2), encoding="utf-8")
+        self.show_run_result(folder, result.revision, plot=deepcopy(result.plot))
+        page = self.plot_pages.currentWidget()
+        page.title = run_title(folder, label)
+        self.plot_pages.setTabText(self.plot_pages.currentIndex(), page.title)
+
+    def run_scripted_analysis(self, snapshot, backend, **options):
+        from .analysis_setup import allocate_run
+        from .desktop04 import refresh_history, run_title, session_folder
+        from circuitbench.simulation import SimulationCancelled, SimulationError, simulate_project
+
+        if self.process is not None:
+            raise SimulationError("Wait for the desktop simulation to finish or cancel it first.")
+        folder = allocate_run(session_folder(self), self.path, snapshot.active)
+        self.log.appendPlainText(f"Command run: {run_title(folder, snapshot.active)}")
+        status, code = "failed", -1
+        try:
+            result = simulate_project(snapshot, backend, folder=folder, capture_bias=True, **options)
+            self.append_run_diagnostics(folder)
+            self.publish_run_result(folder, result, {}, snapshot.active)
+            status, code = "completed", 0
+            self.show_output_tab("Results")
+            if snapshot.profiles[snapshot.active].mode != "OP":
+                self.open_plots()
+            return result
+        except (ValueError, OSError) as error:
+            if isinstance(error, SimulationCancelled):
+                status = "cancelled"
+            self.append_run_diagnostics(folder)
+            self.log.appendPlainText(str(error))
+            self.show_output_tab("Diagnostics")
+            raise
+        finally:
+            (folder / "status.json").write_text(json.dumps({
+                "status": status, "exit_code": code, "executable": self.solver,
+                "profile": snapshot.active,
+            }), encoding="utf-8")
+            refresh_history(self)
 
     def show_run_result(self, folder, revision, *, plot=None):
         metadata = folder / "operating-point.json"

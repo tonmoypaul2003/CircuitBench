@@ -40,7 +40,7 @@ result = cb.simulate(analysis="ac_sweep", start=10, end=10_000)
 bode(result, node="out")
 ```
 
-**Ctrl+K** continues to list editable API examples, run Python lines prefixed with **>**, and open local Python scripts. It shares variables and output with the console. The Windows executable includes Python. Long direct Python calls wait for completion. Use `run()` for normal desktop simulation, including progress and cancellation.
+**Ctrl+K** continues to list editable API examples, run Python lines prefixed with **>**, and open local Python scripts. It shares variables and output with the console. A successful `cb.simulate()` on the open schematic writes a saved run and fills Results. Sweeps also open the plot viewer. Without an explicit analysis, the command uses the active profile if enabled in Analysis Setup, or the first enabled profile. Use `run()` for the complete desktop plan with progress and cancellation. Direct Python calls wait for completion. The Windows executable includes Python.
 
 See the [CB-Engine Python API guide](docs/python-api/CircuitBench-Python-API.pdf) for complete workflows, result formats, and headless examples.
 

@@ -1,4 +1,5 @@
 """Headless ngspice execution and saved run artifacts."""
+from contextlib import nullcontext
 from dataclasses import dataclass
 import json
 import os
@@ -163,12 +164,13 @@ def execute_run(backend, folder, *, prepared=None, assignment=None, cancel=None,
 
 
 def simulate_project(project, backend, *, deck=None, timeout=60, cancel=None,
-                     notify=None, assignment=None):
-    """Compile and execute a project in its own temporary workspace."""
+                     notify=None, assignment=None, folder=None, capture_bias=False):
+    """Compile and execute in a caller-owned folder or a temporary workspace."""
     from tempfile import TemporaryDirectory
 
-    prepared = prepare(project, deck=deck)
-    with TemporaryDirectory(prefix="cb-run-") as directory:
+    prepared = prepare(project, deck=deck, capture_bias=capture_bias)
+    workspace = TemporaryDirectory(prefix="cb-run-") if folder is None else nullcontext(folder)
+    with workspace as directory:
         folder = Path(directory)
         prepared.write(folder)
         event = execute_run(backend, folder, prepared=prepared, assignment=assignment,

@@ -1401,3 +1401,14 @@ entries for substantive historical mistakes.
     and diagnostic routing, and packaged Windows smoke passed. The
     revised PDF page was reviewed and the executable copies match.
     Delivery: local source commit and Windows build.
+
+2026-12-07 — Desktop v0.7.2 beta scripted simulation results
+    Command simulations now use saved desktop runs, populate Results
+    and Diagnostics, and open waveform plots. Operating-point runs
+    select Results. Analysis Setup keeps the active profile consistent,
+    and analysis aliases reuse a saved profile of the requested mode.
+    Bare simulation results display a sample count in Command.
+    Headless simulations retain temporary run folders. No CWB change.
+    Verification: 117 tests, the numerical matrix at abs=1e-12 and
+    rel=1e-9, packaged Windows smoke, and matching executable hashes.
+    Delivery: local source commit and Windows build.

@@ -117,6 +117,11 @@ def setup(editor):
             continue
         editor.checkpoint()
         project.profiles,project.analysis_plan = draft.profiles,draft.analysis_plan
+        enabled = project.analysis_plan["enabled"]
+        if enabled and project.active not in enabled:
+            project.active = enabled[0]
+        elif not enabled and project.analysis_plan["parametric"]:
+            project.active = project.analysis_plan["profile"]
         editor.refresh()
         break
 

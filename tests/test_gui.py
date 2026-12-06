@@ -184,6 +184,7 @@ class GuiTests(unittest.TestCase):
         editor.restore(editor.undo_stack, editor.redo_stack)
         self.assertEqual(next(p.value for p in editor.project.parts if p.ref == "R1"), "1k")
         with tempfile.TemporaryDirectory() as folder:
+            editor.path = Path(folder) / "example.cwb"
             script = Path(folder) / "bode.py"
             script.write_text('result = ac("10", "1k")\nbode(result)\n',
                               encoding="utf-8")
@@ -193,6 +194,42 @@ class GuiTests(unittest.TestCase):
         self.assertIsNotNone(page, console.transcript.toPlainText())
         self.assertEqual([sub.presentation.currentIndex() for sub in page.subplots], [2, 1])
         editor.plot_window.hide()
+
+    @unittest.skipUnless(SOLVER, "ngspice is needed for scripted run integration")
+    def test_scripted_runs_follow_setup_and_publish_results(self):
+        import json
+
+        editor = self.window
+        editor.project = example()
+        editor.solver = SOLVER
+        editor.project.profiles["AC sweep"].points = 3
+        editor.project.analysis_plan = {"enabled": ["AC sweep"]}
+        console = editor.workbench_tools.open_commands()
+
+        with tempfile.TemporaryDirectory() as folder:
+            editor.path = Path(folder) / "scripted.cwb"
+            console.input.setText('cb.simulate(start="10", end="100")')
+            console.submit()
+            result = console.session.latest
+            self.assertEqual(result.metadata["mode"], "AC")
+            self.assertEqual(len(result.frequency), 4)
+            self.assertTrue(any(abs(value) > 0 for value in result.voltage("out")))
+            self.assertEqual(editor.tabs.tabText(editor.tabs.currentIndex()), "Results")
+            self.assertTrue(editor.plot_window.isVisible())
+            self.assertIn("Analysis: .ac", editor.results_log.toPlainText())
+            self.assertIn("4 samples", console.transcript.toPlainText())
+            self.assertNotIn("rows=[", console.transcript.toPlainText())
+            self.assertEqual(editor.project.active, "Operating point")
+            console.input.setText('cb.simulate(analysis="operating_point")')
+            console.submit()
+            self.assertEqual(console.session.latest.metadata["mode"], "OP")
+            self.assertIn("Analysis: .op", editor.results_log.toPlainText())
+            self.assertFalse(editor.plot_window.isVisible())
+            statuses = list(editor.runs_root().rglob("status.json"))
+            self.assertEqual(len(statuses), 2)
+            for status in statuses:
+                self.assertEqual(json.loads(status.read_text())["status"], "completed")
+                self.assertTrue((status.parent / "dataset.json").is_file())
 
     def test_desktop_settings_apply_and_restore_preferences(self):
         from PyQt6.QtCore import QSettings

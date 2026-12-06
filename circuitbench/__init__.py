@@ -40,7 +40,14 @@ class EngineSession:
         elif analysis is not None:
             aliases = {"operating_point": "OP", "ac_sweep": "AC", "dc_sweep": "DC", "transient": "TRAN"}
             mode = aliases.get(analysis, analysis.upper())
-            profile = replace(profile, mode=mode)
+            if profile.mode != mode:
+                matching = next((name for name, candidate in snapshot.profiles.items()
+                                 if candidate.mode == mode), None)
+                if matching is not None:
+                    snapshot.active = matching
+                    profile = snapshot.profiles[matching]
+                else:
+                    profile = replace(profile, mode=mode)
         ranges = {"AC": ("start_hz", "stop_hz"), "NOISE": ("start_hz", "stop_hz"),
                   "DISTO": ("start_hz", "stop_hz"), "TRAN": ("start", "stop"),
                   "FOURIER": ("start", "stop"), "DC": ("sweep_start", "sweep_stop")}
@@ -52,8 +59,11 @@ class EngineSession:
             profile = replace(profile, **values)
         snapshot.profiles[snapshot.active] = profile
         backend = self.backend if self.backend is not None else NgspiceBackend()
-        self.latest = simulate_project(snapshot, backend, timeout=timeout, cancel=cancel, notify=notify)
+        self.latest = self._run_snapshot(snapshot, backend, timeout=timeout, cancel=cancel, notify=notify)
         return self.latest
+
+    def _run_snapshot(self, snapshot, backend, **options):
+        return simulate_project(snapshot, backend, **options)
 
 
 _context = ContextVar("circuitbench_session", default=None)
