@@ -21,6 +21,46 @@ except ModuleNotFoundError as error:
 
 @unittest.skipUnless(QApplication, "Install PyQt6 to run GUI tests")
 class GuiTests(unittest.TestCase):
+    def test_notifications_keep_focus_and_offer_keyboard_dismissal(self):
+        from PyQt6.QtWidgets import QToolButton
+
+        editor = self.window
+        editor.activateWindow()
+        editor.canvas.setFocus()
+        self.application.processEvents()
+        focus = self.application.focusWidget()
+        editor.notify("Schematic saved", "divider.cwb", level="success")
+        card = editor.canvas._notification
+        self.assertTrue(card.isVisible())
+        self.assertEqual(card.accessibleName(), "Schematic saved")
+        self.assertFalse(card.icon.pixmap().isNull())
+        self.assertIs(self.application.focusWidget(), focus)
+        close = card.findChild(QToolButton, "notificationDismiss")
+        close.setFocus()
+        QTest.keyClick(close, Qt.Key.Key_Space)
+        self.assertFalse(card.isVisible())
+
+        editor.error("Example failure")
+        self.assertTrue(card.isVisible())
+        self.assertEqual(card.icon.accessibleName(), "Error")
+        self.assertFalse(card.timer.isActive())
+        self.assertIn("Example failure", editor.log.toPlainText())
+        self.assertIs(editor.tabs.currentWidget(), editor.diagnostics)
+
+    def test_simulation_notification_stays_in_plot_viewport(self):
+        editor = self.window
+        page = editor.add_plot_page(
+            Plot("AC", ["frequency", "v(out)"], ["frequency", "voltage"], [[1, 1], [10, 2]]), None
+        )
+        editor.open_plots()
+        self.application.processEvents()
+        editor.notify("Simulation complete", "Results are ready.", level="success", plot=True)
+        host = page.scroller.viewport()
+        card = host._notification
+        self.assertTrue(card.isVisible())
+        self.assertIs(card.parentWidget(), host)
+        self.assertTrue(host.rect().contains(card.geometry()))
+
     def test_escape_cancels_placement_from_ribbon_focus(self):
         from PyQt6.QtWidgets import QToolButton
         editor = self.window

@@ -36,7 +36,7 @@ from circuitbench.simulation import discover_solver, prepare
 from .simulation_worker import SimulationWorker
 
 
-VERSION = "0.7.0-beta"
+VERSION = "0.7.1-beta"
 
 RUNTIME = Path(os.environ.get("CB_RUNTIME", Path(__file__).resolve().parent.parent / "runtime"))
 BUNDLED_SOLVER = RUNTIME / "ngspice" / "bin" / "ngspice_con.exe"
@@ -2046,6 +2046,7 @@ class Editor(QMainWindow):
         from .desktop04 import refresh_history
         refresh_history(self)
         self.refresh()
+        self.notify("Schematic saved", path.name, level="success")
         return True
 
     def change_profile(self, name):
@@ -2166,11 +2167,24 @@ class Editor(QMainWindow):
             field.setFocus()
             field.selectAll()
 
+    def notify(self, title, message, *, level="info", plot=False):
+        from .notifications import Notification
+
+        host = self.canvas
+        if plot and self.plot_window.isVisible():
+            page = self.plot_pages.currentWidget()
+            host = page.scroller.viewport() if hasattr(page, "scroller") else self.plot_window
+        card = getattr(host, "_notification", None)
+        if card is None:
+            card = host._notification = Notification(host)
+        card.notify(title, message, level)
+
     def error(self, message):
         self.output_dock.show()
         self.log.appendPlainText(message)
         self.tabs.setCurrentWidget(self.diagnostics)
         self.statusBar().showMessage(message, 6500)
+        self.notify("Check the diagnostics", message[:300], level="error")
 
     def preview(self):
         try:
@@ -2401,18 +2415,24 @@ class Editor(QMainWindow):
                 self.engine.latest = process.result
                 status = "completed"
             else:
-                self.error(f"Simulation {status} (exit {code})")
+                if self.cancelled:
+                    self.log.appendPlainText("Simulation cancelled.")
+                    self.notify("Simulation cancelled", "The run was stopped. Earlier results are still available.")
+                else:
+                    self.error(f"Simulation failed (exit {code})")
         except (OSError, ValueError) as error:
             self.error(str(error))
         if status != "completed":
             self.readings = None
             self.refresh()
+        completion_error = False
         try:
             (self.run_dir / "status.json").write_text(json.dumps({
                 "status": status, "exit_code": code, "executable": self.run_executable,
                 "profile": self.run_label,
             }), encoding="utf-8")
         except OSError as error:
+            completion_error = True
             self.error(str(error))
 
         from .desktop04 import refresh_history, show_sweep
@@ -2424,7 +2444,10 @@ class Editor(QMainWindow):
             try:
                 show_sweep(self)
             except (OSError,ValueError) as error:
+                completion_error = True
                 self.error(str(error))
+        if status == "completed" and not completion_error and self.process is None:
+            self.notify("Simulation complete", "Results are ready to inspect.", level="success", plot=True)
         if self.process is None and self.live_action.isChecked():
             self.refresh()
 
@@ -2656,6 +2679,7 @@ class Editor(QMainWindow):
         if name:
             try:
                 plot.export(name)
+                self.notify("Waveform exported", Path(name).name, level="success", plot=True)
             except OSError as error:
                 self.error(str(error))
 

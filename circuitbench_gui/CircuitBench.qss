@@ -1,7 +1,7 @@
 /* CircuitBench desktop theme. Edit the light and dark token values or the Qt widget rules.
    Keep token names and use six-digit hex colors. The same palette supplies widget, schematic and plot colors. */
-/* light panel=#F5F4F7 well=#FFFFFF ink=#211F2B mute=#5D596C line=#E2DFE8 disabled=#E8E5EC hover=#EEEBF3 active=#E8E0FA focus=#6B48BC run=#6339B4 runhover=#542CA1 grid=#DDD9E6 net=#187769 copper=#A44C28 sheet=#FCFBFD boundary=#A29BAF selection=#B34F27 marker=#80469C highlight=#6742B6 current=#B34B1D traceviolet=#5B4BAA traceberry=#9B3B70 traceolive=#426925 */
-/* dark panel=#201D28 well=#282432 ink=#F0ECF7 mute=#BEB6CE line=#443E52 disabled=#302A3A hover=#353042 active=#403354 focus=#BC9BF6 run=#7852C3 runhover=#6944B0 grid=#393345 net=#73D4BD copper=#EFA577 sheet=#181620 boundary=#8E839E selection=#FFAB72 marker=#D9A5EC highlight=#BEA0F1 current=#FFAB72 traceviolet=#AFA1F4 traceberry=#E694C8 traceolive=#A2CE76 */
+/* light panel=#F4F5F8 well=#FFFFFF ink=#1C2536 mute=#526075 line=#DCE1EA disabled=#E7EAF0 hover=#EDF1F8 active=#E1EBFD focus=#245BCD run=#0758CB runhover=#0648AE grid=#E0E4EE net=#187769 copper=#A44C28 sheet=#FDFDFF boundary=#A5AEC2 selection=#B34F27 marker=#6742B6 highlight=#245BCD current=#B34B1D traceviolet=#5B4BAA traceberry=#9B3B70 traceolive=#426925 success=#167653 info=#1454B1 warning=#975200 danger=#AE312F */
+/* dark panel=#171C26 well=#212837 ink=#F1F4FA mute=#B8C4D8 line=#39465A disabled=#2C3444 hover=#303C51 active=#344B76 focus=#93B8FF run=#2764C9 runhover=#2055B0 grid=#333E50 net=#73D4BD copper=#EFA577 sheet=#131822 boundary=#7E8DA5 selection=#FFAB72 marker=#C6ACFF highlight=#93B8FF current=#FFAB72 traceviolet=#AFA1F4 traceberry=#E694C8 traceolive=#A2CE76 success=#197653 info=#2561B0 warning=#935719 danger=#AB3738 */
 
 QMainWindow, QDialog { background: @panel@; color: @ink@; }
 QToolBar, QStatusBar, QMenuBar { background: @panel@; color: @ink@; }
@@ -48,6 +48,7 @@ QTabBar::tab {
 }
 QTabBar::tab:hover { background: @hover@; color: @ink@; }
 QTabBar::tab:selected { background: @active@; color: @ink@; font-weight: 600; }
+QTabBar::tab:focus { border-color: @focus@; }
 
 QLineEdit:disabled, QPlainTextEdit:disabled, QComboBox:disabled, QSpinBox:disabled, QDoubleSpinBox:disabled {
     background: @disabled@;
@@ -132,3 +133,29 @@ QSlider::handle:vertical { height: 12px; margin: 0 -5px; }
 QSlider::handle { background: @well@; border: 1px solid @mute@; border-radius: 5px; }
 QSlider::handle:hover, QSlider:focus::handle { border-color: @focus@; }
 QSlider::handle:disabled { background: @disabled@; border-color: @line@; }
+
+
+/* Shared interaction surfaces for the editor, Inspector and Simulation. */
+QPushButton:enabled:pressed, QToolButton:enabled:pressed { background: @active@; }
+QToolButton#runButton:enabled:pressed { background: @runhover@; }
+QPushButton:enabled:default { border-color: @focus@; }
+QLineEdit:enabled:hover, QSpinBox:enabled:hover, QDoubleSpinBox:enabled:hover {
+    background: @hover@; border-color: @boundary@;
+}
+QLineEdit:enabled:focus, QSpinBox:enabled:focus, QDoubleSpinBox:enabled:focus {
+    background: @well@; border-color: @focus@;
+}
+QAbstractItemView::item:enabled:hover:!selected { background: @hover@; }
+QWidget#subplotTools { background: @well@; border: 1px solid @line@; border-radius: 9px; }
+QToolTip { background: @well@; color: @ink@; border: 1px solid @line@; padding: 5px; }
+
+QFrame#notificationCard { background: @well@; border: 1px solid @line@; border-radius: 10px; }
+QLabel#notificationTitle { color: @ink@; font-weight: 650; }
+QLabel#notificationMessage { color: @mute@; }
+QLabel#notificationIcon { color: white; border-radius: 11px; font-weight: 750; }
+QLabel#notificationIcon[severity="success"] { background: @success@; }
+QLabel#notificationIcon[severity="info"] { background: @info@; }
+QLabel#notificationIcon[severity="warning"] { background: @warning@; }
+QLabel#notificationIcon[severity="error"] { background: @danger@; }
+QToolButton#notificationDismiss { background: transparent; color: @mute@; padding: 0; font-size: 19px; }
+QToolButton#notificationDismiss:hover { background: @hover@; color: @ink@; }

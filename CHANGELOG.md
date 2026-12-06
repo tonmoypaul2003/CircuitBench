@@ -1,5 +1,10 @@
 # CircuitBench releases
 
+## 0.7.1 beta
+
+- Refreshed the desktop light and dark palettes, with a blue default accent, clearer control states, and matching menus, Inspector, and Simulation styling.
+- Save, simulation and export feedback appears in dismissible notification cards. Diagnostics retain the full details of reported errors.
+
 ## 0.7.0 beta
 
 - **Help → Check for updates** checks GitHub Latest and can install a newer checksum-verified release from the Windows executable.
