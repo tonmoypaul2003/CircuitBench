@@ -15,6 +15,7 @@ from PyQt6.QtWidgets import (
     QHBoxLayout, QVBoxLayout, QWidget,
 )
 
+from .notifications import DEFAULT_DELAY_MS, DEFAULT_POSITION, POSITIONS, Notification
 from .desktop_theme import apply_desktop_theme
 from .canvas import Canvas, engineering
 from circuitbench.model import (GENERIC_MODELS, Profile, Project, SOURCE_DEFAULTS, COMPONENT_SYMBOLS as SYMBOLS, WAVE_FIELDS, connectivity,
@@ -192,6 +193,7 @@ class Editor(QMainWindow):
         self.action(view, "Reset zoom", "", self.reset_view)
         theme_menu = view.addMenu("Theme")
         self.theme_settings = QSettings("CircuitBench", "CircuitBench")
+        self.install_notification_settings(view)
         self.theme_options = QActionGroup(self)
         for theme in ("System", "Light", "Dark"):
             action = self.action(theme_menu, theme, "", lambda theme=theme: self.set_theme(theme))
@@ -2167,17 +2169,46 @@ class Editor(QMainWindow):
             field.setFocus()
             field.selectAll()
 
-    def notify(self, title, message, *, level="info", plot=False):
-        from .notifications import Notification
+    def install_notification_settings(self, view):
+        menu = view.addMenu("Notification placement")
+        group = QActionGroup(menu)
+        group.setExclusive(True)
+        saved = self.theme_settings.value("notification_placement", DEFAULT_POSITION, type=str)
+        self.notification_placement = saved if saved in POSITIONS else DEFAULT_POSITION
+        for key, label in POSITIONS.items():
+            action = QAction(label, menu, checkable=True)
+            action.setChecked(key == self.notification_placement)
+            action.triggered.connect(lambda checked, position=key: self.set_notification_placement(position))
+            group.addAction(action)
+            menu.addAction(action)
+        saved_delay = self.theme_settings.value("notification_delay_ms", DEFAULT_DELAY_MS, type=int)
+        self.notification_delay_ms = saved_delay if 500 <= saved_delay <= 60000 else DEFAULT_DELAY_MS
+        self.action(view, "Notification fade-out delay…", "", self.edit_notification_delay)
 
+    def edit_notification_delay(self):
+        seconds, accepted = QInputDialog.getDouble(
+            self, "Notification fade-out delay", "Show temporary messages for (seconds)",
+            self.notification_delay_ms / 1000, 0.5, 60.0, 1,
+        )
+        if accepted:
+            self.notification_delay_ms = round(seconds * 1000)
+            self.theme_settings.setValue("notification_delay_ms", self.notification_delay_ms)
+
+    def set_notification_placement(self, placement):
+        self.notification_placement = placement
+        self.theme_settings.setValue("notification_placement", placement)
+        for card in self.findChildren(Notification):
+            card.set_placement(placement)
+
+    def notify(self, title, message, *, level="info", plot=False):
         host = self.canvas
         if plot and self.plot_window.isVisible():
             page = self.plot_pages.currentWidget()
             host = page.scroller.viewport() if hasattr(page, "scroller") else self.plot_window
         card = getattr(host, "_notification", None)
         if card is None:
-            card = host._notification = Notification(host)
-        card.notify(title, message, level)
+            card = host._notification = Notification(host, self.notification_placement)
+        card.notify(title, message, level, self.notification_delay_ms)
 
     def error(self, message):
         self.output_dock.show()

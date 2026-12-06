@@ -3,7 +3,7 @@
 ## 0.7.1 beta
 
 - Refreshed the desktop light and dark palettes, with a blue default accent, clearer control states, and matching menus, Inspector, and Simulation styling.
-- Save, simulation and export feedback appears in dismissible notification cards. Diagnostics retain the full details of reported errors.
+- Save, simulation and export feedback appears in dismissible notification cards. Notifications default to the bottom left, with four corner choices and a configurable fade-out delay under **View**. Temporary messages start fading after two seconds by default. Diagnostics retain the full details of reported errors.
 
 ## 0.7.0 beta
 

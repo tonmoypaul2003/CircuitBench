@@ -61,6 +61,57 @@ class GuiTests(unittest.TestCase):
         self.assertIs(card.parentWidget(), host)
         self.assertTrue(host.rect().contains(card.geometry()))
 
+    def test_notification_placement_defaults_and_persists_across_windows(self):
+        from unittest.mock import patch
+
+        from PyQt6.QtCore import QSettings
+        from PyQt6.QtWidgets import QMenu
+
+        with tempfile.TemporaryDirectory() as directory:
+            settings = QSettings(str(Path(directory) / "settings.ini"), QSettings.Format.IniFormat)
+            with patch("circuitbench_gui.app.QSettings", return_value=settings):
+                editor = Editor()
+                editor.show()
+                try:
+                    self.application.processEvents()
+                    editor.notify("Saved", "divider.cwb")
+                    card = editor.canvas._notification
+                    self.assertEqual(card.duration, 2000)
+                    self.assertEqual(card.x(), 6)
+                    self.assertEqual(card.geometry().bottom(), editor.canvas.height() - 5)
+                    menu = next(item for item in editor.findChildren(QMenu)
+                                if item.title() == "Notification placement")
+                    self.assertEqual(len(menu.actions()), 4)
+                    self.assertEqual(next(item.text() for item in menu.actions() if item.isChecked()),
+                                     "Bottom left")
+                    page = editor.add_plot_page(
+                        Plot("AC", ["frequency", "v(out)"], ["frequency", "voltage"], [[1, 1], [10, 2]]), None
+                    )
+                    editor.open_plots()
+                    self.application.processEvents()
+                    editor.notify("Simulation complete", "Results are ready.", plot=True)
+                    host = page.scroller.viewport()
+                    plot_card = host._notification
+                    self.assertEqual(plot_card.x(), 6)
+                    self.assertEqual(plot_card.geometry().bottom(), host.height() - 5)
+                    next(item for item in menu.actions() if item.text() == "Top right").trigger()
+                    for notice, parent in ((card, editor.canvas), (plot_card, host)):
+                        self.assertEqual(notice.y(), 4)
+                        self.assertEqual(notice.geometry().right(), parent.width() - 7)
+                    with patch("circuitbench_gui.app.QInputDialog.getDouble", return_value=(3.5, True)):
+                        editor.edit_notification_delay()
+                    editor.notify("Saved", "divider.cwb")
+                    self.assertEqual(card.duration, 3500)
+                    card.timer.start(20)
+                    QTest.qWait(400)
+                    self.assertFalse(card.isVisible())
+                    reopened = Editor()
+                    self.assertEqual(reopened.notification_delay_ms, 3500)
+                    self.assertEqual(reopened.notification_placement, "top-right")
+                    reopened.close()
+                finally:
+                    editor.close()
+
     def test_escape_cancels_placement_from_ribbon_focus(self):
         from PyQt6.QtWidgets import QToolButton
         editor = self.window

@@ -8,7 +8,7 @@
 
 Use **View → Theme** to switch between Light, Dark, and System. **Accent color** customizes the highlight, and **Reset accent color** restores the default blue palette. Buttons, tabs, inputs, lists, and menus show distinct hover, selected, disabled, and keyboard focus states.
 
-CircuitBench shows notifications when a schematic is saved, a simulation completes or stops, or a waveform CSV is exported. Hover over a temporary notification to keep it visible, or select **Dismiss notification** to close it. Error notifications stay visible until dismissed or superseded. The full error remains in **Simulation output → Diagnostics**.
+CircuitBench shows notifications when a schematic is saved, a simulation completes or stops, or a waveform CSV is exported. Hover over a temporary notification to keep it visible, or select **Dismiss notification** to close it. Error notifications stay visible until dismissed or superseded. The full error remains in **Simulation output → Diagnostics**. Notifications appear at the bottom left by default. Use **View → Notification placement** to choose a corner for the editor and Simulation window. Use **View → Notification fade-out delay** to set how long temporary notifications stay visible before fading. The default is 2 seconds. CircuitBench remembers both settings.
 
 ## Desktop v0.7.0 beta
 

@@ -1280,3 +1280,11 @@ entries for substantive historical mistakes.
     Checked text and status icon contrast, keyboard dismissal, and plot
     placement. The packaged smoke passed and executable copies match.
     Delivery: local source commit and Windows build.
+
+2026-12-06 — Desktop v0.7.1 beta notification settings
+    Added four saved notification positions and a configurable fade-out
+    delay for the editor and Simulation. Defaults are bottom left and
+    two seconds. Errors remain visible until dismissed or superseded.
+    Verification: 99 tests and packaged smoke passed. Root and versioned
+    executables match by SHA-256. No schematic format change.
+    Delivery: local source commit and Windows build.

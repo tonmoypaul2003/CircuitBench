@@ -1,16 +1,27 @@
 """Nonmodal desktop notifications anchored to the active work area."""
-from PyQt6.QtCore import QEvent, QSize, QTimer, Qt
+from PyQt6.QtCore import QEvent, QPropertyAnimation, QSize, QTimer, Qt
 from PyQt6.QtGui import QColor
-from PyQt6.QtWidgets import (QFrame, QGraphicsDropShadowEffect, QHBoxLayout, QLabel,
+from PyQt6.QtWidgets import (QFrame, QGraphicsDropShadowEffect, QGraphicsOpacityEffect, QHBoxLayout, QLabel,
                              QToolButton, QVBoxLayout, QWidget)
 
 from .desktop_theme import action_icon
 
 
+POSITIONS = {
+    "bottom-left": "Bottom left",
+    "bottom-right": "Bottom right",
+    "top-left": "Top left",
+    "top-right": "Top right",
+}
+DEFAULT_POSITION = "bottom-left"
+DEFAULT_DELAY_MS = 2000
+
+
 class Notification(QWidget):
-    def __init__(self, host):
+    def __init__(self, host, placement=DEFAULT_POSITION):
         super().__init__(host)
         self.host = host
+        self.placement = placement
         self.setObjectName("notificationOverlay")
         layout = QVBoxLayout(self)
         layout.setContentsMargins(15, 8, 15, 18)
@@ -52,12 +63,19 @@ class Notification(QWidget):
         row.addWidget(close, 0, Qt.AlignmentFlag.AlignTop)
 
         self.timer = QTimer(self, singleShot=True)
-        self.timer.timeout.connect(self.hide)
+        self.opacity = QGraphicsOpacityEffect(self, opacity=1.0)
+        self.setGraphicsEffect(self.opacity)
+        self.fade = QPropertyAnimation(self.opacity, b"opacity", self)
+        self.fade.setDuration(180)
+        self.fade.setStartValue(1.0)
+        self.fade.setEndValue(0.0)
+        self.fade.finished.connect(self.hide)
+        self.timer.timeout.connect(self.fade.start)
         self.duration = 0
         host.installEventFilter(self)
         self.hide()
 
-    def notify(self, title, message, level):
+    def notify(self, title, message, level, delay_ms=DEFAULT_DELAY_MS):
         glyph = "warning" if level == "error" else level
         self.icon.setPixmap(action_icon(f"Notice {glyph}", "#FFFFFF").pixmap(QSize(15, 15)))
         self.icon.setAccessibleName(level.capitalize())
@@ -69,19 +87,28 @@ class Notification(QWidget):
         self.message.setText(message)
         self.setAccessibleName(title)
         self.setAccessibleDescription(message)
-        self.duration = 6500 if level in ("success", "info") else 0
+        self.duration = delay_ms if level in ("success", "info") else 0
         self.timer.stop()
+        self.fade.stop()
+        self.opacity.setOpacity(1.0)
         self.reposition()
         self.show()
         self.raise_()
         if self.duration and not self.underMouse():
             self.timer.start(self.duration)
 
+    def set_placement(self, placement):
+        self.placement = placement
+        if self.isVisible():
+            self.reposition()
+
     def reposition(self):
         self.setFixedWidth(min(390, max(0, self.host.width() - 12)))
         self.layout().activate()
         self.resize(self.width(), self.layout().totalHeightForWidth(self.width()))
-        self.move(max(0, self.host.width() - self.width() - 6), 4)
+        x = self.host.width() - self.width() - 6 if self.placement.endswith("right") else 6
+        y = self.host.height() - self.height() - 4 if self.placement.startswith("bottom") else 4
+        self.move(max(0, x), max(0, y))
 
     def eventFilter(self, watched, event):
         if watched is self.host and event.type() == QEvent.Type.Resize and self.isVisible():
@@ -90,6 +117,8 @@ class Notification(QWidget):
 
     def enterEvent(self, event):
         self.timer.stop()
+        self.fade.stop()
+        self.opacity.setOpacity(1.0)
         super().enterEvent(event)
 
     def leaveEvent(self, event):
@@ -99,4 +128,5 @@ class Notification(QWidget):
 
     def hideEvent(self, event):
         self.timer.stop()
+        self.fade.stop()
         super().hideEvent(event)
