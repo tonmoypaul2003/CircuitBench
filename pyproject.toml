@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "cb-engine"
-version = "0.7.0.1"
+version = "0.7.0b0"
 description = "Headless CircuitBench circuit engineering and ngspice integration"
 requires-python = ">=3.10"
 

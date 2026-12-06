@@ -4,10 +4,10 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "cb-gui"
-version = "0.7.0.1"
+version = "0.7.0b0"
 description = "CircuitBench desktop schematic and simulation interface"
 requires-python = ">=3.10"
-dependencies = ["cb-engine==0.7.0.1", "PyQt6==6.12.1", "segno==1.6.6"]
+dependencies = ["cb-engine==0.7.0b0", "PyQt6==6.12.1", "segno==1.6.6"]
 
 [project.optional-dependencies]
 recognition = ["opencv-python-headless", "onnxruntime"]

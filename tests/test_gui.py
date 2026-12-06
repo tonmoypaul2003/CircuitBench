@@ -21,63 +21,6 @@ except ModuleNotFoundError as error:
 
 @unittest.skipUnless(QApplication, "Install PyQt6 to run GUI tests")
 class GuiTests(unittest.TestCase):
-    def test_workspace_sidebar_routes_and_compact_keyboard_controls(self):
-        from PyQt6.QtCore import QSettings
-        from PyQt6.QtWidgets import QWidget
-        from circuitbench_gui.workspace_sidebar import WorkspaceSidebar
-
-        window = self.window
-        window.resize(1400, 780)
-        main = window.workspace_sidebar
-        main.routes["Components"].click()
-        self.assertTrue(window.library_dock.isVisible())
-        main.routes["Results"].click()
-        self.assertTrue(window.output_dock.isVisible())
-        self.assertEqual(window.tabs.tabText(window.tabs.currentIndex()), "Results")
-        main.routes["History"].click()
-        self.assertTrue(window.session_tree.isVisible())
-        main.routes["Simulate"].click()
-        if window.workspace_ribbon.isVisible():
-            self.assertEqual(window.workspace_ribbon.tabs.currentIndex(), 1)
-
-        with tempfile.TemporaryDirectory() as directory:
-            owner = QWidget()
-            owner.resize(1400, 400)
-            settings = QSettings(str(Path(directory) / "options.ini"), QSettings.Format.IniFormat)
-            sidebar = WorkspaceSidebar(owner, settings, (
-                ("Draw", "Workspace Draw", "Draw", lambda: None),
-                ("Results", "Plots", "Results", lambda: None),
-            ))
-            owner.show()
-            self.application.processEvents()
-            sidebar.set_reduced_motion(True)
-            sidebar.set_expanded(False)
-            self.assertEqual(sidebar.railWidth, sidebar.RAIL)
-            self.assertEqual(sidebar.routes["Draw"].text(), "")
-            sidebar.toggle.setFocus()
-            QTest.keyClick(sidebar.toggle, Qt.Key.Key_Down)
-            self.assertTrue(sidebar.routes["Draw"].hasFocus())
-            sidebar.set_expanded(True)
-            self.assertEqual(sidebar.railWidth, sidebar.PANEL)
-            owner.resize(900, 400)
-            self.application.processEvents()
-            self.assertEqual(sidebar.railWidth, sidebar.RAIL)
-            self.assertTrue(settings.value("sidebar_expanded", type=bool))
-            owner.resize(1400, 400)
-            self.application.processEvents()
-            self.assertEqual(sidebar.railWidth, sidebar.PANEL)
-            owner.close()
-
-    def test_plot_tools_can_be_hidden_and_restored(self):
-        page = self.window.add_plot_page(Plot("AC", ["frequency", "v(out)"],
-                                             ["frequency", "voltage"], [[1, 1], [10, 2]]), None)
-        self.window.open_plots()
-        self.assertTrue(page.plot_tools.isVisible())
-        page.show_tools.click()
-        self.assertFalse(page.plot_tools.isVisible())
-        page.show_tools.click()
-        self.assertTrue(page.plot_tools.isVisible())
-
     def test_escape_cancels_placement_from_ribbon_focus(self):
         from PyQt6.QtWidgets import QToolButton
         editor = self.window

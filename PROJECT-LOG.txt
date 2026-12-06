@@ -1260,3 +1260,12 @@ entries for substantive historical mistakes.
     dark visual checks, both Python wheels, and frozen smoke passed.
     The root and versioned executables match. No CWB format changes.
     Delivery: local Windows build and source commit.
+
+2026-12-06 — Desktop rollback to v0.7.0 beta
+    Reverted v0.7.0.1 sidebar and plot toolbar changes. Restored the
+    existing v0.7.0 beta executable with its GitHub updater. Removed
+    the local v0.7.0.1 executable, wheels and generated staging output.
+    Verification: 96 source tests and the restored executable smoke
+    passed. Root and versioned SHA-256 match. No CWB format change.
+    Delivery: source rollback and local binary restoration. The prior
+    GitHub v0.7.0 beta release remains available as Latest.

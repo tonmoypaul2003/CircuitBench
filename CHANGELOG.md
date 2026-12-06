@@ -1,11 +1,5 @@
 # CircuitBench releases
 
-## 0.7.0.1
-
-- The desktop sidebar expands from icons to labeled Draw, Components, Simulate, Results, and History controls. Narrow windows use the compact rail. Sidebar visibility, width preference, and reduced motion are saved.
-- Plot tools can be hidden to give the waveform more room. The sidebar, Inspector and Simulation retain the selected light or dark theme and accent.
-- The updater now recognizes four-part release numbers. Upgrade from v0.7.0 beta by downloading this build manually.
-
 ## 0.7.0 beta
 
 - **Help → Check for updates** checks GitHub Latest and can install a newer checksum-verified release from the Windows executable.
