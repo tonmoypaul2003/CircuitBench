@@ -1412,3 +1412,5 @@ entries for substantive historical mistakes.
     Verification: 117 tests, the numerical matrix at abs=1e-12 and
     rel=1e-9, packaged Windows smoke, and matching executable hashes.
     Delivery: local source commit and Windows build.
+
+2026-12-07 (Asia/Dhaka) | Desktop / CB-Engine v0.7.2 beta | Expanded the LaTeX API handbook and PDF with a linked directory, 154 indexed definitions across 18 modules, Command and palette workflows, and a runnable Python cookbook. Documentation only, no migration or binary changes. Cookbook and supplemental expressions passed with ngspice, four offscreen GUI tests passed, 42 pages rendered with no unresolved references or overfull boxes. Local verification complete, submitted for commit and push to main. No release.

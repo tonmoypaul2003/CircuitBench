@@ -17,10 +17,16 @@
 \newcommand{\api}[1]{\texttt{#1}}
 \newcommand{\step}[2]{\par\medskip{\color{blue}\bfseries #1}\par #2}
 \newcommand{\pageheader}[1]{\textcolor{blue}{\small\bfseries CIRCUITBENCH / PYTHON API}\par\smallskip\hrule\bigskip\section{#1}}
+\setcounter{tocdepth}{2}
+\setlength{\emergencystretch}{3em}
 \begin{document}
+\pagenumbering{roman}
+\renewcommand{\contentsname}{Directory}
+{\small\tableofcontents}
+\clearpage\pagenumbering{arabic}
 \textcolor{blue}{\large\bfseries CIRCUITBENCH}\par
 \vspace{0.22in}
-{\color{ink}\Huge\bfseries Python API guide}\par
+{\color{ink}\Huge\bfseries CB-Engine Python handbook}\par
 \medskip
 {\Large Script an open schematic or run CB-Engine headlessly}\par
 \medskip
@@ -158,7 +164,7 @@ with cb.use_session(session):
 \newpage
 \pageheader{Batch runs, studies and errors}\label{sec:advanced}
 
-\step{Execute a saved analysis plan}{\api{run\_plan()} yields \api{(job, result)} in configured analysis and sweep order. The assignment on each job identifies the swept values. An unsuccessful job stops iteration. For standalone scripts, create \api{project} and \api{backend} as shown on the previous page.}
+\step{Execute a saved analysis plan}{\api{run\_plan()} yields \api{(job, result)} in configured analysis and sweep order. The assignment on each job identifies the swept values. An unsuccessful job stops iteration. For standalone scripts, create \api{project} and \api{backend} as shown on the headless chapter.}
 
 \begin{verbatim}
 from circuitbench.analysis import run_plan
@@ -207,4 +213,979 @@ In this reference, \api{project=None} means the active project unless the functi
 \bigskip\hrule\medskip
 \textbf{Source references}\par
 See \texttt{docs/architecture/PYTHON-API.md} for the repository API overview and \texttt{examples/python/bandpass.py} for a standalone script. Public signatures come from the \texttt{circuitbench} package. The desktop console uses the same simulation and model-editing services.
+% REFERENCE
+\normalsize
+\clearpage
+\pageheader{Command and the palette}
+\step{Use the open project}{Command executes native Python in the desktop process. Only run trusted files. A script can access files and the network with your permissions. Edits made before an exception may persist. Test on a detached copy first. Use explicit paths and print results in files run with Run Python script.}
+\begin{verbatim}
+# Command on a divider with R1 and out
+print(describe(), parts())
+print(set_value("R1", "2k"))
+dc = op()
+print(dc.voltage("out"))
+response = ac("10", "10k")
+plot(response, node=["out"])
+bode(response, node="out")
+# Separately, to run the full enabled desktop plan
+run()
+\end{verbatim}
+\step{Choose a destination}{Command holds the transcript. Diagnostics contains the engine log. Results shows summaries and measurements. Netlist shows SPICE input. A bare simulation result prints a summary. Assign it to a variable before inspecting its arrays. The desktop opens plots for sweeps and selects scalar results for OP.}
+\step{Convenience names}{\api{describe()} reports counts and profile names. \api{parts()} maps references to values. \api{set\_value(reference, value)} converts to text and returns the stored value. \api{op()} and \api{ac(start="10", end="10k")} return results. \api{plot(result=None, *, node=None)} and \api{bode(result=None, *, node=None)} open pages using the latest scripted result if omitted. Supply bare voltage node names. Bode requires frequency data.}
+\step{Keyboard workflow}{In Ctrl+K enter \api{> print(parts())} to execute one line. Omit the leading greater-than sign in Command. Up and Down browse up to 100 recorded inputs. The transcript keeps 500 blocks. A palette line or file resets an unfinished multiline block. Variables survive between submissions, so reacquire the active project after opening another schematic.}
+\clearpage
+\pageheader{Ctrl+K command directory}
+Search by qualified name. Each row below is an editable Python example from the palette. The short module names and \api{simulate} are prebound in Command. In a terminal, prefix each with \api{cb.} after importing \api{circuitbench as cb}. Choose individual rows as needed. Saving or exporting can overwrite an existing file.
+
+\par{\small\begin{verbatim}
+circuit.load("schematic.cwb")
+circuit.construct("schematic.cwb")
+circuit.active()
+circuit.describe()
+circuit.validate()
+circuit.save("schematic.cwb")
+circuit.move(1, 0, parts=[0])
+component.list()
+component.get("R1")
+component.edit("R1", value="2k")
+net.list()
+net.get("out")
+netlist.generate()
+netlist.export("schematic.cir")
+simulate(analysis="operating_point")
+results.latest()
+results.export("waveforms.csv")
+\end{verbatim}}
+
+\step{Keep experiments separate}{A new explicit session is independent of the editor. Calls through that session return data without publishing a desktop run. To display an isolated result, pass it to the desktop plot helper explicitly.}
+
+\par{\small\begin{verbatim}
+from circuitbench.model import example
+trial = cb.EngineSession(example(), cb.default_session().backend)
+data = trial.simulate(analysis="AC")
+print(data.voltage("out")[0])
+plot(data, node="out")
+\end{verbatim}}
+
+\step{Read the reference}{Each following file chapter pairs its callable signatures with an excerpt of \api{cookbook.py}. Run the file in order from the repository root after the editable install, with NGSPICE configured. Use Python 3.10 or later. It creates temporary files and uses the repository Qucs library. Excerpts share variables. The source filename appears above each signature list. Class sections include constructor defaults and methods. Factory defaults create fresh collections. Underscore-prefixed implementation helpers and incidental imports are outside the API.}
+\clearpage
+\pageheader{Analysis setup in Python}
+Each row is an executable profile constructor, followed by its relevant fields. Print the directive to validate the settings before launching ngspice. Match input and output names to the actual design. A valid directive alone cannot guarantee solver support or convergence.
+\par\textbf{Operating point} \quad \api{cb.Profile("OP")}\par No range arguments.
+\par\textbf{AC sweep} \quad \api{cb.Profile("AC")}\par start\_hz, stop\_hz, points
+\par\textbf{Transient} \quad \api{cb.Profile("TRAN")}\par step, start, stop
+\par\textbf{DC Sweep} \quad \api{cb.Profile("DC")}\par sweep\_source, sweep\_start, sweep\_stop, sweep\_step
+\par\textbf{Noise} \quad \api{cb.Profile("NOISE")}\par sweep\_source, output\_node, start\_hz, stop\_hz, points
+\par\textbf{Pole-zero} \quad \api{cb.Profile("PZ")}\par input\_node, output\_node
+\par\textbf{DC Sensitivity} \quad \api{cb.Profile("SENS")}\par output\_node
+\par\textbf{DC Transfer Function} \quad \api{cb.Profile("TF")}\par sweep\_source, output\_node
+\par\textbf{Fourier} \quad \api{cb.Profile("FOURIER")}\par output\_node, fourier\_hz, step, start, stop
+\par\textbf{Distortion} \quad \api{cb.Profile("DISTO")}\par start\_hz, stop\_hz, points
+\begin{verbatim}
+dc = cb.Profile("DC", sweep_source="V1", sweep_start="0",
+                sweep_stop="10", sweep_step="0.5")
+print(dc.directive())
+data = cb.simulate(analysis=dc)
+print(data.plot.rows[:2])
+\end{verbatim}
+AC, noise and distortion use 1 to 10,000 points per decade with positive ascending bounds. DC allows descending sweeps with a matching step sign and at most 100,000 steps. Transient start must be nonnegative and below stop. Fourier needs at least one full period. Pole-zero requires actual input and output nodes. Use a suitable nonlinear circuit and solver excitation for distortion. Inspect the actual vector names after each analysis.
+\clearpage
+\pageheader{Component directory and source syntax}
+\begin{tabular}{lll}
+\textbf{Kind}&\textbf{Component}&\textbf{Initial text}\\\hline
+R & Resistor & 1k\\
+C & Capacitor & 1u\\
+L & Inductor & 1m\\
+V & Voltage source & DC 5\\
+I & Current source & DC 1m\\
+D & Diode & DDEFAULT\\
+G & Ground & (empty)\\
+N & Net label & out\\
+X & SPICE subcircuit & (empty)\\
+Q & Bipolar transistor & (empty)\\
+M & MOSFET & (empty)\\
+J & JFET & (empty)\\
+S & Voltage-controlled switch & (empty)\\
+E & Voltage-controlled voltage & 1\\
+U & Voltage-controlled current & 1m\\
+F & Current-controlled current & V1 1\\
+H & Current-controlled voltage & V1 1\\
+B & Behavioral source & V=0\\
+Y & XSPICE two-input logic gate & AND 5 1 3 1n\\
+Z & XSPICE inverter & 5 1 3 1n\\
+\end{tabular}\par
+\api{project.add("R", (0, 0))} appends a part with an unused reference. Read \api{project.parts[-1]} afterwards. Supply model names and pin metadata for modeled devices and subcircuits before compiling. Use the kind codes above inside Python, including U for a voltage-controlled current source.
+\step{Engineering numbers}{Use strings with optional exponent and suffix. T, G, meg, k, m, u, n, p and f represent powers of ten from 12 down to -15 in steps of three. Parsing ignores case, so M means milli. Write meg for mega. Omit unit letters.}
+\step{Source clauses}{Combine optional DC, AC magnitude and phase, then one transient waveform in that order. The AC sweep ignores the transient amplitude.}
+
+\par\textbf{SIN} Offset, Amplitude, Frequency (Hz), Delay (s), Damping (1/s), Phase ( deg)
+\par\textbf{PULSE} Low, High, Delay (s), Rise (s), Fall (s), Width (s), Period (s)
+\par\textbf{EXP} Initial, Pulsed, Rise delay (s), Rise time constant (s), Fall delay (s), Fall time constant (s)
+\par\textbf{PWL} Time/value pairs
+\par{\small\begin{verbatim}
+from circuitbench.model import source_value
+for value in ("DC 0 AC 1 0 SIN(0 2 1k 0 0 0)",
+              "PULSE(0 5 0 1n 1n 5u 10u)",
+              "EXP(0 1 0 1u 5u 1u)", "PWL(0 0 1m 1)"):
+    print(source_value(value))
+\end{verbatim}}
+
+\clearpage\pageheader{Sessions and execution}\label{fileinit}\textcolor{blue}{\api{circuitbench/\_\_init\_\_.py}}\par An EngineSession stores project, backend and latest. Activation clears latest. An explicit circuit argument selects a snapshot for one run without changing the active project. A failed simulation leaves the prior successful result intact. A context manager restores the preceding binding even on error. Exact profile names win over aliases. Matching modes reuse saved settings before applying range overrides. The desktop can fall back to the first enabled profile or the parametric base. Only run() executes the entire GUI plan.
+\par{\small\begin{verbatim}
+default_session()
+use_session(session: circuitbench.EngineSession)
+simulate(circuit=None, *, analysis=None, start=None, end=None, timeout=60,
+    cancel=None, notify=None, session=None)
+\end{verbatim}}
+
+\subsection{EngineSession}Use require\_project to reject missing state. simulate returns a SimulationResult. Its timeout is in seconds. Activate a different project to clear stale results.
+\par{\small\begin{verbatim}
+EngineSession(project: Project | None = None, backend:
+    circuitbench.simulation.SimulationBackend | None = None)
+activate(self, project: Project) -> Project
+require_project(self)
+simulate(self, circuit=None, *, analysis=None, start=None, end=None,
+    timeout=60, cancel=None, notify=None)
+\end{verbatim}}
+
+\subsection*{Worked example}\textcolor{blue}{\small cookbook.py / \_\_init\_\_}\par
+\par{\small\begin{verbatim}
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import circuitbench as cb
+from circuitbench import model as m
+
+# Keep every output in a fresh workspace. The divider has a 10 V
+# DC source, unit AC excitation, two equal resistors and an out label.
+scratch = TemporaryDirectory()
+root = Path(scratch.name)
+p = m.example()
+backend = cb.NgspiceBackend()
+session = cb.EngineSession(backend=backend)
+session.activate(p)
+with cb.use_session(session):
+    assert cb.default_session() is session
+    assert session.require_project() is p
+    op_result = cb.simulate(analysis="operating_point")
+    assert abs(op_result.voltage("out")[0] - 5) < 1e-8
+    ac_result = session.simulate(analysis="ac_sweep",
+                                 start="10", end="10k")
+    assert abs(ac_result.voltage("out")[0] - 0.5) < 1e-8
+tr = cb.simulate(p, analysis="transient", session=session)
+print("Transient samples", len(tr.time))
+\end{verbatim}}
+
+\clearpage\pageheader{Project files and validation}\label{filecircuit}\textcolor{blue}{\api{circuitbench/circuit.py}}\par load reads UTF-8 with an optional BOM. construct without a path activates an empty Project. active raises ValueError on an empty session. describe returns components, nets, profiles and active\_profile. validate attempts compilation and wraps the first caught validation error as a tuple. It does not launch the solver. save delegates to Project.save. move uses grid deltas, zero-based part and wire indices and junction coordinates. An impossible route raises ValueError.
+\par{\small\begin{verbatim}
+load(path)
+construct(path=None, *, session=None)
+active(*, session=None)
+describe(project=None)
+validate(project=None)
+save(path, project=None)
+move(dx, dy, *, parts=(), wires=(), junctions=(), project=None)
+\end{verbatim}}
+
+\subsection{Validation}Read valid as a Boolean property. The errors tuple is empty on success. A successful compile cannot establish convergence.
+\par{\small\begin{verbatim}
+Validation(errors: tuple[str, ...] = ()) -> None
+valid  # property
+\end{verbatim}}
+
+\subsection*{Worked example}\textcolor{blue}{\small cookbook.py / circuit}\par
+\par{\small\begin{verbatim}
+from circuitbench import circuit
+file = root / "divider.cwb"
+circuit.save(file, p)
+detached = circuit.load(file)
+other = cb.EngineSession()
+opened = circuit.construct(file, session=other)
+assert circuit.active(session=other) is opened
+print(circuit.describe(opened))
+check = circuit.validate(opened)
+assert check.valid, check.errors
+print(circuit.Validation(("Missing ground",)).valid)
+# A moved draft is independent. Use an unconnected part here.
+loose = cb.Project()
+loose.add("R", (0, 0))
+moved = circuit.move(1, 0, parts=[0], project=loose)
+assert moved.parts[0].x == 1 and loose.parts[0].x == 0
+\end{verbatim}}
+
+\clearpage\pageheader{Reference and value edits}\label{filecomponent}\textcolor{blue}{\api{circuitbench/component.py}}\par list returns a tuple of live Part objects. get ignores reference case and raises KeyError on a miss. edit mutates and returns that part. It checks reference uniqueness, source syntax and positive passive values, updates current and power marker references and moves instance variables. Recompile to check the whole circuit. The example changes only a detached divider, giving 10/3 volts.
+\par{\small\begin{verbatim}
+list(project=None)
+get(reference, project=None)
+edit(reference, project=None, *, new_reference=None, value=None)
+\end{verbatim}}
+
+\subsection*{Worked example}\textcolor{blue}{\small cookbook.py / component}\par
+\par{\small\begin{verbatim}
+from circuitbench import component
+print([item.ref for item in component.list(detached)])
+assert component.get("r1", detached).value == "1k"
+changed = component.edit("R1", detached, new_reference="R9",
+                         value="2k")
+assert changed.ref == "R9"
+assert abs(session.simulate(detached).voltage("out")[0]
+           - 10 / 3) < 1e-7
+\end{verbatim}}
+
+\clearpage\pageheader{Electrical names and points}\label{filenet}\textcolor{blue}{\api{circuitbench/net.py}}\par list returns sorted distinct electrical names. get resolves a case-insensitive name to a tuple of grid points or raises KeyError. Use node 0 for ground. Recompute after changing geometry. A display alias need not be a net name.
+\par{\small\begin{verbatim}
+list(project=None)
+get(name, project=None)
+\end{verbatim}}
+
+\subsection*{Worked example}\textcolor{blue}{\small cookbook.py / net}\par
+\par{\small\begin{verbatim}
+from circuitbench import net
+print(net.list(p))
+points = net.get("OUT", p)
+assert (5, -2) in points
+\end{verbatim}}
+
+\clearpage\pageheader{SPICE decks}\label{filenetlist}\textcolor{blue}{\api{circuitbench/netlist.py}}\par generate returns a SPICE string for the active profile. export writes ASCII to the given path. Create its parent first. For the solver control block use waveforms.analysis\_deck. Keep the project file separately because the deck does not preserve editor layout.
+\par{\small\begin{verbatim}
+generate(project=None)
+export(path, project=None)
+\end{verbatim}}
+
+\subsection*{Worked example}\textcolor{blue}{\small cookbook.py / netlist}\par
+\par{\small\begin{verbatim}
+from circuitbench import netlist
+deck = netlist.generate(p)
+netlist.export(root / "divider.cir", p)
+assert ".op" in deck.lower()
+\end{verbatim}}
+
+\clearpage\pageheader{Components, profiles and hierarchy}\label{filemodel}\textcolor{blue}{\api{circuitbench/model.py}}\par The compiler takes a Project and a mutable measurement list. compile\_circuit returns element lines, sorted models, definitions and references. netlist adds options, the directive and deck terminator. scoped\_name isolates hierarchical names. Use connectivity to map points to names, on\_wire for point inclusion and marker\_node for unambiguous probe placement. translate\_selection edits in place. schematic\_bounds returns four extrema or None. center\_generated\_schematic repositions a generated sheet. valid\_label\_style tests a style dictionary. validate\_plot\_layouts rejects malformed saved plot settings.
+\par{\small\begin{verbatim}
+validate_plot_layouts(layouts)
+number(token)
+symbol_geometry(sides)
+valid_label_style(style)
+schematic_bounds(project)
+center_generated_schematic(project)
+on_wire(point, wire)
+port_groups(model)
+shared_port_pins(project, part)
+normalized_label(name)
+connectivity(project)
+source_tokens(value)
+source_value(value)
+part_parameters(project, part)
+diode_model(name, current, emission)
+qucs_diode_model(name, parameters)
+translate_selection(project, selected_parts, selected_wires,
+    selected_junctions, dx, dy, *, reroute_terminals=False,
+    vertical_first=False)
+marker_node(point, project, nodes)
+validate_design(project, *, check_nets=True)
+reusable_subcircuit(project)
+emit_subcircuit(name, model, depth)
+simulation_cards(project)
+behavioral_value(value, variables, nodes, renamed)
+netlist(project, measurements=None)
+compile_circuit(project, measurements, ports=None, scope='', depth=0)
+scoped_name(scope, name)
+example()
+\end{verbatim}}
+
+\subsection{Part}ref identifies the instance and kind chooses the symbol. x and y are grid coordinates. rotation counts quarter turns. pins returns world coordinates. device\_offsets and box\_offsets return local pin positions. is\_op07 checks the special amplifier case. Label styling changes presentation.
+\par{\small\begin{verbatim}
+Part(ref: str, kind: str, x: int, y: int, value: str, rotation: int = 0,
+    port_names: list[str] = <factory>, legacy_pin_layout: bool = False,
+    opamp_symbol: bool = False, port_sides: list[str] = <factory>,
+    label_style: dict = <factory>) -> None
+is_op07(self)
+pins(self)
+device_offsets(self)
+box_offsets(self)
+\end{verbatim}}
+
+\subsection{Profile}frequency\_range returns a logarithmic sweep clause. directive validates and renders an analysis card. node checks name syntax only. Fourier uses a transient deck plus postprocessing.
+\par{\small\begin{verbatim}
+Profile(mode: str = 'OP', step: str = '10u', stop: str = '5m', start: str =
+    '0', start_hz: str = '10', stop_hz: str = '100k', points: int = 50,
+    sweep_source: str = 'V1', sweep_start: str = '0', sweep_stop: str = '10',
+    sweep_step: str = '1', input_node: str = 'in', output_node: str = 'out',
+    fourier_hz: str = '1k') -> None
+frequency_range(self)
+directive(self)
+node(name)
+\end{verbatim}}
+
+\subsection{Project}dump returns JSON text. load reconstructs from text, whereas circuit.load takes a path. save uses a temporary file and replacement. add and add\_profile mutate the instance. copy\_active copies the current settings. remove\_active\_profile requires another profile. Legacy pin preservation is a compatibility operation. Keep design variables as expressions and per-instance overrides in instance\_variables.
+\par{\small\begin{verbatim}
+Project(parts: list[Part] = <factory>, wires: list[tuple] = <factory>,
+    junctions: list[tuple] = <factory>, profiles: dict[str, Profile] =
+    <factory>, active: str = 'Operating point', diode_models: dict[str,
+    tuple[str, str]] = <factory>, qucs_models: dict[str, dict[str, str]] =
+    <factory>, subcircuits: dict[str, dict] = <factory>, device_models:
+    dict[str, dict] = <factory>, markers: list[dict] = <factory>,
+    voltage_labels: dict[str, dict] = <factory>, element_colors: dict =
+    <factory>, node_display_names: dict = <factory>, annotations: list =
+    <factory>, design_variables: dict = <factory>, simulation_options: dict =
+    <factory>, instance_variables: dict = <factory>, analysis_plan: dict =
+    <factory>, run_measurements: list = <factory>, plot_layouts: dict =
+    <factory>, subcircuit_design: dict | None = None) -> None
+register_qucs_diode(self, entry)
+add(self, kind, point)
+add_profile(self, name, mode, copy_active=False)
+remove_active_profile(self)
+dump(self, *, include_label_styles=True)
+load(source, *, _depth=0)
+preserve_connected_legacy_pins(self)
+save(self, path)
+\end{verbatim}}
+
+\subsection*{Worked example}\textcolor{blue}{\small cookbook.py / model}\par
+\par{\small\begin{verbatim}
+# A Part stores schematic grid coordinates. Use pins for electrical
+# positions. Offsets describe local device and box shapes.
+r = cb.Part("R7", "R", 0, 0, "1k")
+print(r.pins(), r.is_op07())
+print(cb.Part("Q1", "Q", 0, 0, "NPN").device_offsets())
+box = cb.Part("X1", "X", 0, 0, "CELL", port_names=["A","B"])
+print(box.box_offsets(), m.symbol_geometry(["Left","Right"]))
+print(m.number("4.7k"), m.normalized_label("OUT"))
+print(m.source_tokens("SIN(0 2 1k)"), m.source_value("5"))
+print(m.part_parameters(p, p.parts[0]))
+print(m.valid_label_style({}))
+m.validate_plot_layouts(p.plot_layouts)
+print(m.schematic_bounds(p))
+draft = cb.Project.load(p.dump())
+draft.preserve_connected_legacy_pins()
+m.center_generated_schematic(draft)
+draft.save(root / "centered.cwb")
+draft.add_profile("Test", "DC")
+draft.remove_active_profile()
+profile = cb.Profile("AC", points=20)
+print(profile.frequency_range(), profile.directive())
+print(cb.Profile.node("out"))
+nodes = m.connectivity(p)
+print(m.marker_node((5, -2), p, nodes))
+assert m.on_wire((3, -2), p.wires[1])
+m.translate_selection(moved, {0}, set(), set(), 1, 0)
+print(m.diode_model("DX", "1e-14", "1"))
+print(m.qucs_diode_model("DY", {"IS":"1e-14","N":"1"}))
+print(m.behavioral_value("V=2*v(out)", {}, {"out"}, {}))
+print(m.simulation_cards(p), m.scoped_name("cell", "R1"))
+measurements = []
+print(m.netlist(p, measurements))
+lines, models, definitions, refs = m.compile_circuit(p, [])
+
+# Expose both terminals of a resistor as reusable ports.
+cell = cb.Project(parts=[r, cb.Part("N1","N",-2,0,"a"),
+                         cb.Part("N2","N",2,0,"b")])
+cell.subcircuit_design = dict(name="CELL", ports=[
+    dict(name="A", net="a", side="Left"),
+    dict(name="B", net="b", side="Right")])
+m.validate_design(cell)
+name, definition = m.reusable_subcircuit(cell)
+print(m.emit_subcircuit(name, definition, 0))
+print(m.port_groups(definition))
+wrapper = cb.Project(subcircuits={name:definition})
+print(m.shared_port_pins(wrapper, box))
+\end{verbatim}}
+
+\clearpage\pageheader{Routing and history}\label{filecommands}\textcolor{blue}{\api{circuitbench/commands.py}}\par Keep dump strings on two history stacks. restore\_snapshot transfers the present snapshot to the opposite stack and returns a replacement project or None. edit\_part can run before\_edit after validation and update hidden\_parameters. add\_wire inserts a horizontal leg then a vertical leg, dropping empty legs. add\_junction reports whether a point was new. remove\_selection uses indices except for junction coordinates. transform\_part edits in place and rejects connectivity changes. routed\_move returns a draft and reason. align uses median Y and distribute spaces by X. Use at least two parts for distribution.
+\par{\small\begin{verbatim}
+edit_part(project, reference, *, new_reference=None, value=None,
+    hidden_parameters=None, before_edit=None)
+routed_move(project, parts, wires, junctions, dx, dy)
+restore_snapshot(project, source, target)
+add_wire(project, start, end)
+add_junction(project, point)
+remove_selection(project, *, parts=(), wires=(), junctions=(), markers=())
+transform_part(project, part, x, y, rotation)
+arrange_parts(project, indices, mode)
+\end{verbatim}}
+
+\subsection*{Worked example}\textcolor{blue}{\small cookbook.py / commands}\par
+\par{\small\begin{verbatim}
+from circuitbench import commands as cmd
+work = cb.Project()
+work.add("R", (0, 0))
+work.add("R", (10, 2))
+undo, redo = [work.dump()], []
+cmd.edit_part(work, "R1", value="3k")
+work = cmd.restore_snapshot(work, undo, redo)
+cmd.transform_part(work, work.parts[0], 0, 0, 1)
+aligned = cmd.arrange_parts(work, [0, 1], "align")
+copy, reason = cmd.routed_move(aligned, {1}, set(), set(), 1, 0)
+assert copy is not None, reason
+segments = cmd.add_wire(copy, (20, 0), (24, 4))
+assert len(segments) == 2
+cmd.add_junction(copy, (24, 0))
+cmd.remove_selection(copy, wires=[0], junctions=[(24, 0)])
+\end{verbatim}}
+
+\clearpage\pageheader{Sweep plans and queues}\label{fileanalysis}\textcolor{blue}{\api{circuitbench/analysis.py}}\par targets lists R, C, L, \$variable and @temperature choices. set\_target mutates a snapshot. assignments forms a Cartesian product of distinct axes with a 64-combination cap. plan\_jobs clones enabled profiles first, then sweep jobs. jobs omits assignment metadata. run\_plan is lazy. Iterate to execute and stop on errors. allocate\_run creates a numbered folder in an existing parent.
+\par{\small\begin{verbatim}
+allocate_run(parent, path, label)
+targets(project)
+set_target(project, target, value)
+assignments(plan)
+plan_jobs(project)
+jobs(project)
+run_plan(project, backend, *, timeout=60, cancel=None, notify=None)
+\end{verbatim}}
+
+\subsection{AnalysisJob}A frozen job carries the snapshot, display label and optional swept values. The contained Project itself remains mutable.
+\par{\small\begin{verbatim}
+AnalysisJob(project: Project, label: str, assignment: dict | None = None) ->
+    None
+\end{verbatim}}
+
+\subsection{AnalysisBatch}Check truth before next\_job to avoid exhausting the queue. Pass completed to finish to retain subsequent jobs. Other statuses clear the queue.
+\par{\small\begin{verbatim}
+AnalysisBatch(project)
+next_job(self)
+finish(self, status)
+\end{verbatim}}
+
+\subsection*{Worked example}\textcolor{blue}{\small cookbook.py / analysis}\par
+\par{\small\begin{verbatim}
+from circuitbench import analysis as a
+plan = cb.Project.load(p.dump())
+print(a.targets(plan))
+a.set_target(plan, "@temperature", "27")
+plan.analysis_plan = dict(enabled=[], parametric=True,
+    profile=plan.active, ref="R1", values=["1k","2k"],
+    second_ref="R2", second_values=["1k","3k"])
+assert len(a.assignments(plan.analysis_plan)) == 4
+print([job.label for job in a.plan_jobs(plan)])
+print([label for snapshot, label in a.jobs(plan)])
+single = a.AnalysisJob(p, "Nominal")
+queue = a.AnalysisBatch(plan)
+while queue:
+    job = queue.next_job()
+    queue.finish("completed" if circuit.validate(job.project).valid
+                 else "failed")
+sweep = list(a.run_plan(plan, backend))
+for job, result in sweep:
+    print(job.assignment, result.voltage("out")[0])
+folder = a.allocate_run(root, file, "nominal")
+\end{verbatim}}
+
+\clearpage\pageheader{Backends, events and saved runs}\label{filesimulation}\textcolor{blue}{\api{circuitbench/simulation.py}}\par Discovery checks NGSPICE, a supplied bundled file, then ngspice\_con and ngspice on PATH. prepare creates a serialized revision and two decks. write requires an existing folder. execute\_run converts a backend exit or exception to a terminal event. Pass prepared to parse a result. simulate\_project raises on failure and cleans temporary storage unless given a folder. Use a fresh directory for every run. Callbacks receive pending, running and a terminal event synchronously. Set a threading.Event from another thread to cancel.
+\par{\small\begin{verbatim}
+discover_solver(bundled=None)
+prepare(project, *, capture_bias=False, deck=None)
+read_run(folder, prepared, *, assignment=None)
+execute_run(backend, folder, *, prepared=None, assignment=None, cancel=None,
+    timeout=None, notify=None)
+simulate_project(project, backend, *, deck=None, timeout=60, cancel=None,
+    notify=None, assignment=None, folder=None, capture_bias=False)
+\end{verbatim}}
+
+\subsection{SimulationError}A ValueError subclass for solver failures and timeouts. Read the error message and retained stderr.log.
+\par{\small\begin{verbatim}
+SimulationError(message)
+\end{verbatim}}
+
+\subsection{SimulationCancelled}A SimulationError subclass. Catch this first to distinguish requested cancellation from failed execution.
+\par{\small\begin{verbatim}
+SimulationCancelled(message)
+\end{verbatim}}
+
+\subsection{PreparedRun}revision holds project JSON. deck is the user deck and solver\_deck contains control commands. write creates schematic.cir, circuit.cir, project.cwb and optional operating-point.json.
+\par{\small\begin{verbatim}
+PreparedRun(revision: str, deck: str, solver_deck: str, bias: dict | None) ->
+    None
+write(self, folder)
+\end{verbatim}}
+
+\subsection{SimulationResult}signal performs case-insensitive vector lookup and returns a list. time and frequency are properties. Missing columns raise KeyError. voltage and current construct vector names. Numeric samples may be complex. Reconstruct the input with Project.load(result.revision).
+\par{\small\begin{verbatim}
+SimulationResult(plot: circuitbench.waveforms.Plot, revision: str, metadata:
+    dict, stdout: str, stderr: str) -> None
+signal(self, name)
+time  # property
+frequency  # property
+voltage(self, node)
+current(self, reference)
+\end{verbatim}}
+
+\subsection{SimulationBackend}A structural protocol. Supply an object implementing execute and producing stdout.log, stderr.log and result.raw in the prepared directory. Return zero for success. See driver.execute below.
+\par{\small\begin{verbatim}
+execute(self, folder: pathlib.Path, *, cancel: threading.Event | None = None,
+    timeout: float | None = None) -> int
+\end{verbatim}}
+
+\subsection{NgspiceBackend}Pass an absolute executable path when overriding discovery. execute runs batch mode in the supplied folder and returns an integer exit code. Set timeout explicitly for low-level calls.
+\par{\small\begin{verbatim}
+NgspiceBackend(executable=None)
+execute(self, folder, *, cancel=None, timeout=None)
+\end{verbatim}}
+
+\subsection{RunEvent}Inspect state before result. The default exit code of -1 can indicate that no return code was obtained. A failed event can carry only a nonzero exit code.
+\par{\small\begin{verbatim}
+RunEvent(state: str, folder: pathlib.Path, exit_code: int = -1, result:
+    circuitbench.simulation.SimulationResult | None = None, error: str | None
+    = None) -> None
+\end{verbatim}}
+
+\subsection*{Worked example}\textcolor{blue}{\small cookbook.py / simulation}\par
+\par{\small\begin{verbatim}
+from circuitbench import simulation as sim
+from threading import Event
+print(sim.discover_solver())
+driver: sim.SimulationBackend = sim.NgspiceBackend()
+prepared = sim.prepare(p)
+assert isinstance(prepared, sim.PreparedRun)
+prepared.write(folder)
+assert driver.execute(folder, timeout=30) == 0
+saved = sim.read_run(folder, prepared)
+assert isinstance(saved, sim.SimulationResult)
+print(saved.signal("v(out)"), saved.current("V1"))
+print(ac_result.frequency[:2], tr.time[:2])
+events = []
+event = sim.execute_run(driver, folder, prepared=prepared,
+                        notify=events.append, timeout=30)
+assert isinstance(event, sim.RunEvent)
+assert event.state == "completed", event.error
+print([e.state for e in events])
+stop = Event()
+stop.set()
+try:
+    sim.simulate_project(p, driver, cancel=stop)
+except sim.SimulationCancelled:
+    print("Cancelled before launch")
+except sim.SimulationError as error:
+    raise RuntimeError("Check solver logs") from error
+\end{verbatim}}
+
+\clearpage\pageheader{Latest result and CSV}\label{fileresults}\textcolor{blue}{\api{circuitbench/results.py}}\par latest can be None. export uses the explicit result or the current session and raises ValueError when neither is available. Keep the returned result for each trial rather than relying on a changing latest pointer. CSV contains samples; retain revision and metadata separately for reproducibility.
+\par{\small\begin{verbatim}
+latest(*, session=None)
+export(path, result=None)
+\end{verbatim}}
+
+\subsection*{Worked example}\textcolor{blue}{\small cookbook.py / results}\par
+\par{\small\begin{verbatim}
+from circuitbench import results
+last = results.latest(session=session)
+assert last is not None
+results.export(root / "trace.csv", ac_result)
+\end{verbatim}}
+
+\clearpage\pageheader{Raw data, bias and measurements}\label{filewaveforms}\textcolor{blue}{\api{circuitbench/waveforms.py}}\par load\_plot reads ngspice ASCII raw data. bias\_deck adds internal probes and returns their map. bias\_readings translates them to node and current records. trim\_bias\_vectors edits the Plot and returns remapped selected indices. ac\_excitation\_missing checks for a provably absent AC drive. bandwidth interpolates on log frequency around a finite peak and requires both half-power crossings. A one-sided filter can have a cutoff without a bandwidth.
+\par{\small\begin{verbatim}
+ac_excitation_missing(project)
+measurement_result(value, limits)
+measurement_text(result)
+bandwidth(plot, column, start, stop)
+named_measurements(plot, definitions)
+load_plot(path)
+analysis_deck(deck, profile=None)
+bias_deck(project)
+bias_readings(plot, operating_point)
+trim_bias_vectors(plot, operating_point, selected)
+\end{verbatim}}
+
+\subsection{Plot}names and units align by column with every row. describe builds run metadata. marker\_columns consumes (label, first, second) triples, appends derived columns when needed and returns selected indices. A second vector means a difference. A two-voltage list with a current means power. export writes CSV.
+\par{\small\begin{verbatim}
+Plot(title: str, names: list[str], units: list[str], rows:
+    list[list[complex]]) -> None
+describe(self, profile, run, sweep=None, mode=None)
+marker_columns(self, measurements)
+export(self, path)
+\end{verbatim}}
+
+\step{Named measurements}{Each definition has a unique name, metric, vector, start and stop strings, then optionally two limit strings. Empty bounds use the available range. Value at X uses start. Read value, passed and limits when present, or error per name. Use the exact Unicode minus in the bandwidth name via the last entry of RUN\_METRICS. Interval RMS integrates the squared linear interpolation. It can differ from sample RMS on irregular grids.}
+\par{\small\begin{verbatim}
+# After creating band in the worked example below
+for metric in w.RUN_METRICS:
+    print(metric, w.named_measurements(band, [
+        ("test", metric, "v(out)", "10", "1k")]))
+\end{verbatim}}
+
+\subsection*{Worked example}\textcolor{blue}{\small cookbook.py / waveforms}\par
+\par{\small\begin{verbatim}
+from circuitbench import waveforms as w
+raw = w.load_plot(folder / "result.raw")
+print(raw.describe("Operating point", folder.name))
+raw.export(root / "raw.csv")
+print(w.ac_excitation_missing(p))
+print(w.analysis_deck(deck))
+bias_source, meta = w.bias_deck(p)
+bias = sim.simulate_project(p, backend, deck=bias_source).plot
+print(w.bias_readings(bias, meta))
+selected = bias.marker_columns([("out", "v(out)", None)])
+print(w.trim_bias_vectors(bias, meta, selected))
+# Synthetic bandpass with two crossings bracketing the peak.
+band = w.Plot("AC", ["frequency","v(out)"],
+              ["frequency","voltage"],
+              [[10,0.1],[100,1.0],[1000,0.1]])
+print(w.bandwidth(band, 1, "", ""))
+limits = w.measurement_result(5, ("4.9","5.1"))
+print(w.measurement_text(limits))
+spec = [("peak","Maximum","v(out)","","","0.9","1.1")]
+assert w.named_measurements(band, spec)["peak"]["passed"]
+\end{verbatim}}
+
+\clearpage\pageheader{Expressions and design variables}\label{fileplotmath}\textcolor{blue}{\api{circuitbench/plot\_math.py}}\par evaluate returns one sample per row. Use design\_scalar for a numeric token or expression and design\_lookup for a resolved variable. resolve\_design follows dependencies and rejects cycles. evaluate\_design accepts a lookup callback. level\_crossings yields interpolated positions within bounds. linear\_square\_integral integrates the square of one linear segment exactly. sample\_rms gives equal weight to finite samples.
+\par{\small\begin{verbatim}
+sample_rms(samples)
+linear_square_integral(width, first, last)
+level_crossings(xs, ys, level, lower, upper)
+series_transform(name, xs, values)
+evaluate(expression, plot)
+evaluate_design(expression, lookup, number)
+resolve_design(expressions, number)
+design_scalar(value, variables, number)
+design_lookup(variables, name)
+\end{verbatim}}
+
+\step{Trace expressions}{Use v(out), i(V1) or trace("exact name"). Operators include +, -, *, / and **. Phase and unwrap use degrees. Group delay uses frequency data. Reductions repeat a scalar across the trace. The two minus3db functions give levels rather than crossing frequencies. Use bandwidth for the distance between crossings.}
+\par{\small\begin{verbatim}
+# After importing pm in the worked example below
+pm.evaluate("abs(v(out))", band)
+pm.evaluate("mag(v(out))", band)
+pm.evaluate("real(v(out))", band)
+pm.evaluate("imag(v(out))", band)
+pm.evaluate("phase(v(out))", band)
+pm.evaluate("log(v(out))", band)
+pm.evaluate("ln(v(out))", band)
+pm.evaluate("loge(v(out))", band)
+pm.evaluate("log10(v(out))", band)
+pm.evaluate("db(v(out))", band)
+pm.evaluate("sqrt(v(out))", band)
+pm.evaluate("exp(v(out))", band)
+pm.evaluate("sin(v(out))", band)
+pm.evaluate("cos(v(out))", band)
+pm.evaluate("pow(v(out), 2)", band)
+pm.evaluate("multiply(v(out), 2)", band)
+pm.evaluate("derivative(v(out))", band)
+pm.evaluate("cumintegral(v(out))", band)
+pm.evaluate("unwrap(v(out))", band)
+pm.evaluate("groupdelay(v(out))", band)
+pm.evaluate("rms(v(out))", band)
+pm.evaluate("samplerms(v(out))", band)
+pm.evaluate("min(v(out))", band)
+pm.evaluate("max(v(out))", band)
+pm.evaluate("mean(v(out))", band)
+pm.evaluate("minus3db(v(out))", band)
+pm.evaluate("minus3db_db(db(v(out)))", band)
+\end{verbatim}}
+
+\subsection*{Worked example}\textcolor{blue}{\small cookbook.py / plot\_math}\par
+\par{\small\begin{verbatim}
+from circuitbench import plot_math as pm
+xs, ys = [0,1,2], [0,2,0]
+print(pm.sample_rms(ys), pm.linear_square_integral(1,0,2))
+print(list(pm.level_crossings(xs,ys,1,0,2)))
+print(pm.series_transform("derivative", xs, ys))
+print(pm.evaluate("db(v(out))", band))
+values = pm.resolve_design({"base":"1k","total":"base*2"},
+                           m.number)
+print(pm.design_lookup(values,"total"))
+print(pm.design_scalar("total/2", values, m.number))
+print(pm.evaluate_design("base+1", values.__getitem__, m.number))
+\end{verbatim}}
+
+\clearpage\pageheader{Interpolation, clipping and spectra}\label{filewaveformmath}\textcolor{blue}{\api{circuitbench/waveform\_math.py}}\par sample interpolates on increasing X and returns NaN outside the range. fft expects a nonempty power-of-two length. hann\_spectrum takes at least eight samples, resamples uniformly, removes the mean and returns span, amplitudes and peak bin. Divide bin by span for frequency. visible\_segments clips lines to the view. measure\_visible returns metrics, timing markers, segments, points, minimum, maximum, start, end and sample RMS. Presentation 0 means magnitude or real, 1 phase and 2 dB. Supply raw samples separately.
+\par{\small\begin{verbatim}
+sample(xs, ys, x)
+fft(values)
+visible_segments(xs, ys, x_limits, y_limits, logarithmic)
+hann_spectrum(candidates, lo, hi)
+measure_visible(display_x, values, x_limits, y_limits, logarithmic,
+    raw_values, axis, unit, presentation)
+\end{verbatim}}
+
+\subsection*{Worked example}\textcolor{blue}{\small cookbook.py / waveform\_math}\par
+\par{\small\begin{verbatim}
+from circuitbench import waveform_math as wm
+from math import sin, tau
+assert wm.sample(xs, ys, 0.5) == 1
+print(list(wm.visible_segments(xs,ys,(0,2),(0,1),False)))
+measured = wm.measure_visible(xs,ys,(0,2),(-1,3),False,
+                              ys,"time","voltage",0)
+print(measured[0])
+samples = [sin(tau*i/8) for i in range(32)]
+print(wm.fft(samples)[4])
+span, amps, peak = wm.hann_spectrum(list(enumerate(samples)),0,31)
+print(peak/span, amps[peak])
+\end{verbatim}}
+
+\clearpage\pageheader{Comparing runs}\label{fileoverlays}\textcolor{blue}{\api{circuitbench/overlays.py}}\par Use nonempty (label, Plot) pairs with the same analysis title and horizontal vector. common\_vectors finds shared names. overlay\_plot resamples onto the first axis. A shorter trace yields NaN beyond its range. Differing source grids must increase. The comparison limit is two million cells.
+\par{\small\begin{verbatim}
+common_vectors(runs)
+overlay_plot(runs, title, signals)
+\end{verbatim}}
+
+\subsection*{Worked example}\textcolor{blue}{\small cookbook.py / overlays}\par
+\par{\small\begin{verbatim}
+from circuitbench import overlays
+runs = [("full", ac_result.plot),
+        ("short", session.simulate(p, analysis="AC",
+                                   end="1k").plot)]
+print(overlays.common_vectors(runs))
+comparison = overlays.overlay_plot(runs,"Divider",["v(out)"])
+print(comparison.names)
+\end{verbatim}}
+
+\clearpage\pageheader{Transient power}\label{filepower}\textcolor{blue}{\api{circuitbench/power.py}}\par Select a transient project and a zero-based part index. Terminal currents must be independently measurable. transient\_rows returns time and signed watts. interval\_power clips by sampled bounds and integrates by trapezoids over the retained span. It needs two distinct times. Here each 1 kOhm resistor dissipates 25 mW.
+\par{\small\begin{verbatim}
+transient_rows(project, index, backend, *, cancel=None)
+interval_power(rows, lo, hi)
+\end{verbatim}}
+
+\subsection*{Worked example}\textcolor{blue}{\small cookbook.py / power}\par
+\par{\small\begin{verbatim}
+from circuitbench import power
+tp = cb.Project.load(tr.revision)
+watts = power.transient_rows(tp, 1, backend)
+mean, peak = power.interval_power(watts, 0, 0.005)
+assert abs(mean - 0.025) < 1e-8
+\end{verbatim}}
+
+\clearpage\pageheader{Yield, optimization and Fourier data}\label{filestudymath}\textcolor{blue}{\api{circuitbench/study\_math.py}}\par Use 2 to 64 trials. Optimization checks an inclusive linear grid and selects the closest result to goal. Monte Carlo uses a seeded uniform distribution or normal with midpoint mean and standard deviation equal to one sixth of the range. Normal draws can leave that range. trial\_result reads the final sample, taking magnitude for non-real values. Check failures and cancellation before summarizing. fourier\_data extracts the heading, THD when present and six text columns from stdout.
+\par{\small\begin{verbatim}
+fourier_data(path)
+trial_values(settings, mode)
+trial_result(plot, signal)
+run_trials(project, mode, settings, backend, *, cancel=None, progress=None)
+summarize_trials(record)
+\end{verbatim}}
+
+\subsection*{Worked example}\textcolor{blue}{\small cookbook.py / study\_math}\par
+\par{\small\begin{verbatim}
+from circuitbench import study_math as study
+settings = dict(target="R1", signal="v(out)", min="900",
+                max="1100", count=3, seed=7, pass_min="4.5",
+                pass_max="5.5", goal="5", distribution="uniform")
+for mode in ("Monte Carlo", "Optimization"):
+    print(study.trial_values(settings, mode))
+    record = study.run_trials(p, mode, settings, backend)
+    print(study.summarize_trials(record))
+print(study.trial_result(raw,"v(out)"))
+fourier = cb.Project.load(p.dump())
+fourier.parts[0].value = "SIN(0 1 1k 0 0 0)"
+fourier.add_profile("Harmonics", "FOURIER")
+logdir = a.allocate_run(root, file, "fourier")
+sim.simulate_project(fourier, backend, folder=logdir)
+summary, harmonics = study.fourier_data(logdir / "stdout.log")
+assert harmonics, summary
+print(summary)
+\end{verbatim}}
+
+\clearpage\pageheader{SPICE model files}\label{filespicelibrary}\textcolor{blue}{\api{circuitbench/spice\_library.py}}\par parse\_model returns an uppercase key and model record. model\_statement renders that record. validate\_subcircuit checks 1 to 16 distinct non-ground ports and the body. read\_library yields models, subcircuits and issues. Inspect issues before using partial imports. read\_subcircuits selects blocks. library\_source resolves local includes using an active path set and a mutable remaining-character budget. Includes must stay under the root and within eight levels.
+\par{\small\begin{verbatim}
+model_statement(name, model, parse_number)
+parse_model(line, parse_number)
+validate_subcircuit(name, ports, body, parse_number, parameters=None)
+library_source(path, root, active, remaining)
+read_library(path: pathlib.Path, parse_number)
+read_subcircuits(path: pathlib.Path, parse_number)
+\end{verbatim}}
+
+\subsection*{Worked example}\textcolor{blue}{\small cookbook.py / spice\_library}\par
+\par{\small\begin{verbatim}
+from circuitbench import spice_library as sp
+line = ".model DTEST D(IS=1e-14 N=1)"
+key, model = sp.parse_model(line, m.number)
+print(sp.model_statement(key, model, m.number))
+sp.validate_subcircuit("CELL", ["A","B"], ["R1 A B 1k"], m.number)
+lib = root / "example.lib"
+lib.write_text(line + "\n.subckt CELL A B\nR1 A B 1k\n.ends CELL\n")
+print(sp.library_source(lib, root.resolve(), set(), [100000]))
+models, blocks, issues = sp.read_library(lib, m.number)
+assert not issues, issues
+print(sp.read_subcircuits(lib, m.number))
+\end{verbatim}}
+
+\clearpage\pageheader{Qucs diode import}\label{filequcslibrary}\textcolor{blue}{\api{circuitbench/qucs\_library.py}}\par Use a Qucs-S 0.0.10 library of at most four million characters. import\_diodes skips unsupported entries and raises ValueError if none qualify. Each LibraryDiode contains a name, description and SPICE parameter strings. register\_qucs\_diode returns the model key to use on a D part.
+\par{\small\begin{verbatim}
+import_diodes(path, parse_number)
+\end{verbatim}}
+
+\subsection{LibraryDiode}Inspect parameters before registration. The importer checks positive IS and N. The description can include manufacturer details.
+\par{\small\begin{verbatim}
+LibraryDiode(name: str, description: str, parameters: dict[str, str]) -> None
+\end{verbatim}}
+
+\subsection*{Worked example}\textcolor{blue}{\small cookbook.py / qucs\_library}\par
+\par{\small\begin{verbatim}
+from circuitbench import qucs_library as q
+library = Path("runtime/models/qucs-diodes.lib")
+entry = q.import_diodes(library, m.number)[0]
+assert isinstance(entry, q.LibraryDiode)
+print(entry.name, entry.description, entry.parameters)
+print(draft.register_qucs_diode(entry))
+scratch.cleanup()
+\end{verbatim}}
+
+% LOOKUP
+\clearpage\pageheader{Alphabetical Python index}
+The link opens the defining module. The second column identifies the module or class that owns the name. Page numbers point to chapter starts.
+\small\begin{tabular}{@{}p{0.52\linewidth}p{0.32\linewidth}r@{}}\textbf{Name}&\textbf{Owner}&\textbf{Page}\\\hline
+\hyperref[filewaveforms]{\texttt{ac\_excitation\_missing}} & waveforms & \pageref{filewaveforms}\\
+\hyperref[fileinit]{\texttt{activate}} & EngineSession & \pageref{fileinit}\\
+\hyperref[filecircuit]{\texttt{active}} & circuit & \pageref{filecircuit}\\
+\hyperref[filemodel]{\texttt{add}} & Project & \pageref{filemodel}\\
+\hyperref[filecommands]{\texttt{add\_junction}} & commands & \pageref{filecommands}\\
+\hyperref[filemodel]{\texttt{add\_profile}} & Project & \pageref{filemodel}\\
+\hyperref[filecommands]{\texttt{add\_wire}} & commands & \pageref{filecommands}\\
+\hyperref[fileanalysis]{\texttt{allocate\_run}} & analysis & \pageref{fileanalysis}\\
+\hyperref[filewaveforms]{\texttt{analysis\_deck}} & waveforms & \pageref{filewaveforms}\\
+\hyperref[fileanalysis]{\texttt{AnalysisBatch}} & analysis & \pageref{fileanalysis}\\
+\hyperref[fileanalysis]{\texttt{AnalysisJob}} & analysis & \pageref{fileanalysis}\\
+\hyperref[filecommands]{\texttt{arrange\_parts}} & commands & \pageref{filecommands}\\
+\hyperref[fileanalysis]{\texttt{assignments}} & analysis & \pageref{fileanalysis}\\
+\hyperref[filewaveforms]{\texttt{bandwidth}} & waveforms & \pageref{filewaveforms}\\
+\hyperref[filemodel]{\texttt{behavioral\_value}} & model & \pageref{filemodel}\\
+\hyperref[filewaveforms]{\texttt{bias\_deck}} & waveforms & \pageref{filewaveforms}\\
+\hyperref[filewaveforms]{\texttt{bias\_readings}} & waveforms & \pageref{filewaveforms}\\
+\hyperref[filemodel]{\texttt{box\_offsets}} & Part & \pageref{filemodel}\\
+\hyperref[filemodel]{\texttt{center\_generated\_schematic}} & model & \pageref{filemodel}\\
+\hyperref[fileoverlays]{\texttt{common\_vectors}} & overlays & \pageref{fileoverlays}\\
+\hyperref[filemodel]{\texttt{compile\_circuit}} & model & \pageref{filemodel}\\
+\hyperref[filemodel]{\texttt{connectivity}} & model & \pageref{filemodel}\\
+\hyperref[filecircuit]{\texttt{construct}} & circuit & \pageref{filecircuit}\\
+\hyperref[filesimulation]{\texttt{current}} & SimulationResult & \pageref{filesimulation}\\
+\hyperref[fileinit]{\texttt{default\_session}} & cb & \pageref{fileinit}\\
+\hyperref[filecircuit]{\texttt{describe}} & circuit & \pageref{filecircuit}\\
+\hyperref[filewaveforms]{\texttt{describe}} & Plot & \pageref{filewaveforms}\\
+\hyperref[fileplotmath]{\texttt{design\_lookup}} & plot\_math & \pageref{fileplotmath}\\
+\hyperref[fileplotmath]{\texttt{design\_scalar}} & plot\_math & \pageref{fileplotmath}\\
+\hyperref[filemodel]{\texttt{device\_offsets}} & Part & \pageref{filemodel}\\
+\hyperref[filemodel]{\texttt{diode\_model}} & model & \pageref{filemodel}\\
+\hyperref[filemodel]{\texttt{directive}} & Profile & \pageref{filemodel}\\
+\hyperref[filesimulation]{\texttt{discover\_solver}} & simulation & \pageref{filesimulation}\\
+\hyperref[filemodel]{\texttt{dump}} & Project & \pageref{filemodel}\\
+\hyperref[filecomponent]{\texttt{edit}} & component & \pageref{filecomponent}\\
+\hyperref[filecommands]{\texttt{edit\_part}} & commands & \pageref{filecommands}\\
+\hyperref[filemodel]{\texttt{emit\_subcircuit}} & model & \pageref{filemodel}\\
+\hyperref[fileinit]{\texttt{EngineSession}} & cb & \pageref{fileinit}\\
+\hyperref[fileplotmath]{\texttt{evaluate}} & plot\_math & \pageref{fileplotmath}\\
+\hyperref[fileplotmath]{\texttt{evaluate\_design}} & plot\_math & \pageref{fileplotmath}\\
+\end{tabular}
+\clearpage\textbf{Python index / continued}\par
+\small\begin{tabular}{@{}p{0.52\linewidth}p{0.32\linewidth}r@{}}\textbf{Name}&\textbf{Owner}&\textbf{Page}\\\hline
+\hyperref[filemodel]{\texttt{example}} & model & \pageref{filemodel}\\
+\hyperref[filesimulation]{\texttt{execute}} & SimulationBackend & \pageref{filesimulation}\\
+\hyperref[filesimulation]{\texttt{execute}} & NgspiceBackend & \pageref{filesimulation}\\
+\hyperref[filesimulation]{\texttt{execute\_run}} & simulation & \pageref{filesimulation}\\
+\hyperref[filenetlist]{\texttt{export}} & netlist & \pageref{filenetlist}\\
+\hyperref[fileresults]{\texttt{export}} & results & \pageref{fileresults}\\
+\hyperref[filewaveforms]{\texttt{export}} & Plot & \pageref{filewaveforms}\\
+\hyperref[filewaveformmath]{\texttt{fft}} & waveform\_math & \pageref{filewaveformmath}\\
+\hyperref[fileanalysis]{\texttt{finish}} & AnalysisBatch & \pageref{fileanalysis}\\
+\hyperref[filestudymath]{\texttt{fourier\_data}} & study\_math & \pageref{filestudymath}\\
+\hyperref[filesimulation]{\texttt{frequency}} & SimulationResult & \pageref{filesimulation}\\
+\hyperref[filemodel]{\texttt{frequency\_range}} & Profile & \pageref{filemodel}\\
+\hyperref[filenetlist]{\texttt{generate}} & netlist & \pageref{filenetlist}\\
+\hyperref[filecomponent]{\texttt{get}} & component & \pageref{filecomponent}\\
+\hyperref[filenet]{\texttt{get}} & net & \pageref{filenet}\\
+\hyperref[filewaveformmath]{\texttt{hann\_spectrum}} & waveform\_math & \pageref{filewaveformmath}\\
+\hyperref[filequcslibrary]{\texttt{import\_diodes}} & qucs\_library & \pageref{filequcslibrary}\\
+\hyperref[filepower]{\texttt{interval\_power}} & power & \pageref{filepower}\\
+\hyperref[filemodel]{\texttt{is\_op07}} & Part & \pageref{filemodel}\\
+\hyperref[fileanalysis]{\texttt{jobs}} & analysis & \pageref{fileanalysis}\\
+\hyperref[fileresults]{\texttt{latest}} & results & \pageref{fileresults}\\
+\hyperref[fileplotmath]{\texttt{level\_crossings}} & plot\_math & \pageref{fileplotmath}\\
+\hyperref[filespicelibrary]{\texttt{library\_source}} & spice\_library & \pageref{filespicelibrary}\\
+\hyperref[filequcslibrary]{\texttt{LibraryDiode}} & qucs\_library & \pageref{filequcslibrary}\\
+\hyperref[fileplotmath]{\texttt{linear\_square\_integral}} & plot\_math & \pageref{fileplotmath}\\
+\hyperref[filecomponent]{\texttt{list}} & component & \pageref{filecomponent}\\
+\hyperref[filenet]{\texttt{list}} & net & \pageref{filenet}\\
+\hyperref[filecircuit]{\texttt{load}} & circuit & \pageref{filecircuit}\\
+\hyperref[filemodel]{\texttt{load}} & Project & \pageref{filemodel}\\
+\hyperref[filewaveforms]{\texttt{load\_plot}} & waveforms & \pageref{filewaveforms}\\
+\hyperref[filewaveforms]{\texttt{marker\_columns}} & Plot & \pageref{filewaveforms}\\
+\hyperref[filemodel]{\texttt{marker\_node}} & model & \pageref{filemodel}\\
+\hyperref[filewaveformmath]{\texttt{measure\_visible}} & waveform\_math & \pageref{filewaveformmath}\\
+\hyperref[filewaveforms]{\texttt{measurement\_result}} & waveforms & \pageref{filewaveforms}\\
+\hyperref[filewaveforms]{\texttt{measurement\_text}} & waveforms & \pageref{filewaveforms}\\
+\hyperref[filespicelibrary]{\texttt{model\_statement}} & spice\_library & \pageref{filespicelibrary}\\
+\hyperref[filecircuit]{\texttt{move}} & circuit & \pageref{filecircuit}\\
+\hyperref[filewaveforms]{\texttt{named\_measurements}} & waveforms & \pageref{filewaveforms}\\
+\hyperref[filemodel]{\texttt{netlist}} & model & \pageref{filemodel}\\
+\hyperref[fileanalysis]{\texttt{next\_job}} & AnalysisBatch & \pageref{fileanalysis}\\
+\end{tabular}
+\clearpage\textbf{Python index / continued}\par
+\small\begin{tabular}{@{}p{0.52\linewidth}p{0.32\linewidth}r@{}}\textbf{Name}&\textbf{Owner}&\textbf{Page}\\\hline
+\hyperref[filesimulation]{\texttt{NgspiceBackend}} & simulation & \pageref{filesimulation}\\
+\hyperref[filemodel]{\texttt{node}} & Profile & \pageref{filemodel}\\
+\hyperref[filemodel]{\texttt{normalized\_label}} & model & \pageref{filemodel}\\
+\hyperref[filemodel]{\texttt{number}} & model & \pageref{filemodel}\\
+\hyperref[filemodel]{\texttt{on\_wire}} & model & \pageref{filemodel}\\
+\hyperref[fileoverlays]{\texttt{overlay\_plot}} & overlays & \pageref{fileoverlays}\\
+\hyperref[filespicelibrary]{\texttt{parse\_model}} & spice\_library & \pageref{filespicelibrary}\\
+\hyperref[filemodel]{\texttt{Part}} & model & \pageref{filemodel}\\
+\hyperref[filemodel]{\texttt{part\_parameters}} & model & \pageref{filemodel}\\
+\hyperref[filemodel]{\texttt{pins}} & Part & \pageref{filemodel}\\
+\hyperref[fileanalysis]{\texttt{plan\_jobs}} & analysis & \pageref{fileanalysis}\\
+\hyperref[filewaveforms]{\texttt{Plot}} & waveforms & \pageref{filewaveforms}\\
+\hyperref[filemodel]{\texttt{port\_groups}} & model & \pageref{filemodel}\\
+\hyperref[filesimulation]{\texttt{prepare}} & simulation & \pageref{filesimulation}\\
+\hyperref[filesimulation]{\texttt{PreparedRun}} & simulation & \pageref{filesimulation}\\
+\hyperref[filemodel]{\texttt{preserve\_connected\_legacy\_pins}} & Project & \pageref{filemodel}\\
+\hyperref[filemodel]{\texttt{Profile}} & model & \pageref{filemodel}\\
+\hyperref[filemodel]{\texttt{Project}} & model & \pageref{filemodel}\\
+\hyperref[filemodel]{\texttt{qucs\_diode\_model}} & model & \pageref{filemodel}\\
+\hyperref[filespicelibrary]{\texttt{read\_library}} & spice\_library & \pageref{filespicelibrary}\\
+\hyperref[filesimulation]{\texttt{read\_run}} & simulation & \pageref{filesimulation}\\
+\hyperref[filespicelibrary]{\texttt{read\_subcircuits}} & spice\_library & \pageref{filespicelibrary}\\
+\hyperref[filemodel]{\texttt{register\_qucs\_diode}} & Project & \pageref{filemodel}\\
+\hyperref[filemodel]{\texttt{remove\_active\_profile}} & Project & \pageref{filemodel}\\
+\hyperref[filecommands]{\texttt{remove\_selection}} & commands & \pageref{filecommands}\\
+\hyperref[fileinit]{\texttt{require\_project}} & EngineSession & \pageref{fileinit}\\
+\hyperref[fileplotmath]{\texttt{resolve\_design}} & plot\_math & \pageref{fileplotmath}\\
+\hyperref[filecommands]{\texttt{restore\_snapshot}} & commands & \pageref{filecommands}\\
+\hyperref[filemodel]{\texttt{reusable\_subcircuit}} & model & \pageref{filemodel}\\
+\hyperref[filecommands]{\texttt{routed\_move}} & commands & \pageref{filecommands}\\
+\hyperref[fileanalysis]{\texttt{run\_plan}} & analysis & \pageref{fileanalysis}\\
+\hyperref[filestudymath]{\texttt{run\_trials}} & study\_math & \pageref{filestudymath}\\
+\hyperref[filesimulation]{\texttt{RunEvent}} & simulation & \pageref{filesimulation}\\
+\hyperref[filewaveformmath]{\texttt{sample}} & waveform\_math & \pageref{filewaveformmath}\\
+\hyperref[fileplotmath]{\texttt{sample\_rms}} & plot\_math & \pageref{fileplotmath}\\
+\hyperref[filecircuit]{\texttt{save}} & circuit & \pageref{filecircuit}\\
+\hyperref[filemodel]{\texttt{save}} & Project & \pageref{filemodel}\\
+\hyperref[filemodel]{\texttt{schematic\_bounds}} & model & \pageref{filemodel}\\
+\hyperref[filemodel]{\texttt{scoped\_name}} & model & \pageref{filemodel}\\
+\hyperref[fileplotmath]{\texttt{series\_transform}} & plot\_math & \pageref{fileplotmath}\\
+\end{tabular}
+\clearpage\textbf{Python index / continued}\par
+\small\begin{tabular}{@{}p{0.52\linewidth}p{0.32\linewidth}r@{}}\textbf{Name}&\textbf{Owner}&\textbf{Page}\\\hline
+\hyperref[fileanalysis]{\texttt{set\_target}} & analysis & \pageref{fileanalysis}\\
+\hyperref[filemodel]{\texttt{shared\_port\_pins}} & model & \pageref{filemodel}\\
+\hyperref[filesimulation]{\texttt{signal}} & SimulationResult & \pageref{filesimulation}\\
+\hyperref[fileinit]{\texttt{simulate}} & EngineSession & \pageref{fileinit}\\
+\hyperref[fileinit]{\texttt{simulate}} & cb & \pageref{fileinit}\\
+\hyperref[filesimulation]{\texttt{simulate\_project}} & simulation & \pageref{filesimulation}\\
+\hyperref[filemodel]{\texttt{simulation\_cards}} & model & \pageref{filemodel}\\
+\hyperref[filesimulation]{\texttt{SimulationBackend}} & simulation & \pageref{filesimulation}\\
+\hyperref[filesimulation]{\texttt{SimulationCancelled}} & simulation & \pageref{filesimulation}\\
+\hyperref[filesimulation]{\texttt{SimulationError}} & simulation & \pageref{filesimulation}\\
+\hyperref[filesimulation]{\texttt{SimulationResult}} & simulation & \pageref{filesimulation}\\
+\hyperref[filemodel]{\texttt{source\_tokens}} & model & \pageref{filemodel}\\
+\hyperref[filemodel]{\texttt{source\_value}} & model & \pageref{filemodel}\\
+\hyperref[filestudymath]{\texttt{summarize\_trials}} & study\_math & \pageref{filestudymath}\\
+\hyperref[filemodel]{\texttt{symbol\_geometry}} & model & \pageref{filemodel}\\
+\hyperref[fileanalysis]{\texttt{targets}} & analysis & \pageref{fileanalysis}\\
+\hyperref[filesimulation]{\texttt{time}} & SimulationResult & \pageref{filesimulation}\\
+\hyperref[filecommands]{\texttt{transform\_part}} & commands & \pageref{filecommands}\\
+\hyperref[filepower]{\texttt{transient\_rows}} & power & \pageref{filepower}\\
+\hyperref[filemodel]{\texttt{translate\_selection}} & model & \pageref{filemodel}\\
+\hyperref[filestudymath]{\texttt{trial\_result}} & study\_math & \pageref{filestudymath}\\
+\hyperref[filestudymath]{\texttt{trial\_values}} & study\_math & \pageref{filestudymath}\\
+\hyperref[filewaveforms]{\texttt{trim\_bias\_vectors}} & waveforms & \pageref{filewaveforms}\\
+\hyperref[fileinit]{\texttt{use\_session}} & cb & \pageref{fileinit}\\
+\hyperref[filecircuit]{\texttt{valid}} & Validation & \pageref{filecircuit}\\
+\hyperref[filemodel]{\texttt{valid\_label\_style}} & model & \pageref{filemodel}\\
+\hyperref[filecircuit]{\texttt{validate}} & circuit & \pageref{filecircuit}\\
+\hyperref[filemodel]{\texttt{validate\_design}} & model & \pageref{filemodel}\\
+\hyperref[filemodel]{\texttt{validate\_plot\_layouts}} & model & \pageref{filemodel}\\
+\hyperref[filespicelibrary]{\texttt{validate\_subcircuit}} & spice\_library & \pageref{filespicelibrary}\\
+\hyperref[filecircuit]{\texttt{Validation}} & circuit & \pageref{filecircuit}\\
+\hyperref[filewaveformmath]{\texttt{visible\_segments}} & waveform\_math & \pageref{filewaveformmath}\\
+\hyperref[filesimulation]{\texttt{voltage}} & SimulationResult & \pageref{filesimulation}\\
+\hyperref[filesimulation]{\texttt{write}} & PreparedRun & \pageref{filesimulation}\\
+\end{tabular}
 \end{document}
