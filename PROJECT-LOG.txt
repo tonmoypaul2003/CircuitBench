@@ -1181,3 +1181,11 @@ entries for substantive historical mistakes.
     Verification: root and versioned v0.7.0 beta executables retained
     matching SHA-256 hashes. Historical builds and current wheels retained.
     No source or project format changes. Delivery: local cleanup.
+
+2026-12-06 — Local generated folders and duplicate artifacts
+    Removed five SHA-256-identical scratch copies and seven generated
+    folders from Desktop, Android build staging and Studio caches.
+    Reclaimed 284.6 MiB. Kept the canonical APK, schematic and versioned
+    Windows builds. Verified that the two required v0.7.0 beta executable
+    copies still match. No source or project format changes.
+    Delivery: local cleanup.
