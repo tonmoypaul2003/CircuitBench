@@ -128,6 +128,51 @@ class GuiTests(unittest.TestCase):
                 finally:
                     editor.close()
 
+    def test_zoomed_graph_pans_without_changing_cursor_or_pins(self):
+        from PyQt6.QtGui import QAction
+
+        editor = self.window
+        for axis, xs in (("frequency", (10, 100, 1000)), ("time", (0, 1, 2))):
+            with self.subTest(axis=axis):
+                page = editor.add_plot_page(Plot("Sweep", [axis, "v(out)"], [axis, "voltage"],
+                                                [[xs[0], 1], [xs[1], 2], [xs[2], 3]]), None, [1])
+                editor.open_plots()
+                self.application.processEvents()
+                subplot = page.subplots[0]
+                wave = subplot.wave
+                subplot.zoom_slider.setValue(200)
+                wave.cursor, wave.cursor_column = 1, 1
+                wave.reference = (0, 1)
+                wave.pins.append((1, 1, "Keep"))
+                wave.pin_shapes.append("Circle")
+                wave.repaint()
+                start = wave.screen_axes[0].center().toPoint()
+                before = wave.zoom_origin
+                end = start + QPoint(18, 18)
+                QTest.mousePress(wave, Qt.MouseButton.MiddleButton, pos=start)
+                QTest.mouseMove(wave, end)
+                QTest.mouseRelease(wave, Qt.MouseButton.MiddleButton, pos=end)
+                self.assertLess(wave.zoom_origin[0], before[0])
+                self.assertGreater(wave.zoom_origin[1], before[1])
+                self.assertEqual(wave.reference, (0, 1))
+                self.assertEqual((wave.cursor, wave.cursor_column), (1, 1))
+                self.assertEqual(wave.pins, [(1, 1, "Keep")])
+                self.assertEqual(wave.zoom, 200)
+                pan = next(action for action in page.findChildren(QAction)
+                           if action.text() == "Pan with left drag")
+                pan.trigger()
+                before = wave.zoom_origin
+                QTest.mousePress(wave, Qt.MouseButton.LeftButton, pos=start)
+                QTest.mouseMove(wave, start - QPoint(18, 18))
+                QTest.mouseRelease(wave, Qt.MouseButton.LeftButton, pos=start - QPoint(18, 18))
+                self.assertGreater(wave.zoom_origin[0], before[0])
+                self.assertLess(wave.zoom_origin[1], before[1])
+                self.assertEqual((wave.cursor, wave.cursor_column), (1, 1))
+                fit = next(action for action in page.findChildren(QAction) if action.text() == "Fit data")
+                fit.trigger()
+                self.assertEqual(wave.zoom_origin, (0., 0.))
+                self.assertEqual(wave.zoom, 100)
+
     def test_escape_cancels_placement_from_ribbon_focus(self):
         from PyQt6.QtWidgets import QToolButton
         editor = self.window

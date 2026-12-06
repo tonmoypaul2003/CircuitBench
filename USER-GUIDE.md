@@ -10,6 +10,8 @@ Use **View → Theme** to switch between Light, Dark, and System. **Accent color
 
 CircuitBench shows notifications when a schematic is saved, a simulation completes or stops, or a waveform CSV is exported. Hover over a temporary notification to keep it visible, or select **Dismiss notification** to close it. Error notifications stay visible until dismissed or superseded. The full error remains in **Simulation output → Diagnostics**. Notifications appear at the bottom left by default. Use **View → Notification placement** to choose a corner for the editor and Simulation window. Use **View → Notification fade-out delay** to set how long temporary notifications stay visible before fading. The default is 2 seconds. CircuitBench remembers both settings.
 
+In Simulation, zoom into a graph, then middle-drag to pan horizontally or vertically. For a trackpad or a mouse without a middle button, enable **Axes → Pan with left drag**. Turn it off to resume left-drag cursor and pin controls. Use **Axes → Fit data** to restore the full view.
+
 ## Desktop v0.7.0 beta
 
 The desktop and the standalone Python API share CB-Engine. Existing .cwb schematics open through the same desktop workflow. To validate or simulate a schematic from Python without Qt, see the [Python API guide](docs/architecture/PYTHON-API.md).

@@ -1297,3 +1297,11 @@ entries for substantive historical mistakes.
     Verification: 100 tests passed, including the rendered color
     regression. Packaged smoke passed and executable hashes match.
     Delivery: local source commit and Windows build.
+
+2026-12-06 — Desktop v0.7.1 beta simulation graph panning
+    Added middle-drag and optional left-drag panning on zoomed graphs.
+    Pan uses the existing axis and zoom state and preserves cursors and
+    pins. Fit data restores the full view. No schematic format changes.
+    Verification: 101 tests, including linear and log-axis panning,
+    and the packaged smoke passed. Executable copies match.
+    Delivery: local source commit and Windows build.

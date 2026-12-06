@@ -52,6 +52,8 @@ class Waveform(QWidget):
         self.pin_offsets = {}
         self.pin_levels = {}
         self.pin_drag = None
+        self.pan_drag = None
+        self.pan_enabled = False
         self.grid_color = None
         self.x_column = 0
         self.x_scale = "Automatic"
@@ -109,6 +111,8 @@ class Waveform(QWidget):
         super().keyPressEvent(event)
 
     def mouseDoubleClickEvent(self,event):
+        if self.pan_enabled or event.button() != Qt.MouseButton.LeftButton:
+            return
         for i,rect in reversed(self.pin_hits):
             if rect.contains(event.position()):
                 self.parent_page.manage_points(i)
@@ -117,6 +121,15 @@ class Waveform(QWidget):
 
     def mousePressEvent(self, event):
         self.activated.emit()
+        button = event.button()
+        if button == Qt.MouseButton.MiddleButton or (self.pan_enabled and button == Qt.MouseButton.LeftButton):
+            if self.screen_axes and self.screen_axes[0].contains(event.position()):
+                self.pan_drag = button, event.position(), self.zoom_origin, self.screen_axes[0].size()
+                self.hover_position = None
+                self.setCursor(Qt.CursorShape.ClosedHandCursor)
+                self.update()
+                event.accept()
+            return
         if event.button() == Qt.MouseButton.LeftButton:
             for index,hit in reversed(self.pin_hits):
                 if hit.contains(event.position()):
@@ -150,14 +163,40 @@ class Waveform(QWidget):
             self.fixed_b = self.cursor,self.cursor_column
             self.b_active = False
 
+    def set_pan_enabled(self, enabled):
+        self.pan_enabled = enabled
+        self.pan_drag = None
+        if enabled:
+            self.setCursor(Qt.CursorShape.OpenHandCursor)
+        else:
+            self.unsetCursor()
+
     def mouseReleaseEvent(self,event):
-        if event.button()==Qt.MouseButton.LeftButton and self.pin_drag is None:
+        if self.pan_drag and event.button() == self.pan_drag[0]:
+            self.pan_drag = None
+            self.set_pan_enabled(self.pan_enabled)
+            event.accept()
+            return
+        if (event.button()==Qt.MouseButton.LeftButton and not self.pan_enabled
+                and self.pin_drag is None):
             self.lock_b()
             self.update()
         self.pin_drag = None
         super().mouseReleaseEvent(event)
 
     def mouseMoveEvent(self, event):
+        if self.pan_drag:
+            button, start, origin, size = self.pan_drag
+            if event.buttons() & button:
+                delta = event.position() - start
+                span = 100 / self.zoom
+                low, high = sorted((0., 1 - span))
+                x = origin[0] - span * delta.x() / size.width()
+                y = origin[1] + span * delta.y() / size.height()
+                self.zoom_origin = max(low, min(high, x)), max(low, min(high, y))
+                self.update()
+                return
+            self.set_pan_enabled(self.pan_enabled)
         if self.pin_drag and event.buttons() & Qt.MouseButton.LeftButton:
             index,origin,offset = self.pin_drag
             self.pin_offsets[index] = offset + event.position()-origin
@@ -640,7 +679,7 @@ class PlotPage(QWidget):
         readout.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         readout.setAccessibleName("Cursor positions and differences")
         self.wave.readout.connect(lambda text: readout.setText(
-            text or "Click the plot for a reading. Right-click to clear."))
+            text or "Click for a reading. Middle-drag to pan a zoomed plot. Right-click to clear."))
         add = QPushButton("Add trace…")
         add.clicked.connect(self.add_trace)
         drop = QPushButton("Remove trace")
@@ -764,6 +803,10 @@ class PlotPage(QWidget):
         axes_limits = axes_menu.addAction("Axis limits…", self.limits_button.click)
         axes_menu.aboutToShow.connect(lambda: axes_limits.setEnabled(self.limits_button.isEnabled()))
         axes_menu.addAction("Fit data", fit.click)
+        pan = axes_menu.addAction("Pan with left drag")
+        pan.setCheckable(True)
+        pan.setToolTip("Pan a zoomed plot with the left mouse button")
+        pan.toggled.connect(self.wave.set_pan_enabled)
         toolbar.insertWidget(1, menu_button("Axes", axes_menu))
         toolbar.insertWidget(2, appearance)
         toolbar.insertWidget(3, self.grid_button)
