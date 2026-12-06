@@ -12,7 +12,7 @@ from circuitbench.commands import arrange_parts
 def command_palette(editor, commands):
     dialog = QDialog(editor)
     dialog.setWindowTitle("Command palette")
-    dialog.resize(470, 300)
+    dialog.resize(550, 340)
     layout = QVBoxLayout(dialog)
     search = QLineEdit(placeholderText="Search commands, profiles, or part references")
     search.setAccessibleName("Search commands")
@@ -24,19 +24,30 @@ def command_palette(editor, commands):
     def filter_entries(query):
         words = query.casefold().split()
         results.clear()
+        matches = []
         for index, (label, detail, _) in enumerate(entries):
-            value = f"{label} {detail}".casefold()
-            if all(word in value for word in words):
-                results.addItem(f"{label}   ·   {detail}")
-                results.item(results.count() - 1).setData(Qt.ItemDataRole.UserRole, index)
+            name = label.casefold()
+            if all(word in f"{name} {detail.casefold()}" for word in words):
+                rank = (name != query.casefold(), not name.startswith(query.casefold()),
+                        not all(word in name for word in words))
+                matches.append((rank, index))
+        for _, index in sorted(matches):
+            label, detail, _ = entries[index]
+            results.addItem(f"{label}   ·   {detail}")
+            results.item(results.count() - 1).setData(Qt.ItemDataRole.UserRole, index)
         results.setCurrentRow(0)
 
     search.textChanged.connect(filter_entries)
     search.returnPressed.connect(lambda: dialog.accept() if results.currentItem() else None)
     results.itemActivated.connect(dialog.accept)
-    down = QShortcut(QKeySequence("Down"), search)
-    down.setContext(Qt.ShortcutContext.WidgetShortcut)
-    down.activated.connect(results.setFocus)
+    def move_selection(delta):
+        row = max(0, min(results.count() - 1, results.currentRow() + delta))
+        if results.count():
+            results.setCurrentRow(row)
+    for key, delta in (("Up", -1), ("Down", 1)):
+        shortcut = QShortcut(QKeySequence(key), search)
+        shortcut.setContext(Qt.ShortcutContext.WidgetShortcut)
+        shortcut.activated.connect(lambda delta=delta: move_selection(delta))
     filter_entries("")
     search.setFocus()
     accepted = dialog.exec()
@@ -138,6 +149,27 @@ class WorkbenchTools:
         self.minimap = CanvasMinimap(editor.canvas)
         self.minimap.hide()
         self.map_key = None
+        self.minimap_action = view.addAction("Show schematic minimap")
+        self.minimap_action.setCheckable(True)
+        self.minimap_action.setChecked(editor.theme_settings.value("schematic_minimap", True, type=bool))
+        self.minimap_action.toggled.connect(self.set_minimap)
+        from .command_bar import CommandBar
+        canvas = editor.takeCentralWidget()
+        workspace = QWidget()
+        layout = QVBoxLayout(workspace)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+        layout.addWidget(canvas, 1)
+        self.command_bar = CommandBar(editor)
+        self.command_bar.setObjectName("canvasCommandBar")
+        self.command_bar.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
+        layout.addWidget(self.command_bar)
+        editor.setCentralWidget(workspace)
+        self.command_action = editor.action(view, "Show command bar", "Ctrl+`", lambda: None)
+        self.command_action.setCheckable(True)
+        self.command_action.setChecked(editor.theme_settings.value("canvas_command_bar", True, type=bool))
+        self.command_bar.setVisible(self.command_action.isChecked())
+        self.command_action.toggled.connect(self.set_command_bar)
         editor.action(view, "Command palette…", "Ctrl+K", self.open_palette)
         layouts = view.addMenu("Workspace layout")
         for label in ("Draw", "Debug", "Waveform Review"):
@@ -148,6 +180,18 @@ class WorkbenchTools:
         state = editor.theme_settings.value("saved_workspace")
         if state:
             editor.restoreState(state)
+
+    def set_minimap(self, enabled):
+        self.editor.theme_settings.setValue("schematic_minimap", enabled)
+        self.sync_canvas()
+
+    def set_command_bar(self, enabled):
+        self.editor.theme_settings.setValue("canvas_command_bar", enabled)
+        self.command_bar.setVisible(enabled)
+        if enabled:
+            self.command_bar.input.setFocus()
+        else:
+            self.editor.canvas.setFocus()
 
     def open_palette(self):
         editor = self.editor
@@ -203,7 +247,8 @@ class WorkbenchTools:
         project = editor.project
         origin = canvas.origin()
         minimap = self.minimap
-        has_map = canvas.cell >= 27 and bool(project.parts or project.wires)
+        has_map = (self.minimap_action.isChecked() and canvas.cell >= 27
+                   and bool(project.parts or project.wires))
         minimap.setVisible(has_map)
         if has_map:
             minimap.move(max(0, canvas.width()-minimap.width()-10), 10)

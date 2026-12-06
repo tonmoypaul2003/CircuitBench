@@ -16,12 +16,31 @@ In Simulation, the response display selector offers magnitude, phase, and decibe
 
 ### Workbench tools
 
-- Press **Ctrl+K** to search commands, component references, and analysis profiles. Press Enter to run the selected entry. Press Down to move focus to the results list.
+- Press **Ctrl+K** to search commands, component references, and analysis profiles. Press Enter to run the selected entry. Use Up and Down to choose a result while continuing to type.
 - Right-click a component for Rotate, Edit value, or marker controls. With multiple parts selected, right-click a selected component for **Align horizontally** or **Distribute horizontally**. Connected edits are accepted only when the connectivity check passes. Undo reverts the whole layout edit.
 - In the Inspector, Up and Down step numeric resistor, capacitor, and inductor drafts by 1%. Hold Shift for 10% steps. The reset icon restores the applied value. The source preview continues updating while its draft is edited.
 - When zoomed in on a schematic, drag the minimap viewport to navigate. **View → Workspace layout** offers Draw, Debug, and Waveform Review. Save your dock arrangement there to restore it next time.
 - In Simulation, **Link X axes** synchronizes pan and zoom horizontally across subplots with the same X signal, scale, and manual limits. Each keeps its Y range and A/B readings. Use **Axes → Include in linked X axes** to exclude a subplot.
 - Select a voltage, current, or power trace to highlight its schematic net or part. Right-click a schematic net and choose **Reveal waveform trace** to locate it in an open plot. Selecting a wire while Simulation is visible also reveals a matching trace.
+
+### Inspector and schematic view
+
+The Inspector always displays each symbol in its standard orientation. Press **Enter** in a reference, value, or inline source field to apply the edit. **Selection appearance** lets you set and reset text and symbol colors independently. Use **View → Show schematic minimap** to control whether the minimap appears when zoomed in.
+
+### Canvas commands
+
+Toggle **View → Show command bar** or press **Ctrl+backtick**. Enter runs Python, Up and Down recall commands, and Escape clears the input or an unfinished block and returns focus to the canvas. **Output** collapses the transcript. **Run script…** executes a trusted local Python file in the same session.
+
+The command bar starts with `cb` bound to the CircuitBench API and the open schematic as the active circuit. Variables and imported modules persist for the current window.
+
+```python
+cb.circuit.describe()
+cb.component.edit("R1", value="2k")
+result = cb.simulate(analysis="ac_sweep", start=10, end=10_000)
+bode(result, node="out")
+```
+
+Use the actual component and node names in your schematic. `plot(result, node=["in", "out"])` selects those traces in the existing waveform viewer. Call `run()` to start the normal desktop run with its asynchronous progress, cancellation, and run history. Direct Python calls, including `cb.simulate()`, wait for completion. Python scripts run with the permissions of the desktop application.
 
 ## Desktop v0.7.1 beta
 

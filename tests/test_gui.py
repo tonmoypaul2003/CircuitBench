@@ -21,6 +21,94 @@ except ModuleNotFoundError as error:
 
 @unittest.skipUnless(QApplication, "Install PyQt6 to run GUI tests")
 class GuiTests(unittest.TestCase):
+    def test_inspector_color_resets_canonical_preview_and_enter(self):
+        from dataclasses import replace
+        from unittest.mock import patch
+        from PyQt6.QtWidgets import QDialog, QPushButton, QLineEdit
+
+        editor = self.window
+        editor.project = example()
+        part = next(part for part in editor.project.parts if part.ref == "R1")
+        editor.select(part)
+        editor.properties_dock.show()
+        preview = editor.canvas.symbol_thumbnail(part).toImage()
+        rotated = editor.canvas.symbol_thumbnail(replace(part, rotation=1)).toImage()
+        self.assertEqual(preview, rotated)
+        editor.ref.setText("R9")
+        QTest.keyClick(editor.ref, Qt.Key.Key_Return)
+        self.assertEqual(part.ref, "R9")
+        part.label_style["color"] = "#ff0000"
+        editor.project.element_colors["R9"] = "#1188cc"
+
+        def reset_color(dialog, label):
+            button = next(button for button in dialog.findChildren(QPushButton)
+                          if button.accessibleName() == label)
+            button.click()
+            return QDialog.DialogCode.Accepted
+
+        with patch.object(QDialog, "exec", lambda dialog: reset_color(dialog, "Reset symbol color")):
+            editor.edit_label_appearance()
+        self.assertNotIn("symbol_color", part.label_style)
+        self.assertNotIn("R9", editor.project.element_colors)
+        self.assertEqual(part.label_style["color"], "#ff0000")
+        with patch.object(QDialog, "exec", lambda dialog: reset_color(dialog, "Reset text color")):
+            editor.edit_label_appearance()
+        self.assertNotIn("color", part.label_style)
+
+        source = next(part for part in editor.project.parts if part.kind == "V")
+        editor.select(source)
+        ac = editor.source_form.findChild(QLineEdit, "acMagnitude")
+        ac.setText("3")
+        QTest.keyClick(ac, Qt.Key.Key_Return)
+        self.assertIn("AC 3", source.value)
+
+    def test_canvas_command_bar_and_minimap_toggles(self):
+        from PyQt6.QtCore import QSettings
+
+        editor = self.window
+        editor.project = example()
+        tools = editor.workbench_tools
+        with tempfile.TemporaryDirectory() as folder:
+            original = editor.theme_settings
+            editor.theme_settings = QSettings(str(Path(folder) / "workbench.ini"), QSettings.Format.IniFormat)
+            try:
+                editor.canvas.cell = 35
+                tools.minimap_action.setChecked(False)
+                self.assertTrue(tools.minimap.isHidden())
+                tools.minimap_action.setChecked(True)
+                self.assertFalse(tools.minimap.isHidden())
+                tools.command_action.setChecked(False)
+                self.assertTrue(tools.command_bar.isHidden())
+                tools.command_action.setChecked(True)
+                self.assertFalse(tools.command_bar.isHidden())
+            finally:
+                editor.theme_settings = original
+
+    @unittest.skipUnless(SOLVER, "ngspice is needed for a live console simulation")
+    def test_canvas_python_api_script_undo_and_bode(self):
+        editor = self.window
+        editor.load_ac_example()
+        editor.solver = SOLVER
+        console = editor.workbench_tools.command_bar
+        console.input.setText("cb.circuit.describe()")
+        QTest.keyClick(console.input, Qt.Key.Key_Return)
+        self.assertIn("'components'", console.transcript.toPlainText())
+        console.input.setText('cb.component.edit("R1", value="2k")')
+        QTest.keyClick(console.input, Qt.Key.Key_Return)
+        self.assertEqual(next(p.value for p in editor.project.parts if p.ref == "R1"), "2k")
+        editor.restore(editor.undo_stack, editor.redo_stack)
+        self.assertEqual(next(p.value for p in editor.project.parts if p.ref == "R1"), "1k")
+        with tempfile.TemporaryDirectory() as folder:
+            script = Path(folder) / "bode.py"
+            script.write_text('result = cb.simulate(analysis="ac_sweep", start=10, end=1000)\nbode(result)\n',
+                              encoding="utf-8")
+            console.run_script(script)
+        self.assertIsNotNone(console.session.latest, console.transcript.toPlainText())
+        page = editor.plot_pages.currentWidget()
+        self.assertIsNotNone(page, console.transcript.toPlainText())
+        self.assertEqual([sub.presentation.currentIndex() for sub in page.subplots], [2, 1])
+        editor.plot_window.hide()
+
     def test_desktop_settings_apply_and_restore_preferences(self):
         from PyQt6.QtCore import QSettings
         from circuitbench_gui.settings_dialog import SettingsDialog

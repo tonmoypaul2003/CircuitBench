@@ -1342,3 +1342,17 @@ entries for substantive historical mistakes.
     and dark previews, and packaged Windows smoke passed. The root and
     versioned executable hashes match.
     Delivery: source commit and local Windows executable.
+
+2026-12-07 — Desktop v0.7.2 beta Inspector and canvas command bar
+    Added separate per-part text and symbol color resets, canonical
+    expanded Inspector previews, and Enter-to-Apply for part and
+    inline source fields. Added a persistent minimap toggle.
+    Added a toggleable canvas Python command bar with recall, transcript
+    and local script execution. Bound public CB-Engine API calls to the
+    active schematic and added waveform and Bode display helpers.
+    Ranked exact palette matches and kept typing available during
+    keyboard navigation. No CWB format changes.
+    Verification: 113 tests, actual ngspice from a console script,
+    Bode presentation, Undo, light/dark workspace captures and
+    packaged Windows smoke passed. Root and versioned hashes match.
+    Delivery: local source commit and Windows build.

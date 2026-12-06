@@ -383,6 +383,7 @@ class Editor(QMainWindow):
         self.source_editor.clicked.connect(self.edit_source)
         self.apply.clicked.connect(self.apply_part)
         self.value.returnPressed.connect(self.apply_part)
+        self.ref.returnPressed.connect(self.apply_part)
         form.addRow(self.inspector_symbol)
         form.addRow("Reference", self.ref)
         form.addRow(self.value_caption, self.value)
@@ -1752,11 +1753,11 @@ class Editor(QMainWindow):
                 widget = QLineEdit(values[index] if index < len(values) else "")
                 inputs.append(widget)
                 widget.textChanged.connect(update_preview)
+                if not dialog:
+                    widget.returnPressed.connect(save_source)
                 add_parameter_row(fields,name,widget,f"{mode}:{index}")
             update_preview()
 
-        populate(existing_mode)
-        modes.currentTextChanged.connect(populate)
         message = QLabel()
         message.setWordWrap(True)
         form.addRow(message)
@@ -1797,6 +1798,10 @@ class Editor(QMainWindow):
             buttons.accepted.connect(save_source)
         else:
             buttons.clicked.connect(save_source)
+            for field in (dc, ac, phase):
+                field.returnPressed.connect(save_source)
+        populate(existing_mode)
+        modes.currentTextChanged.connect(populate)
 
     def add_marker(self, point, kind=None, *, part=None):
         kind = kind or self.mode.removeprefix("Mark ")
@@ -1924,15 +1929,32 @@ class Editor(QMainWindow):
             colors.append(("point_color","Point color"))
         elif part:
             colors.append(("symbol_color","Symbol color"))
+        reset_legacy_color = set()
         for key,caption in colors:
-            button = QPushButton(style.get(key) or "Choose color…")
-            def choose_color(checked=False,k=key,b=button):
-                color = QColorDialog.getColor(QColor(style.get(k) or "#173d37"),dialog)
+            legacy = self.project.element_colors.get(part.ref) if part else None
+            button = QPushButton(style.get(key) or legacy or "Choose color…")
+            reset_color = QPushButton("Reset")
+            reset_color.setAccessibleName(f"Reset {caption.lower()}")
+            def reset_one(checked=False,k=key,b=button,reset=reset_color):
+                style.pop(k,None)
+                if legacy:
+                    reset_legacy_color.add(k)
+                b.setText("Choose color…")
+                reset.setEnabled(False)
+            reset_color.setEnabled(bool(style.get(key) or legacy))
+            reset_color.clicked.connect(reset_one)
+            def choose_color(checked=False,k=key,b=button,reset=reset_color):
+                initial = style.get(k) or (legacy if k not in reset_legacy_color else None)
+                color = QColorDialog.getColor(QColor(initial or "#173d37"),dialog)
                 if color.isValid():
                     style[k] = color.name()
                     b.setText(color.name())
+                    reset.setEnabled(True)
             button.clicked.connect(choose_color)
-            form.addRow(caption,button)
+            row = QHBoxLayout()
+            row.addWidget(button,1)
+            row.addWidget(reset_color)
+            form.addRow(caption,row)
         label_editor = None
         angle = None
         if marker or note:
@@ -2014,6 +2036,12 @@ class Editor(QMainWindow):
                     else:
                         style.pop("hidden_parameters",None)
                 part.rotation = angle.currentIndex()
+                if reset_legacy_color:
+                    legacy = self.project.element_colors.pop(part.ref, None)
+                    if legacy:
+                        for key in ("color", "symbol_color"):
+                            if key not in reset_legacy_color:
+                                style.setdefault(key, legacy)
                 part.label_style = style
             elif marker:
                 style["rotation"] = angle.currentIndex()

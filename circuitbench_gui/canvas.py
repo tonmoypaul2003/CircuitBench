@@ -1,4 +1,5 @@
 """Schematic canvas using integer model coordinates."""
+from dataclasses import replace
 import math
 
 from PyQt6.QtCore import QPointF, QRectF, Qt
@@ -303,16 +304,17 @@ class Canvas(QWidget):
             self.draw_alignment_guides(painter, (part.x + dx, part.y + dy), editor.selected_parts)
 
     def symbol_thumbnail(self, part):
-        image = QPixmap(38, 32)
+        image = QPixmap(104, 60)
+        part = replace(part, rotation=0)
         image.fill(Qt.GlobalColor.transparent)
         painter = QPainter(image)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        painter.translate(19, 16)
+        painter.translate(52, 30)
         pins = part.pins()
-        extent = max((max(abs(x - part.x), abs(y - part.y)) for x, y in pins), default=2)
-        scale = 13 / max(extent, 2)
+        horizontal = max((abs(x - part.x) for x, _ in pins), default=0)
+        vertical = max((abs(y - part.y) for _, y in pins), default=0)
+        scale = min(45 / max(horizontal, 2), 24 / max(vertical, 1.4), 17)
         painter.scale(scale, scale)
-        painter.rotate(part.rotation * 90)
         if part.kind == "X":
             self.draw_subcircuit(painter, part)
         elif part.kind in MODELED_SYMBOLS:

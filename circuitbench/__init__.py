@@ -1,4 +1,5 @@
 """Public programming interface for the CircuitBench engineering engine."""
+from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import replace
 from pathlib import Path
@@ -64,6 +65,16 @@ def default_session():
         session = EngineSession()
         _context.set(session)
     return session
+
+
+@contextmanager
+def use_session(session: EngineSession):
+    """Bind implicit public API calls to a caller-owned session in this context."""
+    token = _context.set(session)
+    try:
+        yield session
+    finally:
+        _context.reset(token)
 
 
 def simulate(circuit=None, *, analysis=None, start=None, end=None,

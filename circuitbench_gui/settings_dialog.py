@@ -50,6 +50,8 @@ class SettingsDialog(QDialog):
         self.add_toggle(workspace, editor.dots_action)
         if editor.workbench_tools:
             self.add_toggle(workspace, editor.ribbon_action)
+            self.add_toggle(workspace, editor.workbench_tools.minimap_action)
+            self.add_toggle(workspace, editor.workbench_tools.command_action)
             preset = QComboBox()
             preset.addItems(["Draw", "Debug", "Waveform Review"])
             apply = QPushButton("Apply layout")
