@@ -1174,3 +1174,10 @@ entries for substantive historical mistakes.
     unchanged offscreen visual captures, isolated wheel checks and packaged
     smoke all passed. Root and versioned Windows executables matched.
     Delivery: local source, wheels and Windows build.
+
+2026-12-06 — Desktop local workspace cleanup
+    Removed 14 regenerable cache and staging directories, including old
+    wheel copies and intermediate build output. Reclaimed 143.4 MiB.
+    Verification: root and versioned v0.7.0 beta executables retained
+    matching SHA-256 hashes. Historical builds and current wheels retained.
+    No source or project format changes. Delivery: local cleanup.
