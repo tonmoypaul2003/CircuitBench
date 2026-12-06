@@ -1221,3 +1221,11 @@ entries for substantive historical mistakes.
     and repository organization. Existing tags were already on GitHub.
     The CircuitBench-Web checkout had no pending commits or tags to push.
     Delivery: source pushed. No release assets were uploaded.
+
+2026-12-06 — Desktop GitHub releases
+    Published v0.6, v0.6.1 through v0.6.8 beta, and v0.7.0 beta.
+    Selected v0.7.0 beta as Latest. Each release has one Windows executable
+    and release notes. GitHub reported the recorded SHA-256 for each asset.
+    Published the retained v0.6 executable matching its existing tag.
+    No source, file format, or previously published asset changes.
+    Delivery: published at https://github.com/tonmoypaul2003/CircuitBench/releases
