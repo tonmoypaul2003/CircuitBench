@@ -1323,3 +1323,11 @@ entries for substantive historical mistakes.
     Verification: 107 tests, the numerical regression matrix,
     offscreen workspace previews and packaged Windows smoke passed.
     Root and versioned executables match. Delivery: local build and commit.
+
+2026-12-07 — Desktop v0.7.2 beta right-click selection tools
+    Removed the automatic floating selection toolbar and moved its
+    commands to the schematic context menu. Right-clicking an already
+    selected part keeps the selection for alignment and distribution.
+    Verification: 108 tests, an offscreen right-click interaction and
+    packaged Windows smoke passed. The executable copies match.
+    Delivery: local source commit and Windows build.

@@ -212,7 +212,7 @@ class GuiTests(unittest.TestCase):
 
     def test_workbench_palette_precision_and_minimap(self):
         from unittest.mock import patch
-        from PyQt6.QtWidgets import QDialog, QLineEdit
+        from PyQt6.QtWidgets import QDialog, QLineEdit, QWidget
 
         editor = self.window
         editor.project = example()
@@ -226,8 +226,10 @@ class GuiTests(unittest.TestCase):
             editor.workbench_tools.open_palette()
         self.assertEqual(editor.selected.ref, "R2")
         editor.canvas.repaint()
-        self.assertTrue(editor.workbench_tools.context.isVisible())
-        self.assertTrue(editor.workbench_tools.context.buttons["Edit value"].isVisible())
+        point = (editor.selected.x, editor.selected.y)
+        menu = editor.schematic_context_menu(point, QPointF(self.pixel(*point)))
+        self.assertIn("Edit value…", [action.text() for action in menu.actions()])
+        self.assertIsNone(editor.canvas.findChild(QWidget, "selectionToolbar"))
         QTest.keyClick(editor.value, Qt.Key.Key_Up)
         self.assertEqual(editor.value.text(), "1010")
         self.assertEqual(editor.selected.value, "1k")
@@ -239,12 +241,24 @@ class GuiTests(unittest.TestCase):
         self.application.processEvents()
         minimap = editor.workbench_tools.minimap
         self.assertTrue(minimap.isVisible())
-        self.assertFalse(editor.workbench_tools.context.isVisible())
         before = editor.canvas.offset
         QTest.mousePress(minimap, Qt.MouseButton.LeftButton, pos=QPoint(30, 30))
         QTest.mouseMove(minimap, QPoint(50, 45))
         QTest.mouseRelease(minimap, Qt.MouseButton.LeftButton, pos=QPoint(50, 45))
         self.assertNotEqual(editor.canvas.offset, before)
+
+    def test_context_menu_preserves_multi_selection_for_layout_tools(self):
+        editor = self.window
+        editor.project = example()
+        editor.refresh()
+        editor.set_selection({1, 2}, set(), set())
+        part = editor.project.parts[1]
+        point = part.x, part.y
+        menu = editor.schematic_context_menu(point, QPointF(self.pixel(*point)))
+        self.assertEqual(editor.selected_parts, {1, 2})
+        actions = {action.text(): action for action in menu.actions()}
+        self.assertTrue(actions["Align horizontally"].isEnabled())
+        self.assertFalse(actions["Distribute horizontally"].isEnabled())
 
     def test_workbench_links_subplots_and_cross_probes(self):
         editor = self.window

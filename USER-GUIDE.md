@@ -13,7 +13,7 @@ Use **Show results**, **View diagnostics**, or **Open folder** when a notificati
 ### Workbench tools
 
 - Press **Ctrl+K** to search commands, component references, and analysis profiles. Press Enter to run the selected entry. Press Down to move focus to the results list.
-- Select a component to use its floating Rotate, Edit value, or Add marker controls. With multiple parts selected, **Align** places them on a common horizontal row and **Distribute** spaces them horizontally. Connected edits are accepted only when the connectivity check passes. Undo reverts the whole layout edit.
+- Right-click a component for Rotate, Edit value, or marker controls. With multiple parts selected, right-click a selected component for **Align horizontally** or **Distribute horizontally**. Connected edits are accepted only when the connectivity check passes. Undo reverts the whole layout edit.
 - In the Inspector, Up and Down step numeric resistor, capacitor, and inductor drafts by 1%. Hold Shift for 10% steps. The reset icon restores the applied value. The source preview continues updating while its draft is edited.
 - When zoomed in on a schematic, drag the minimap viewport to navigate. **View → Workspace layout** offers Draw, Debug, and Waveform Review. Save your dock arrangement there to restore it next time.
 - In Simulation, **Link X axes** synchronizes pan and zoom horizontally across subplots with the same X signal, scale, and manual limits. Each keeps its Y range and A/B readings. Use **Axes → Include in linked X axes** to exclude a subplot.

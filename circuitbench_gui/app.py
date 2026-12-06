@@ -1450,7 +1450,9 @@ class Editor(QMainWindow):
             except ValueError:
                 pass
         if marker is None:
-            self.set_selection(*hit)
+            selected = (self.selected_parts, self.selected_wires, self.selected_junctions)
+            if not any(found & current for found, current in zip(hit, selected)):
+                self.set_selection(*hit)
         else:
             self.select_marker(marker, False)
         part = self.selected
@@ -1468,7 +1470,7 @@ class Editor(QMainWindow):
 
         from PyQt6.QtWidgets import QStyle
         icons = {
-            "Properties": "SP_FileDialogDetailedView", "Copy node name": "SP_FileIcon",
+            "Properties": "SP_FileDialogDetailedView", "Edit value…": "SP_FileDialogDetailedView", "Copy node name": "SP_FileIcon",
             "Delete selection": "SP_TrashIcon", "Fit schematic": "SP_TitleBarMaxButton",
             "Show node in Readings": "SP_FileDialogContentsView",
             "Open source schematic": "SP_DialogOpenButton",
@@ -1476,7 +1478,8 @@ class Editor(QMainWindow):
         simulated = self.run_action.isVisible()
         if part is not None:
             action(f"Copy {part.ref} reference", lambda: QApplication.clipboard().setText(part.ref))
-            action("Properties", self.edit_selection, "Alt+Return")
+            title = "Edit value…" if part.kind not in "GXQMJSVI" else "Properties"
+            action(title, self.edit_selection, "Alt+Return")
             action("Appearance and labels…", self.edit_label_appearance)
             if part.kind in "VI":
                 action("Source parameters…", self.edit_source)
@@ -1486,10 +1489,19 @@ class Editor(QMainWindow):
             if part.kind != "G":
                 rotate = action("Rotate", self.rotate, "R")
                 rotate.setEnabled(not any(on_wire(pin, wire) for pin in part.pins() for wire in self.project.wires))
+            if simulated and part.kind not in "GNYZ" and point not in part.pins():
+                action("Place current marker", lambda: self.set_mode("Mark I"))
             if simulated and part.kind not in "GNYZ" and len(part.pins()) == 2:
                 action("Add power marker", lambda: self.add_marker((part.x, part.y), "P", part=part))
         elif marker is not None:
             action("Marker properties…", self.edit_label_appearance, "Alt+Return")
+        tools = self.workbench_tools
+        if (tools and len(self.selected_parts) >= 2
+                and not (self.selected_wires or self.selected_junctions or self.selected_markers)):
+            action("Align horizontally", lambda: tools.arrange("align"))
+            action("Distribute horizontally", lambda: tools.arrange("distribute")).setEnabled(
+                len(self.selected_parts) >= 3
+            )
         if marker is None and net is not None:
             if not menu.isEmpty():
                 menu.addSeparator()

@@ -2,7 +2,7 @@
 from PyQt6.QtCore import QPointF, QRectF, Qt
 from PyQt6.QtGui import QKeySequence, QPainter, QPen, QShortcut
 from PyQt6.QtWidgets import (
-    QDialog, QFrame, QHBoxLayout, QLineEdit, QListWidget, QToolButton, QVBoxLayout, QWidget,
+    QDialog, QLineEdit, QListWidget, QVBoxLayout, QWidget,
 )
 
 from circuitbench.model import number, schematic_bounds
@@ -132,35 +132,12 @@ class CanvasMinimap(QWidget):
             self.navigate(event.position() - self.grab_offset)
 
 
-class CanvasTools(QFrame):
-    def __init__(self, canvas, callbacks):
-        super().__init__(canvas)
-        self.setObjectName("selectionToolbar")
-        self.buttons = {}
-        row = QHBoxLayout(self)
-        row.setContentsMargins(5, 3, 5, 3)
-        row.setSpacing(3)
-        for name, callback in callbacks.items():
-            button = QToolButton()
-            button.setText(name)
-            button.clicked.connect(callback)
-            row.addWidget(button)
-            self.buttons[name] = button
-        self.hide()
-
-
 class WorkbenchTools:
     def __init__(self, editor, view):
         self.editor = editor
         self.minimap = CanvasMinimap(editor.canvas)
         self.minimap.hide()
         self.map_key = None
-        self.context = CanvasTools(editor.canvas, {
-            "Rotate": editor.rotate, "Edit value": editor.edit_selection,
-            "Add marker": lambda: editor.set_mode("Mark I"),
-            "Align": lambda: self.arrange("align"),
-            "Distribute": lambda: self.arrange("distribute"),
-        })
         editor.action(view, "Command palette…", "Ctrl+K", self.open_palette)
         layouts = view.addMenu("Workspace layout")
         for label in ("Draw", "Debug", "Waveform Review"):
@@ -235,24 +212,6 @@ class WorkbenchTools:
             if key != self.map_key:
                 self.map_key = key
                 minimap.update()
-
-        selected = [project.parts[i] for i in sorted(editor.selected_parts) if i < len(project.parts)]
-        bar = self.context
-        if (not selected or canvas.drag or editor.mode != "Select"
-                or editor.selected_wires or editor.selected_junctions):
-            bar.hide()
-            return
-        single = len(selected) == 1
-        part = selected[0]
-        for name, enabled in (("Rotate", single and part.kind != "G"), ("Edit value", single),
-                              ("Add marker", single and part.kind not in "GNYZ"),
-                              ("Align", not single), ("Distribute", len(selected) >= 3)):
-            bar.buttons[name].setVisible(enabled)
-        bar.adjustSize()
-        bar.move(max(0, min(canvas.width()-bar.width(), round(origin.x()+part.x*canvas.cell-bar.width()/2))),
-                 max(0, min(canvas.height()-bar.height(), round(origin.y()+part.y*canvas.cell-3*canvas.cell))))
-        bar.show()
-        bar.raise_()
 
     def preset(self, name):
         editor = self.editor
