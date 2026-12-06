@@ -169,3 +169,8 @@ QLabel#inlineValidation { background: @dangerwell@; color: @dangertext@; border-
     padding: 8px; }
 QHeaderView::section { font-weight: 600; }
 QHeaderView::section:horizontal:hover { background: @hover@; }
+
+QFrame#selectionToolbar { background: @well@; border: 1px solid @boundary@; border-radius: 7px; }
+QFrame#selectionToolbar QToolButton { background: transparent; padding: 4px 7px; }
+QFrame#selectionToolbar QToolButton:hover { background: @hover@; }
+QFrame#selectionToolbar QToolButton:focus { border-color: @focus@; }

@@ -210,6 +210,90 @@ class GuiTests(unittest.TestCase):
                 self.assertEqual(wave.zoom_origin, (0., 0.))
                 self.assertEqual(wave.zoom, 100)
 
+    def test_workbench_palette_precision_and_minimap(self):
+        from unittest.mock import patch
+        from PyQt6.QtWidgets import QDialog, QLineEdit
+
+        editor = self.window
+        editor.project = example()
+        editor.refresh()
+
+        def find_r2(dialog):
+            dialog.findChild(QLineEdit).setText("R2")
+            return 1
+
+        with patch.object(QDialog, "exec", new=find_r2):
+            editor.workbench_tools.open_palette()
+        self.assertEqual(editor.selected.ref, "R2")
+        editor.canvas.repaint()
+        self.assertTrue(editor.workbench_tools.context.isVisible())
+        self.assertTrue(editor.workbench_tools.context.buttons["Edit value"].isVisible())
+        QTest.keyClick(editor.value, Qt.Key.Key_Up)
+        self.assertEqual(editor.value.text(), "1010")
+        self.assertEqual(editor.selected.value, "1k")
+        editor.reset_value.trigger()
+        self.assertEqual(editor.value.text(), "1k")
+        editor.select(None)
+        editor.canvas.cell = 45
+        editor.canvas.repaint()
+        self.application.processEvents()
+        minimap = editor.workbench_tools.minimap
+        self.assertTrue(minimap.isVisible())
+        self.assertFalse(editor.workbench_tools.context.isVisible())
+        before = editor.canvas.offset
+        QTest.mousePress(minimap, Qt.MouseButton.LeftButton, pos=QPoint(30, 30))
+        QTest.mouseMove(minimap, QPoint(50, 45))
+        QTest.mouseRelease(minimap, Qt.MouseButton.LeftButton, pos=QPoint(50, 45))
+        self.assertNotEqual(editor.canvas.offset, before)
+
+    def test_workbench_links_subplots_and_cross_probes(self):
+        editor = self.window
+        editor.project = example()
+        editor.refresh()
+        page = editor.add_plot_page(Plot("AC", ["frequency", "v(out)", "i(r1)"],
+                                         ["frequency", "voltage", "current"],
+                                         [[10, 1, .001], [100, 2, .002], [1000, 3, .003]]), None, [1, 2])
+        first = page.subplots[0]
+        second = page.add_subplot([1])
+        page.active.setCurrentIndex(0)
+        page.link_axes.setChecked(True)
+        first.zoom_slider.setValue(200)
+        self.assertEqual(first.wave.x_view(), second.wave.x_view())
+        self.assertEqual(second.wave.zoom, 100)
+        first.wave.zoom_origin = (.4, .2)
+        first.wave.x_view_changed.emit()
+        self.assertEqual(second.wave.x_view(), (.4, 200))
+        second.link_group.setChecked(False)
+        self.assertIsNone(second.wave.linked_x)
+        self.assertTrue(editor.reveal_net_trace("out"))
+        self.assertEqual(editor.probed_net, "out")
+        first.traces.setCurrentRow(1)
+        self.assertEqual(editor.component_highlight.ref, "R1")
+        self.assertIsNone(editor.probed_net)
+
+    def test_workbench_saves_and_restores_docks(self):
+        from unittest.mock import patch
+        from PyQt6.QtCore import QSettings
+
+        with tempfile.TemporaryDirectory() as directory:
+            settings = QSettings(str(Path(directory) / "layout.ini"), QSettings.Format.IniFormat)
+            with patch("circuitbench_gui.app.QSettings", return_value=settings):
+                editor = Editor()
+                editor.show()
+                editor.workbench_tools.preset("Draw")
+                editor.workbench_tools.save_layout()
+                editor.workbench_tools.preset("Debug")
+                self.assertTrue(editor.output_dock.isVisible())
+                editor.workbench_tools.restore_layout()
+                self.assertTrue(editor.library_dock.isVisible())
+                self.assertFalse(editor.output_dock.isVisible())
+                editor.close()
+                reopened = Editor()
+                reopened.show()
+                self.assertTrue(reopened.library_dock.isVisible())
+                self.assertFalse(reopened.output_dock.isVisible())
+                reopened.close()
+
     def test_escape_cancels_placement_from_ribbon_focus(self):
         from PyQt6.QtWidgets import QToolButton
         editor = self.window

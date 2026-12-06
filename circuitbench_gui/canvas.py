@@ -87,6 +87,9 @@ class Canvas(QWidget):
 
     def paintEvent(self, event):
         self.label_hits = []
+        tools = getattr(self.editor, "workbench_tools", None)
+        if tools is not None:
+            tools.sync_canvas()
         painter = QPainter(self)
         painter.fillRect(self.rect(), self.ink("#edf2f0"))
         origin = self.origin()
@@ -140,7 +143,8 @@ class Canvas(QWidget):
             painter.restore()
         reading = self.editor.bias_list.selectedItems()
         net, terminal = reading[0].data(Qt.ItemDataRole.UserRole) if reading else (None, None)
-        highlighted = {point for point, name in self.editor.reading_nets.items() if name == net}
+        highlighted = {point for point, name in self.editor.reading_nets.items()
+                       if name == net or name.casefold() == getattr(self.editor, "probed_net", None)}
         highlight_ink = self.ink("#1d56b3")
         live = getattr(self.editor, "live_action", None)
         live_values = {}
@@ -747,6 +751,7 @@ class Canvas(QWidget):
 
     def mousePressEvent(self, event):
         self.editor.bias_list.clearSelection()
+        self.editor.probed_net = None
         self.editor.component_highlight = None
         self.update()
         self.setFocus()

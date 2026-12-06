@@ -2,6 +2,8 @@
 
 ## 0.7.2 beta
 
+- Added a searchable command palette, selection actions, precision value stepping, and a schematic minimap.
+- Added linked X-axis navigation, bidirectional schematic and trace probing, and saved workspace layouts.
 - Applied Atlassian-inspired semantic colors and clearer control states across the editor, Inspector, Results, and Simulation.
 - Notifications can open Results, Diagnostics, or an export folder. **View → Notification history** keeps the most recent 50 messages for the current session.
 - Invalid component edits show a message next to the Inspector fields and keep full details in Diagnostics.

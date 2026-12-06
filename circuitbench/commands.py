@@ -116,3 +116,25 @@ def transform_part(project, part, x, y, rotation):
         part.x, part.y, part.rotation = original
         del project.wires[wire_count:]
         raise
+
+
+def arrange_parts(project, indices, mode):
+    """Return an independently validated draft for one undoable layout edit."""
+    from statistics import median
+    from .model import Project
+
+    draft = Project.load(project.dump())
+    ordered = sorted(indices, key=lambda i: (draft.parts[i].x, i))
+    originals = [(draft.parts[i].x, draft.parts[i].y) for i in ordered]
+    if mode == "align":
+        y = round(median(y for _, y in originals))
+        positions = [(x, y) for x, _ in originals]
+    else:
+        left, right = originals[0][0], originals[-1][0]
+        positions = [(round(left + index * (right-left) / (len(ordered)-1)), y)
+                     for index, (_, y) in enumerate(originals)]
+    for index, previous, (x, y) in zip(ordered, originals, positions):
+        if previous != (x, y):
+            part = draft.parts[index]
+            transform_part(draft, part, x, y, part.rotation)
+    return draft

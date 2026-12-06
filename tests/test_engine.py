@@ -92,6 +92,20 @@ assert not any(key.partition('.')[0] in ('PyQt6', 'circuitbench_gui', 'handwritt
         with self.assertRaises(KeyError):
             cb.component.get("R1", project)
 
+    def test_arrange_parts_keeps_original_and_spaces_draft(self):
+        from circuitbench.commands import arrange_parts
+        from circuitbench.model import Part, Project
+
+        project = Project()
+        project.parts = [Part("R1", "R", 0, 0, "1k"), Part("R2", "R", 15, 10, "1k"),
+                         Part("R3", "R", 40, 20, "1k")]
+        before = project.dump()
+        aligned = arrange_parts(project, {0, 1, 2}, "align")
+        self.assertEqual([part.y for part in aligned.parts], [10, 10, 10])
+        spaced = arrange_parts(aligned, {0, 1, 2}, "distribute")
+        self.assertEqual([part.x for part in spaced.parts], [0, 20, 40])
+        self.assertEqual(project.dump(), before)
+
     def test_transform_that_merges_nets_restores_project(self):
         from circuitbench.commands import transform_part
         from circuitbench.model import Part, Project

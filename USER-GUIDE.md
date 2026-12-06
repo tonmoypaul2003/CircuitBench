@@ -10,6 +10,15 @@ The desktop uses neutral light and dark surfaces with distinct colors for select
 
 Use **Show results**, **View diagnostics**, or **Open folder** when a notification offers an action. **View → Notification history** keeps the latest 50 messages for the current session. If an Inspector edit fails validation, read the message next to the fields and correct the input. The full message is also available in Diagnostics.
 
+### Workbench tools
+
+- Press **Ctrl+K** to search commands, component references, and analysis profiles. Press Enter to run the selected entry. Press Down to move focus to the results list.
+- Select a component to use its floating Rotate, Edit value, or Add marker controls. With multiple parts selected, **Align** places them on a common horizontal row and **Distribute** spaces them horizontally. Connected edits are accepted only when the connectivity check passes. Undo reverts the whole layout edit.
+- In the Inspector, Up and Down step numeric resistor, capacitor, and inductor drafts by 1%. Hold Shift for 10% steps. The reset icon restores the applied value. The source preview continues updating while its draft is edited.
+- When zoomed in on a schematic, drag the minimap viewport to navigate. **View → Workspace layout** offers Draw, Debug, and Waveform Review. Save your dock arrangement there to restore it next time.
+- In Simulation, **Link X axes** synchronizes pan and zoom horizontally across subplots with the same X signal, scale, and manual limits. Each keeps its Y range and A/B readings. Use **Axes → Include in linked X axes** to exclude a subplot.
+- Select a voltage, current, or power trace to highlight its schematic net or part. Right-click a schematic net and choose **Reveal waveform trace** to locate it in an open plot. Selecting a wire while Simulation is visible also reveals a matching trace.
+
 ## Desktop v0.7.1 beta
 
 Use **View → Theme** to switch between Light, Dark, and System. **Accent color** customizes the highlight, and **Reset accent color** restores the default blue palette. Buttons, tabs, inputs, lists, and menus show distinct hover, selected, disabled, and keyboard focus states.

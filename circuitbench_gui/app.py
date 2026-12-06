@@ -120,6 +120,7 @@ class Editor(QMainWindow):
         self.mode_group = QActionGroup(self)
         self.mode_group.setExclusionPolicy(QActionGroup.ExclusionPolicy.ExclusiveOptional)
         tools = QToolBar("Project and simulation")
+        tools.setObjectName("projectSimulationTools")
         tools.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         tools.setMovable(False)
         self.addToolBar(tools)
@@ -356,7 +357,18 @@ class Editor(QMainWindow):
         self.inspector_status.setWordWrap(True)
         readings_layout.insertWidget(0, self.inspector_status)
         self.ref = QLineEdit()
-        self.value = QLineEdit()
+        from .workbench_tools import PrecisionValue
+
+        self.value = PrecisionValue(self)
+        self.value.setToolTip("Passive values: Up/Down steps by 1%; Shift steps by 10%")
+        from PyQt6.QtWidgets import QStyle
+        self.reset_value = self.value.addAction(
+            self.style().standardIcon(QStyle.StandardPixmap.SP_DialogResetButton),
+            QLineEdit.ActionPosition.TrailingPosition,
+        )
+        self.reset_value.setText("Reset draft")
+        self.reset_value.triggered.connect(lambda: self.value.setText(self.selected.value) if self.selected else None)
+        self.reset_value.setToolTip("Restore the last applied value")
         self.value_caption = QLabel("Value")
         self.hint = QLabel()
         self.hint.setWordWrap(True)
@@ -501,6 +513,7 @@ class Editor(QMainWindow):
         self.bias_list.itemSelectionChanged.connect(self.canvas.update)
         self.bias_list.itemDoubleClicked.connect(self.edit_reading_name)
         self.reading_nets = {}
+        self.probed_net = None
         bias_panel = QWidget()
         bias_layout = QVBoxLayout(bias_panel)
         bias_layout.addWidget(self.bias_list)
@@ -542,8 +555,11 @@ class Editor(QMainWindow):
         ):
             button.setIcon(self.style().standardIcon(icon))
         self.workspace_ribbon = None
+        self.workbench_tools = None
         if not editorial_only:
             self.install_workspace_ribbon(view, tools, drawing_tools, edit, draw, analysis, simulation, markers)
+            from .workbench_tools import WorkbenchTools
+            self.workbench_tools = WorkbenchTools(self, view)
         self.coordinates = QLabel("X 0   Y 0")
         self.coordinates.setMinimumWidth(100)
         self.statusBar().addPermanentWidget(self.coordinates)
@@ -1007,6 +1023,7 @@ class Editor(QMainWindow):
 
     def dock(self, name, content, area):
         dock = QDockWidget(name, self)
+        dock.setObjectName(name.replace(" ", "_").lower())
         dock.setWidget(content)
         self.addDockWidget(area, dock)
         return dock
@@ -1351,6 +1368,7 @@ class Editor(QMainWindow):
         count = len(parts)+len(wires)+len(junctions)+len(self.selected_markers)
         part = self.project.parts[next(iter(parts))] if count == 1 and parts else None
         self.selected = part
+        self.inspector_validation.hide()
         self.update_inspector_heading()
         self.inspector_symbol.setVisible(part is not None)
         if part is not None:
@@ -1395,6 +1413,11 @@ class Editor(QMainWindow):
         self.apply.setVisible(not is_source)
         self.value.setVisible(bool(part and part.kind != "G" and not is_source))
         self.value_caption.setVisible(bool(part and part.kind != "G" and not is_source))
+        if len(wires) == 1 and count == 1 and self.plot_window.isVisible():
+            first, last = self.project.wires[next(iter(wires))]
+            net = self.reading_nets.get(first) or self.reading_nets.get(last)
+            if net:
+                self.reveal_net_trace(net)
         self.canvas.update()
 
     def update_inspector_heading(self):
@@ -1472,6 +1495,8 @@ class Editor(QMainWindow):
                 menu.addSeparator()
             action("Copy node name", lambda: QApplication.clipboard().setText(net))
             action("Show node in Readings", lambda: self.show_node_reading(net)).setEnabled(simulated)
+            if simulated:
+                action("Reveal waveform trace", lambda: self.reveal_net_trace(net, show=True))
             if net != "0":
                 action("Edit node display name…", lambda: self.edit_net_display_name(net))
             if simulated:
@@ -1488,6 +1513,41 @@ class Editor(QMainWindow):
         elif menu.isEmpty():
             action("Fit schematic", self.fit_view)
         return menu
+
+    def highlight_plot_trace(self, name):
+        import re
+        match = re.fullmatch(r"([vip])\(([^(),]+)\)(?: \[.*\])?", name, re.IGNORECASE)
+        if not match:
+            return
+        kind, target = match.groups()
+        self.probed_net = target.casefold() if kind.casefold() == "v" else None
+        self.component_highlight = next((part for part in self.project.parts
+                                        if part.ref.casefold() == target.casefold()), None) if not self.probed_net else None
+        self.canvas.update()
+
+    def reveal_net_trace(self, net, *, show=False):
+        current = self.plot_pages.currentIndex()
+        indices = [current] + [index for index in reversed(range(self.plot_pages.count())) if index != current]
+        for index in indices:
+            page = self.plot_pages.widget(index)
+            if not hasattr(page, "subplots"):
+                continue
+            for number, subplot in enumerate(page.subplots):
+                for row in range(subplot.traces.count()):
+                    item = subplot.traces.item(row)
+                    if item.text().casefold().split(" [", 1)[0] == f"v({net.casefold()})":
+                        self.plot_pages.setCurrentIndex(index)
+                        page.active.setCurrentIndex(number)
+                        item.setCheckState(Qt.CheckState.Checked)
+                        with QSignalBlocker(subplot.traces):
+                            subplot.traces.setCurrentItem(item)
+                        self.highlight_plot_trace(item.text())
+                        if show:
+                            self.open_plots()
+                        return True
+        if show:
+            self.notify("Trace unavailable", f"No open plot contains V({net}).")
+        return False
 
     def show_node_reading(self, net):
         self.bias_dock.show()
@@ -2682,6 +2742,7 @@ class Editor(QMainWindow):
 
     def add_plot_page(self, plot, revision, selected=None):
         page = PlotReportPage(plot, selected)
+        page.trace_selected.connect(self.highlight_plot_trace)
         page.revision = revision
         page.title = plot.title
         self.plot_page_tools.addWidget(page.page_controls)

@@ -1314,3 +1314,12 @@ entries for substantive historical mistakes.
     Verification: 103 tests, the numerical matrix, light and dark
     captures and packaged Windows smoke passed. Executable copies match.
     Delivery: local source commit and Windows build.
+
+2026-12-07 — Desktop v0.7.2 beta workbench tools
+    Added a command palette, contextual selection tools, Inspector
+    value stepping and reset, linked X axes, trace cross-probing, a
+    zoom-dependent minimap, and saved workspace layouts. Kept the
+    notification actions and history. No CWB format changes.
+    Verification: 107 tests, the numerical regression matrix,
+    offscreen workspace previews and packaged Windows smoke passed.
+    Root and versioned executables match. Delivery: local build and commit.

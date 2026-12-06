@@ -35,6 +35,7 @@ class Waveform(QWidget):
     cursor_changed = pyqtSignal()
     zoom_requested = pyqtSignal(int, float, float)
     activated = pyqtSignal()
+    x_view_changed = pyqtSignal()
 
     def __init__(self):
         super().__init__()
@@ -64,6 +65,7 @@ class Waveform(QWidget):
         self.tick_precision = 4
         self.zoom = 100
         self.zoom_origin = (0., 0.)
+        self.linked_x = None
         self.data_bounds = None
         self.reference = None
         self.hidden_cursor = (None, None)
@@ -124,7 +126,8 @@ class Waveform(QWidget):
         button = event.button()
         if button == Qt.MouseButton.MiddleButton or (self.pan_enabled and button == Qt.MouseButton.LeftButton):
             if self.screen_axes and self.screen_axes[0].contains(event.position()):
-                self.pan_drag = button, event.position(), self.zoom_origin, self.screen_axes[0].size()
+                self.pan_drag = (button, event.position(), (self.x_view()[0], self.zoom_origin[1]),
+                                 self.screen_axes[0].size())
                 self.hover_position = None
                 self.setCursor(Qt.CursorShape.ClosedHandCursor)
                 self.update()
@@ -189,11 +192,20 @@ class Waveform(QWidget):
             button, start, origin, size = self.pan_drag
             if event.buttons() & button:
                 delta = event.position() - start
-                span = 100 / self.zoom
-                low, high = sorted((0., 1 - span))
-                x = origin[0] - span * delta.x() / size.width()
-                y = origin[1] + span * delta.y() / size.height()
-                self.zoom_origin = max(low, min(high, x)), max(low, min(high, y))
+                x_zoom = self.x_view()[1]
+                x_span, y_span = 100 / x_zoom, 100 / self.zoom
+                x_low, x_high = sorted((0., 1 - x_span))
+                y_low, y_high = sorted((0., 1 - y_span))
+                x = origin[0] - x_span * delta.x() / size.width()
+                y = origin[1] + y_span * delta.y() / size.height()
+                x = max(x_low, min(x_high, x))
+                if self.linked_x is not None:
+                    self.linked_x = x, x_zoom
+                    own_x = self.zoom_origin[0]
+                else:
+                    own_x = x
+                self.zoom_origin = own_x, max(y_low, min(y_high, y))
+                self.x_view_changed.emit()
                 self.update()
                 return
             self.set_pan_enabled(self.pan_enabled)
@@ -223,6 +235,9 @@ class Waveform(QWidget):
                 event.accept()
                 return
         event.ignore()
+
+    def x_view(self):
+        return self.linked_x if self.linked_x is not None else (self.zoom_origin[0], self.zoom)
 
     def raw_x(self):
         return [row[self.x_column].real for row in self.plot.rows]
@@ -389,9 +404,10 @@ class Waveform(QWidget):
         if not report:
             self.data_bounds = (tuple(10**v for v in auto_x) if logarithmic else auto_x, auto_y)
         factor = 100/self.zoom
-        fx, fy = self.zoom_origin
+        fx, x_zoom = self.x_view()
+        fy = self.zoom_origin[1]
         x_span, y_span = xmax-xmin, ymax-ymin
-        xmin, xmax = xmin+x_span*fx, xmin+x_span*(fx+factor)
+        xmin, xmax = xmin+x_span*fx, xmin+x_span*(fx+100/x_zoom)
         ymin, ymax = ymin+y_span*fy, ymin+y_span*(fy+factor)
         if not report:
             self.screen_axes = (QRectF(left, top, right-left, bottom-top), xs, columns,
@@ -803,6 +819,9 @@ class PlotPage(QWidget):
         axes_limits = axes_menu.addAction("Axis limits…", self.limits_button.click)
         axes_menu.aboutToShow.connect(lambda: axes_limits.setEnabled(self.limits_button.isEnabled()))
         axes_menu.addAction("Fit data", fit.click)
+        self.link_group = axes_menu.addAction("Include in linked X axes")
+        self.link_group.setCheckable(True)
+        self.link_group.setChecked(True)
         pan = axes_menu.addAction("Pan with left drag")
         pan.setCheckable(True)
         pan.setToolTip("Pan a zoomed plot with the left mouse button")
@@ -1052,11 +1071,15 @@ class PlotPage(QWidget):
 
     def set_zoom(self, value):
         old_span, span = 100/self.wave.zoom, 100/value
+        x_origin, x_zoom = self.wave.x_view()
         low, high = sorted((0., 1-span))
         self.wave.zoom_origin = tuple(
-            max(low, min(high, origin + anchor*(old_span-span)))
-            for origin, anchor in zip(self.wave.zoom_origin, self.zoom_anchor))
+            max(low, min(high, origin + anchor*(previous-span)))
+            for origin, anchor, previous in zip((x_origin, self.wave.zoom_origin[1]),
+                                                self.zoom_anchor, (100/x_zoom, old_span)))
         self.wave.zoom = value
+        self.wave.linked_x = None
+        self.wave.x_view_changed.emit()
         self.zoom_readout.setText(f"{value}%")
         self.zoom_in_button.setEnabled(self.zoom_slider.isEnabled() and value < self.zoom_slider.maximum())
         self.zoom_out_button.setEnabled(self.zoom_slider.isEnabled() and value > self.zoom_slider.minimum())
@@ -1138,7 +1161,11 @@ class PlotPage(QWidget):
                 raise ValueError("Frequency limits must be positive and distinct on the logarithmic scale.")
         self.wave.x_limits, self.wave.y_limits = x_limits, y_limits
         self.wave.zoom_origin = (0., 0.)
+        self.wave.linked_x = None
+        previous_zoom = self.zoom_slider.value()
         self.zoom_slider.setValue(100)
+        if previous_zoom == 100:
+            self.wave.x_view_changed.emit()
         self.wave.update()
 
     def edit_limits(self):
@@ -1494,6 +1521,8 @@ class PlotPage(QWidget):
 
 
 class PlotReportPage(QWidget):
+    trace_selected = pyqtSignal(str)
+
     def __init__(self, plot, selected=None):
         super().__init__()
         self.title = plot.title
@@ -1529,6 +1558,11 @@ class PlotReportPage(QWidget):
         self.focus_plot.setCheckable(True)
         self.focus_plot.toggled.connect(self.arrange_subplots)
         controls.insertWidget(2,self.focus_plot)
+        self.link_axes = QPushButton("Link X axes")
+        self.link_axes.setCheckable(True)
+        self.link_axes.setToolTip("Synchronize horizontal navigation for compatible subplots")
+        controls.insertWidget(3, self.link_axes)
+        self.link_axes.toggled.connect(self.update_linked_axes)
         self.plot_tools = QStackedWidget()
         layout.addWidget(self.plot_tools)
         self.active.currentIndexChanged.connect(self.sync_active_subplot)
@@ -1631,6 +1665,12 @@ class PlotReportPage(QWidget):
             button.setAutoDefault(False)
         subplot.wave.title = f"Plot {len(self.subplots)+1}"
         self.subplots.append(subplot)
+        subplot.wave.x_view_changed.connect(lambda: self.sync_linked_x(subplot))
+        subplot.link_group.toggled.connect(self.update_linked_axes)
+        subplot.traces.currentItemChanged.connect(
+            lambda item, _previous: self.trace_selected.emit(item.text()) if item else None
+        )
+        subplot.traces.itemClicked.connect(lambda item: self.trace_selected.emit(item.text()))
         subplot.wave.activated.connect(lambda: self.active.setCurrentIndex(self.subplots.index(subplot)))
         self.arrange_subplots()
         self.active.addItem(f"Plot {len(self.subplots)}")
@@ -1646,6 +1686,33 @@ class PlotReportPage(QWidget):
         self.stack.setColumnStretch(1, int(columns == 2))
         self.sync_active_subplot(self.active.currentIndex())
 
+    def update_linked_axes(self):
+        if not self.link_axes.isChecked():
+            for subplot in self.subplots:
+                subplot.wave.linked_x = None
+                subplot.wave.update()
+        elif self.subplots and self.active.currentIndex() >= 0:
+            self.sync_linked_x(self.subplots[self.active.currentIndex()])
+        self.sync_active_subplot(self.active.currentIndex())
+
+    def sync_linked_x(self, source):
+        if not self.link_axes.isChecked():
+            return
+        if not source.link_group.isChecked():
+            source.wave.linked_x = None
+            source.wave.update()
+            return
+        wave = source.wave
+        for target in self.subplots:
+            target_wave = target.wave
+            if target is source:
+                continue
+            compatible = (target.link_group.isChecked() and target_wave.x_column == wave.x_column
+                          and target_wave.logarithmic() == wave.logarithmic()
+                          and target_wave.x_limits == wave.x_limits)
+            target_wave.linked_x = wave.x_view() if compatible else None
+            target_wave.update()
+
     def sync_active_subplot(self, index):
         if not 0<=index<len(self.subplots):
             return
@@ -1657,7 +1724,7 @@ class PlotReportPage(QWidget):
             subplot.setProperty("activePlot",active)
             subplot.style().unpolish(subplot)
             subplot.style().polish(subplot)
-            subplot.cursor_readout.setVisible(active)
+            subplot.cursor_readout.setVisible(active or self.link_axes.isChecked())
             subplot.zoom_panel.setVisible(active)
             subplot.traces.setVisible(active)
             subplot.grid_density.setVisible(active and subplot.grid_button.isChecked())
