@@ -2,6 +2,7 @@
 
 ## 0.7.0 beta
 
+- **Help → Check for updates** checks GitHub Latest and can install a newer checksum-verified release from the Windows executable.
 - CB-Engine provides a standalone Python API for loading, validating and saving schematics, generating SPICE netlists and running ngspice headlessly.
 - The desktop shares the engine model, simulation runner and numerical routines through CB-GUI. Existing schematics and desktop preferences stay compatible.
 

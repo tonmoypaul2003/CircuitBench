@@ -8,6 +8,12 @@
 
 The desktop and the standalone Python API share CB-Engine. Existing .cwb schematics open through the same desktop workflow. To validate or simulate a schematic from Python without Qt, see the [Python API guide](docs/architecture/PYTHON-API.md).
 
+### Update CircuitBench on Windows
+
+Choose **Help → Check for updates**. CircuitBench checks the GitHub release marked **Latest**. If that release has a newer version, you can download and install it directly from the packaged Windows app. The updater verifies the executable against GitHub's SHA-256 digest before asking the running application to close. Save any open edits when prompted. CircuitBench then replaces its executable and restarts.
+
+The executable's folder must be writable. For a protected folder, use a writable location or follow your administrator's installation process. The updater compares version numbers, so a rebuild published under the same version is installed by downloading that executable manually. Source launches can check for updates but are updated through Git.
+
 ## Desktop v0.6.8 beta
 
 - The desktop editor, menus, forms, Results tables, and Simulation window share a softer light and dark theme with a violet default accent.

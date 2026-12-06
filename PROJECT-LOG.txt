@@ -1229,3 +1229,14 @@ entries for substantive historical mistakes.
     Published the retained v0.6 executable matching its existing tag.
     No source, file format, or previously published asset changes.
     Delivery: published at https://github.com/tonmoypaul2003/CircuitBench/releases
+
+2026-12-06 — Desktop v0.7.0 beta updater
+    Added Help → Check for updates. The Windows executable can download
+    a newer GitHub Latest build, check its SHA-256, replace the local
+    binary after shutdown, and request restart. The Windows helper
+    checks the digest with .NET SHA-256, independent of Get-FileHash.
+    Same-version builds remain manual downloads. No CWB format change.
+    Verification: 96 source tests, real GitHub metadata and download
+    verification, isolated Windows replacement, and frozen smoke passed.
+    The root and versioned executables match. Delivery: local executable
+    build and source commit. Existing GitHub release asset retained.

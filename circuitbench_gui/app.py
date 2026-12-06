@@ -237,6 +237,9 @@ class Editor(QMainWindow):
         self.action(markers, "Clear all markers", "", self.clear_markers)
         help_menu = self.menuBar().addMenu("&Help")
         self.action(help_menu, "Keyboard shortcuts…", "F1", lambda: show_shortcut_reference(self))
+        from .update_dialog import check_for_updates
+        self.pending_update = None
+        self.action(help_menu, "Check for updates…", "", lambda: check_for_updates(self, VERSION))
         self.action(help_menu, "About CircuitBench…", "", self.show_about)
 
         library = QWidget()
@@ -2663,6 +2666,16 @@ class Editor(QMainWindow):
         elif not self.confirm_discard():
             event.ignore()
         else:
+            if self.pending_update is not None:
+                from .updater import launch_installer
+
+                try:
+                    launch_installer(*self.pending_update)
+                except OSError as error:
+                    QMessageBox.warning(self, "CircuitBench update", str(error))
+                    event.ignore()
+                    return
+                self.pending_update = None
             self.live_timer.stop()
             self.flow_timer.stop()
             self.stop_live_dc()
