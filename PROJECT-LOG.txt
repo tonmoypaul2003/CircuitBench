@@ -1524,3 +1524,6 @@ entries for substantive historical mistakes.
   Verification: 155 tests passed with isolated GUI settings and Icarus.
   Analog matrix matched d36f965. Packaged smoke passed and both EXE hashes match.
   Delivery: rebuilt Windows binaries kept local. Source prepared for GitHub.
+
+2026-12-07 (Asia/Dhaka) | Desktop v0.8 beta delivery
+  SubCircuit resize source checkpoint a814405 pushed to GitHub main.
