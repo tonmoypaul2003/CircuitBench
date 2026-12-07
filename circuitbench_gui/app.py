@@ -18,7 +18,7 @@ from PyQt6.QtWidgets import (
 from .notifications import DEFAULT_DELAY_MS, DEFAULT_POSITION, POSITIONS, Notification
 from .desktop_theme import apply_desktop_theme
 from .canvas import Canvas, engineering
-from . import digital_canvas
+from . import digital_canvas, hierarchy_editor
 from circuitbench.digital_schematic import GROUPS as DIGITAL_GROUPS, NAMES as DIGITAL_NAMES, pinout
 from circuitbench.model import (GENERIC_MODELS, Profile, Project, SOURCE_DEFAULTS, COMPONENT_SYMBOLS as SYMBOLS, WAVE_FIELDS, connectivity,
                      diode_model, example, marker_node, netlist, number, on_wire, part_parameters, source_tokens,
@@ -171,7 +171,9 @@ class Editor(QMainWindow):
             tools.addAction(drawing)
         self.action(imports, "Import model libraries…", "", self.open_library)
         self.action(imports, "Import Verilog subcircuit…", "", lambda: digital_canvas.import_module(self))
+        self.action(draw, "Place empty SubCircuit…", "", lambda: hierarchy_editor.create(self))
         self.action(draw, "Build reusable subcircuit…", "", self.build_reusable_subcircuit)
+        self.action(imports, "Import CWB as editable SubCircuit…", "", lambda: hierarchy_editor.import_cwb(self))
         self.action(imports, "Import CircuitBench subcircuit…", "", self.import_reusable_subcircuit)
         self.action(imports, "Import local ngspice starter pack", "", self.import_starter_pack)
         self.action(imports, "Import bundled Qucs-S diodes", "", self.import_bundled_diodes)
@@ -1084,6 +1086,10 @@ class Editor(QMainWindow):
                     item.setData(Qt.ItemDataRole.UserRole, ("D", entry, None))
                     self.library.addItem(item)
         if self.category.currentIndex() in (0, 3):
+            if query in "empty subcircuit reusable schematic":
+                item = QListWidgetItem("Empty SubCircuit")
+                item.setData(Qt.ItemDataRole.UserRole, ("X",None,"@empty"))
+                self.library.addItem(item)
             subcircuits = self.project.subcircuits.copy()
             if self.bundled_opamp:
                 subcircuits.setdefault("OP07", self.bundled_opamp)
@@ -1138,6 +1144,9 @@ class Editor(QMainWindow):
 
     def choose_part(self, item):
         kind, model, value = item.data(Qt.ItemDataRole.UserRole)
+        if value=="@empty":
+            hierarchy_editor.create(self)
+            return
         self.set_mode(kind)
         self.placement_model = model
         self.placement_value = value
@@ -1154,12 +1163,14 @@ class Editor(QMainWindow):
     def set_digital_duration(self):
         from circuitbench.digital import time_ps
         duration, ok = QInputDialog.getText(self,"Digital simulation","Run duration",
-                                           text=getattr(self,"digital_duration","100ns"))
+                                           text=getattr(self,"digital_duration",self.project.analysis_plan.get("digital",{}).get("duration","100ns")))
         if ok:
             try:
                 if time_ps(duration) < 1:
                     raise ValueError("Use a duration of at least 1 ps.")
-                self.digital_duration = duration
+                self.checkpoint()
+                self.project.analysis_plan.setdefault("digital",{})["duration"] = duration
+                self.refresh()
             except ValueError as error:
                 self.error(str(error))
 
@@ -2597,7 +2608,18 @@ class Editor(QMainWindow):
             self.plot_pages.setTabText(self.plot_pages.currentIndex(),page.title)
 
     def run(self):
-        if any(part.kind=="DL" for part in self.project.parts):
+        from circuitbench.hierarchy import domains
+        try:
+            detected = domains(self.project)
+        except ValueError as error:
+            self.error(str(error))
+            return
+        target = self.project.analysis_plan.get("digital",{}).get("backend","auto")
+        if target=="digital" or (target=="auto" and detected & {"digital","hdl"}):
+            if "analog" in detected:
+                self.error("This schematic combines analog and native digital parts. "
+                           "Use an XSPICE equivalent for analog mixed-signal simulation.")
+                return
             digital_canvas.run(self)
             return
         if self.process is not None:

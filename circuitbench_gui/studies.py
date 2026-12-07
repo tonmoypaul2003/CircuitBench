@@ -103,7 +103,8 @@ def inspect_selected(editor):
     model = editor.project.subcircuits.get(p.value,{})
     if p.kind!="X" or "source" not in model:
         return False
-    inspect_project(editor,Project.load(json.dumps(model["source"])),"Main / "+p.ref+" ("+p.value+")")
+    from .hierarchy_editor import open_child
+    open_child(editor,p)
     return True
 
 

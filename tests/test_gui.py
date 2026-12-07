@@ -21,6 +21,78 @@ except ModuleNotFoundError as error:
 
 @unittest.skipUnless(QApplication, "Install PyQt6 to run GUI tests")
 class GuiTests(unittest.TestCase):
+    def test_native_interactive_controls_preserve_state(self):
+        from PyQt6.QtWidgets import QPushButton
+        from circuitbench.model import Project
+        from circuitbench_gui import digital_canvas
+        from tests.test_digital_schematic import block, connect
+
+        editor = self.window
+        editor.project = Project()
+        source = block(editor.project,"INPUT",0,0,initial="1")
+        gate = block(editor.project,"NOT",10,0)
+        connect(editor.project,source.pins()[0],"a")
+        connect(editor.project,gate.pins()[0],"a")
+        connect(editor.project,gate.pins()[1],"y")
+        digital_canvas.interactive(editor,"100ns")
+        controls = editor.digital_controls
+        actions = {button.text():button for button in controls.findChildren(QPushButton)}
+        session = editor.canvas_digital_session
+        self.assertEqual(session.values["y"],"0")
+        actions["Step event"].click()
+        digital_canvas.toggle(editor,source)
+        self.assertIs(editor.canvas_digital_session,session)
+        self.assertEqual(session.values["y"],"1")
+        actions["Run / Resume"].click()
+        actions["Pause"].click()
+        self.assertIs(editor.canvas_digital_session,session)
+        actions["Stop"].click()
+        self.assertIsNone(editor.canvas_digital_session)
+
+    def test_edit_child_canvas_and_digital_analysis_setup(self):
+        from unittest.mock import patch
+        from PyQt6.QtWidgets import QDialog, QDialogButtonBox
+        from circuitbench.model import Project
+        from circuitbench_gui.analysis_setup import setup
+        from circuitbench_gui import hierarchy_editor
+
+        editor = self.window
+        editor.project = Project()
+        hierarchy_editor.create(editor)
+        editor.place_part((0,0))
+        part = editor.project.parts[-1]
+        self.assertEqual(part.kind,"X")
+
+        def edit_embedded(dialog):
+            sheet = dialog.findChild(Editor)
+            self.assertIs(sheet.centralWidget(),sheet.canvas)
+            sheet.set_mode("DL")
+            sheet.placement_value = "NOT"
+            sheet.place_part((0,0))
+            controls = dialog.findChild(QDialogButtonBox)
+            controls.button(QDialogButtonBox.StandardButton.Save).click()
+            return dialog.result()
+
+        with patch.object(QDialog,"exec",edit_embedded):
+            hierarchy_editor.open_child(editor,part)
+        self.assertEqual(editor.project.subcircuits[part.value]["source"]["parts"][0]["value"],"NOT")
+
+        def select_digital(dialog):
+            for combo in dialog.findChildren(QComboBox):
+                index = combo.findData("digital")
+                if index>=0:
+                    combo.setCurrentIndex(index)
+                index = combo.findData("interactive")
+                if index>=0:
+                    combo.setCurrentIndex(index)
+            return QDialog.DialogCode.Accepted
+
+        with patch.object(QDialog,"exec",select_digital):
+            setup(editor)
+        loaded = Project.load(editor.project.dump())
+        self.assertEqual(loaded.analysis_plan["digital"]["mode"],"interactive")
+        self.assertEqual(loaded.analysis_plan["digital"]["backend"],"digital")
+
     def test_main_canvas_digital_library_and_verilog_import(self):
         from unittest.mock import patch
         from PyQt6.QtWidgets import QDialog, QFileDialog, QInputDialog

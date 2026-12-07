@@ -622,7 +622,7 @@ class Canvas(QWidget):
                 painter.restore()
             return
         ports = part.box_offsets()
-        height = max(abs(y) for _, y in ports) + 1
+        height = max((abs(y) for _, y in ports),default=1) + 1
         color = self.ink("#d46127" if selected else "#173d37")
         painter.setPen(QPen(color, .09))
         painter.drawRect(QRectF(-2, -height, 4, 2*height))

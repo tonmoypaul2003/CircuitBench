@@ -100,9 +100,10 @@ class SourcePreview(Canvas):
 
 
 class SubcircuitDesigner(QDialog):
-    def __init__(self, parent, project, source_path):
+    def __init__(self, parent, project, source_path, *, embedded=False):
         super().__init__(parent)
         self.project, self.source_path = project, source_path
+        self.embedded = embedded
         self.original_is_design = project.subcircuit_design is not None
         self.setWindowTitle("Build reusable subcircuit")
         self.resize(790, 580)
@@ -115,8 +116,8 @@ class SubcircuitDesigner(QDialog):
                               "Drag a pin in the preview to change its side.")
         instructions.setWordWrap(True)
         layout.addWidget(instructions)
-        self.table = QTableWidget(0, 5)
-        self.table.setHorizontalHeaderLabels(["Port name", "Schematic net", "Symbol side", "Description", "Direction"])
+        self.table = QTableWidget(0, 7)
+        self.table.setHorizontalHeaderLabels(["Port name", "Schematic net", "Symbol side", "Description", "Direction", "Domain", "Width"])
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         layout.addWidget(self.table, 1)
         controls = QHBoxLayout()
@@ -201,12 +202,17 @@ class SubcircuitDesigner(QDialog):
         return [{"name": self.table.item(i, 0).text().strip().replace("−", "-"),
                  "net": self.table.cellWidget(i, 1).currentData(),
                  "side": self.table.cellWidget(i, 2).currentText(),
+                 "id": self.table.item(i,0).data(Qt.ItemDataRole.UserRole),
+                 **({"domain": self.table.cellWidget(i,5).currentText()}
+                    if self.table.cellWidget(i,5).currentText()!="analog" else {}),
+                 **({"width": int(self.table.item(i,6).text())}
+                    if self.table.item(i,6).text().isdigit() else {"width":0}),
                  **({"description": self.table.item(i, 3).text().strip()}
                     if self.table.item(i, 3) and self.table.item(i, 3).text().strip() else {}),
                  **({"direction": self.table.cellWidget(i, 4).currentText()}
                     if self.table.cellWidget(i, 4).currentText() != "Passive" else {})}
                 for i in range(self.table.rowCount())
-                if all(self.table.cellWidget(i, col) for col in (1, 2, 4))]
+                if all(self.table.cellWidget(i, col) for col in (1, 2, 4, 5)) and self.table.item(i,6) is not None]
 
     def add_default_port(self):
         if self.table.rowCount() < 16:
@@ -215,7 +221,11 @@ class SubcircuitDesigner(QDialog):
     def add_port(self, port):
         row = self.table.rowCount()
         self.table.insertRow(row)
-        self.table.setItem(row, 0, QTableWidgetItem(port["name"]))
+        from uuid import uuid4
+        label = QTableWidgetItem(port["name"])
+        label.setData(Qt.ItemDataRole.UserRole,port.get("id") or port["name"].casefold() or uuid4().hex)
+        self.table.setItem(row, 0, label)
+        self.table.setItem(row, 6, QTableWidgetItem(str(port.get("width",1))))
         self.table.setItem(row, 3, QTableWidgetItem(port.get("description", "")))
         nets = QComboBox()
         nets.addItem("Choose net", "")
@@ -235,6 +245,10 @@ class SubcircuitDesigner(QDialog):
         direction.addItems(("Passive", "Input", "Output", "Bidirectional", "Power"))
         direction.setCurrentText(port.get("direction", "Passive"))
         self.table.setCellWidget(row, 4, direction)
+        domain = QComboBox()
+        domain.addItems(("analog","digital","power","ground"))
+        domain.setCurrentText(port.get("domain","analog"))
+        self.table.setCellWidget(row,5,domain)
         self.update_summary()
         self.preview.update()
 
@@ -263,6 +277,9 @@ class SubcircuitDesigner(QDialog):
             reusable_subcircuit(self.project)
         except ValueError as error:
             self.message.setText(str(error))
+            return
+        if self.embedded:
+            self.accept()
             return
         default = self.source_path if self.original_is_design else self.source_path.with_name(
             self.source_path.stem + "-subcircuit.cwb")

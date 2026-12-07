@@ -7,10 +7,20 @@ The main CircuitBench schematic supports digital parts and Verilog subcircuits. 
 1. Open **Digital → Browse digital components**. The Component library has separate categories for gates, sequential logic, I/O, arithmetic and buses, functional logic ICs, and imported Verilog.
 2. Choose a part and click the main canvas to place it. Use the normal Wire tool, junctions, and net labels. Save the sheet as a regular .cwb project. Part settings are available from the right-click menu. Double-click a one-bit input to toggle it and refresh wire states.
 3. Choose **Digital → Digital run duration** to set the stop time. **Run** automatically selects the digital simulator when the schematic contains native digital parts. It opens a digital waveform view. Wire colors show the last state. Gray is LOW, green is HIGH, red is unknown, and violet is high impedance.
-4. Choose **Import → Import Verilog subcircuit**, select the .v or .sv files, and pick the top module. Drag port positions in the preview and place the chip on the main canvas. Its definition is reusable under **Digital · Verilog** in the project library. Source file paths are saved with the design, so keep the HDL files available.
+4. Choose **Import → Import Verilog subcircuit**, select the .v or .sv files, and pick the top module. Drag port positions in the preview and place the chip on the main canvas. Its definition is reusable under **Digital · Verilog** in the project library. New imports embed the selected Verilog text in the project. Existing linked ICs still use their source paths. Double-click a placed IC to edit its stored source.
 5. Wire clocks, toggles, data buses, gates and probes to the chip. Use ANSI-style declarations and literal bus widths for symbol import. A width mismatch identifies the affected net. Native digital and Verilog parts can interact on the same digital sheet. For analog simulation with ideal logic, use the existing XSPICE parts.
 
 The categorized library follows the [Qucs-S digital simulation workflow](https://qucs-s-help.readthedocs.io/en/latest/overview/simulation-types/digital.html). Native digital placement uses CircuitBench's schematic tools. The earlier .cbd tool is available under **Digital → Standalone digital workspace** for existing designs and separate HDL testbench runs.
+
+## Analysis Setup and editable hierarchy
+
+Use **Analysis Setup → Simulation domain** to select automatic detection, Digital Logic, or Analog / XSPICE. Digital Logic offers Timing, Truth table, and Interactive modes. Set the digital duration in the same dialog. Native interactive controls keep sequential state across input changes. Run / Resume advances time, Pause freezes it, Step event advances one pending timestamp, and Stop closes the session. Double-click a logic input on the canvas to change it.
+
+Choose **Draw → Place empty SubCircuit** or select **Empty SubCircuit** in the Component library. Place it and double-click it to open a child schematic with the standard canvas tools. Use **Edit ports** to map named external pins to internal nets. Choose the domain, direction, side, and width. Save to update the shared definition. A connected port can be renamed while staying at its current position. Moving, deleting, or changing the width of a connected port requires disconnecting it first.
+
+Use **Import → Import CWB as editable SubCircuit** to embed an existing analog or digital project. If it has no port definition, map its external nets during import. The child editor can also export a reusable CWB. Digital hierarchy is evaluated recursively, and internal nets keep instance-qualified names.
+
+SubCircuit-IC timing still uses a finite Icarus run. Native Interactive mode requires a schematic without HDL blocks. Mixed native digital and analog components still require a compatible mixed-signal backend.
 
 ## Build and run a circuit
 

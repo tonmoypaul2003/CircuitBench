@@ -57,9 +57,10 @@ class DigitalSchematicTests(unittest.TestCase):
             source.write_text("module alarm(input clk, output ring); assign ring=clk; endmodule")
             project = Project()
             clock = block(project,"CLOCK",0,0,period="10ns")
-            chip = block(project,"HDL",14,0,top="alarm",sources=[str(source)],
+            chip = block(project,"HDL",14,0,top="alarm",embedded={source.name:source.read_text()},
                          pins=[dict(name="clk",width=1,side="Left"),
                                dict(name="ring",width=1,side="Right")])
+            source.unlink()
             connect(project,clock.pins()[0],"clock")
             connect(project,chip.pins()[0],"clock")
             connect(project,chip.pins()[1],"alarm")

@@ -1439,3 +1439,16 @@ entries for substantive historical mistakes.
   MSYS2 Icarus 13. Main-canvas GUI import/placement, analog numerical baseline
   d36f965 and packaged Windows smoke all passed. Root and versioned binaries match.
   Delivery: local Windows executables; source committed for GitHub main.
+
+2026-12-07 (Asia/Dhaka) | Desktop / CB-Engine v0.8 beta
+  Started the unified architecture roadmap. Added embedded editable schematic
+  SubCircuits, CWB reuse, typed stable port identity and recursive digital
+  hierarchy. Added Digital Logic modes in Analysis Setup and native session
+  playback, pause and event step. New HDL ICs embed sources and offer a tabbed
+  editor; their simulation remains batch Icarus. Legacy CWB and linked HDL
+  source paths remain supported.
+  Verification: 129 default tests passed; two optional HDL tests passed with
+  Icarus 13. Verified editor hierarchy, live controls, embedded HDL, headless
+  import, analog matrix d36f965 and packaged Windows smoke. Root and versioned
+  binaries match. Interactive compiled HDL and mixed-signal routing remain open.
+  Delivery: local commit and binaries, with no push or public release.

@@ -56,7 +56,7 @@ def draw(canvas, painter, part, selected):
 
 
 def import_module(editor):
-    files,_ = QFileDialog.getOpenFileNames(editor,"Import Verilog subcircuit",filter="Verilog (*.v *.sv)")
+    files,_ = QFileDialog.getOpenFileNames(editor,"Import Verilog subcircuit",filter="Verilog (*.v *.sv *.vh *.svh)")
     if not files:
         return
     try:
@@ -95,8 +95,11 @@ def import_module(editor):
             return
         by_name = {port.name: port for port in pins}
         pins = sorted(layout_pins,key=lambda item:(item.side,item.position))
-        options = dict(top=top,sources=files,pins=[
-            dict(name=pin.name,width=by_name[pin.name].width,side=pin.side.title()) for pin in pins])
+        embedded = {Path(file).name:Path(file).read_text(encoding="utf-8-sig") for file in files}
+        if len(embedded)!=len(files):
+            raise ValueError("Source filenames must be unique within the IC.")
+        options = dict(top=top,embedded=embedded,pins=[
+            dict(name=pin.name,width=by_name[pin.name].width,direction=by_name[pin.name].direction,side=pin.side.title()) for pin in pins])
         name = top
         index = 2
         while name in editor.project.digital_models:
@@ -117,7 +120,7 @@ def edit_part(editor, part):
         editor.statusBar().showMessage(f"{part.value} functional IC · ideal logic · supply pins omitted",5000)
         return
     if part.value=="HDL":
-        editor.statusBar().showMessage(f"{part.digital['top']} · {len(part.port_names)} ports",4000)
+        edit_hdl(editor,part)
         return
     dialog = QDialog(editor)
     dialog.setWindowTitle(f"{part.ref} · {NAMES[part.value]}")
@@ -190,6 +193,24 @@ def edit_part(editor, part):
 
 
 def toggle(editor, part):
+    session = getattr(editor,"canvas_digital_session",None)
+    if session is not None and editor.project.dump()==session.snapshot and part.value=="INPUT":
+        try:
+            net, = session.pin_nets[part.ref]
+            value = session.values[net]
+            radix = part.digital.get("radix",2)
+            if len(value)==1:
+                session.set_input(part.ref,"0" if value=="1" else "1")
+            else:
+                choice, ok = QInputDialog.getText(editor,"Live bus input",f"Value (base {radix})",
+                                                  text=digital.format_bits(value,radix))
+                if not ok:
+                    return
+                session.set_input(part.ref,choice,radix=radix)
+            present_state(editor,session.snapshot,session.values,session.time)
+        except ValueError as error:
+            editor.error(str(error))
+        return
     if part.value!="INPUT" or part.digital.get("width",1)!=1:
         edit_part(editor,part)
         return
@@ -203,7 +224,14 @@ def toggle(editor, part):
 def run(editor, *, show=True):
     if editor.process is not None or getattr(editor,"digital_running",False):
         return
-    duration = getattr(editor,"digital_duration","100ns")
+    config = editor.project.analysis_plan.get("digital",{})
+    duration = getattr(editor,"digital_duration",config.get("duration","100ns"))
+    if config.get("mode")=="interactive":
+        interactive(editor,duration)
+        return
+    if config.get("mode")=="truth":
+        truth_table(editor)
+        return
     try:
         snapshot = Project.load(editor.project.dump())
     except ValueError as error:
@@ -226,8 +254,8 @@ def run(editor, *, show=True):
             editor.statusBar().showMessage("Digital run finished for an earlier revision.",5000)
             return
         editor.digital_traces = traces
-        editor.digital_nodes = connectivity(snapshot)
-        editor.digital_values = {name: events[-1][1] for name,events in traces.items() if events}
+        present_state(editor,snapshot.dump(),{name: events[-1][1] for name,events in traces.items() if events},
+                      digital.time_ps(duration))
         editor.digital_revision = snapshot.dump()
         editor.digital_shown_until = digital.time_ps(duration)
         if log.strip():
@@ -281,3 +309,142 @@ def waveforms(editor):
     dialog.show()
     from PyQt6.QtCore import Qt
     dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+
+
+def present_state(editor, revision, values, at):
+    editor.digital_revision = revision
+    editor.digital_nodes = connectivity(editor.project)
+    editor.digital_values = values
+    editor.canvas.update()
+    editor.statusBar().showMessage(f"Digital simulation · {at:,} ps")
+
+
+def truth_table(editor):
+    from circuitbench.digital_schematic import compile_design
+
+    try:
+        design,_ = compile_design(editor.project)
+        outputs = list(dict.fromkeys(gate.output for gate in design.gates))
+        rows = list(design.truth_table(outputs,max_input_bits=8))
+    except ValueError as error:
+        editor.error(str(error))
+        return
+    editor.show_output_tab("Results")
+    text = getattr(editor,"results_log",editor.log)
+    text.setPlainText("Truth table\n" + "\n".join(
+        f"{inputs} → {outputs}" for inputs,outputs in rows))
+
+
+def interactive(editor, duration):
+    from PyQt6.QtCore import Qt
+    from PyQt6.QtWidgets import QLabel, QHBoxLayout, QPushButton
+    from circuitbench import DigitalSession
+
+    old = getattr(editor,"digital_controls",None)
+    if old is not None:
+        old.raise_()
+        return
+    try:
+        session = DigitalSession(editor.project,duration=duration)
+    except ValueError as error:
+        editor.error(str(error))
+        return
+    editor.canvas_digital_session = session
+    controls = QDialog(editor)
+    controls.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+    controls.setWindowTitle("Interactive digital simulation")
+    editor.digital_controls = controls
+    layout = QVBoxLayout(controls)
+    layout.addWidget(QLabel("Double-click a logic input on the main canvas."))
+    time = QLabel()
+    layout.addWidget(time)
+    row = QHBoxLayout()
+    layout.addLayout(row)
+    timer = QTimer(controls)
+    timer.setInterval(80)
+
+    def update(step):
+        if editor.project.dump()!=session.snapshot:
+            controls.close()
+            return
+        try:
+            step()
+            time.setText(f"{session.time:,} ps / {session.limit:,} ps")
+            present_state(editor,session.snapshot,session.values,session.time)
+            if session.time>=session.limit:
+                timer.stop()
+        except ValueError as error:
+            timer.stop()
+            time.setText(str(error))
+
+    for title,fn in (("Run / Resume",timer.start),("Pause",timer.stop),
+                     ("Step event",lambda: update(session.step_event)),("Stop",controls.close)):
+        action = QPushButton(title)
+        action.clicked.connect(lambda _, run=fn: run())
+        row.addWidget(action)
+
+    timer.timeout.connect(lambda: update(lambda: session.advance(max(1,session.limit//100))))
+    def finished(_):
+        timer.stop()
+        editor.canvas_digital_session = None
+        editor.digital_controls = None
+
+    controls.finished.connect(finished)
+    controls.show()
+    update(lambda: None)
+
+
+def edit_hdl(editor, part):
+    from tempfile import TemporaryDirectory
+    from PyQt6.QtWidgets import QLabel, QTabWidget
+
+    options = part.digital
+    try:
+        sources = options.get("embedded") or {
+            Path(file).name: Path(file).read_text(encoding="utf-8-sig") for file in options["sources"]
+        }
+    except OSError as error:
+        editor.error(str(error))
+        return
+    dialog = QDialog(editor)
+    dialog.setWindowTitle(f"SubCircuit-IC · {part.ref} · {options['top']}")
+    dialog.resize(780,540)
+    layout = QVBoxLayout(dialog)
+    layout.addWidget(QLabel("Edits apply to this placed IC. The project library definition is retained."))
+    tabs = QTabWidget()
+    editors = {}
+    for file,source in sources.items():
+        editors[file] = QPlainTextEdit(source)
+        tabs.addTab(editors[file],file)
+    layout.addWidget(tabs)
+    message = QLabel()
+    message.setWordWrap(True)
+    layout.addWidget(message)
+    buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel)
+    layout.addWidget(buttons)
+
+    def save():
+        content = {file: widget.toPlainText() for file,widget in editors.items()}
+        try:
+            with TemporaryDirectory(prefix="cb-ic-edit-") as directory:
+                paths = hdl.write_embedded(content,Path(directory))
+                path = next((item for item in paths if options["top"] in hdl.modules(item)),None)
+                if path is None:
+                    raise ValueError("The configured top module was removed.")
+                interface = {pin.name:(pin.width,pin.direction) for pin in hdl.ports(path,options["top"])}
+            expected = {pin["name"]:(pin["width"],pin.get("direction",interface.get(pin["name"],(0,None))[1]))
+                        for pin in options["pins"]}
+            if interface!=expected:
+                raise ValueError("The port names, widths or directions changed. Reimport the IC to place the new interface.")
+        except (OSError,ValueError) as error:
+            message.setText(str(error))
+            return
+        editor.checkpoint()
+        part.digital = {key:value for key,value in options.items() if key!="sources"}
+        part.digital["embedded"] = content
+        editor.refresh()
+        dialog.accept()
+
+    buttons.accepted.connect(save)
+    buttons.rejected.connect(dialog.reject)
+    dialog.exec()

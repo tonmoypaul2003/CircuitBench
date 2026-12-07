@@ -92,3 +92,6 @@ def simulate(circuit=None, *, analysis=None, start=None, end=None,
     context = default_session() if session is None else session
     return context.simulate(circuit, analysis=analysis, start=start, end=end,
                             timeout=timeout, cancel=cancel, notify=notify)
+
+# Public native digital session and embedded schematic interfaces.
+from .digital_session import DigitalSession

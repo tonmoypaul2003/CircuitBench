@@ -227,8 +227,14 @@ def _stimulus_bench(top, pins, stimulus, duration, dump):
 
 
 
-def place_module(design, sources, top, instance, connections, *, pinout=None):
+def place_module(design, sources, top, instance, connections, *, pinout=None, embedded=None):
     """Place an ANSI HDL module on a digital schematic."""
+    if embedded is not None:
+        with TemporaryDirectory(prefix="cb-hdl-source-") as folder:
+            paths = write_embedded(embedded,Path(folder))
+            place_module(design,paths,top,instance,connections,pinout=pinout)
+        design.hdl_blocks[-1].update(sources=[],embedded=dict(embedded))
+        return
     paths = [Path(source).resolve(strict=True) for source in sources]
     pins = next((ports(path, top) for path in paths if re.search(
         rf"\bmodule\s+{re.escape(top)}\b", path.read_text(encoding="utf-8-sig"))), None)
@@ -299,7 +305,40 @@ def _emit_gate(gate, names, widths, index):
     return [f"assign {delay}{target} = {value};"]
 
 
+def write_embedded(sources, folder):
+    if not isinstance(sources,dict) or not sources:
+        raise ValueError("An HDL IC needs at least one source file.")
+    paths = []
+    for name,source in sources.items():
+        if not re.fullmatch(r"[A-Za-z0-9_. -]+\.(?:v|sv|vh|svh)",name,re.I):
+            raise ValueError("Use simple Verilog filenames for embedded sources.")
+        if not isinstance(source,str):
+            raise ValueError("Embedded HDL must be text.")
+        path = folder / name
+        path.write_text(source,encoding="utf-8")
+        if path.suffix.lower() in (".v",".sv"):
+            paths.append(path)
+    return paths
+
+
 def run_design(design, *, duration="100ns", iverilog=None, vvp=None, timeout=20):
+    from copy import deepcopy
+    design = deepcopy(design)
+    with TemporaryDirectory(prefix="cb-embedded-") as directory:
+        root = Path(directory)
+        embedded_groups = {}
+        for block in design.hdl_blocks:
+            if "embedded" in block:
+                key = tuple(sorted(block["embedded"].items()))
+                if key not in embedded_groups:
+                    folder = root / str(len(embedded_groups))
+                    folder.mkdir()
+                    embedded_groups[key] = write_embedded(block["embedded"],folder)
+                block["sources"] = embedded_groups[key]
+        return _run_design(design,duration=duration,iverilog=iverilog,vvp=vvp,timeout=timeout)
+
+
+def _run_design(design, *, duration="100ns", iverilog=None, vvp=None, timeout=20):
     """Compile one connected gate/HDL schematic and return traces keyed by net name."""
     duration = time_ps(duration)
     names = {name: f"cb_net{i}" for i,name in enumerate(design.nets)}

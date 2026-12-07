@@ -481,7 +481,7 @@ class Project:
                 raise ValueError(f"Duplicate model name: {name}")
             model_statement(name, model, number)
         for part in project.parts:
-            if part.kind == "X" and (part.port_names != project.subcircuits[part.value]["ports"]
+            if part.kind == "X" and (part.port_names != project.subcircuits.get(part.value,{}).get("ports")
                                      or part.port_sides != project.subcircuits[part.value].get("sides", [])):
                 raise ValueError(f"{part.ref}: subcircuit port order changed")
             if part.kind in "QMJS":
@@ -832,16 +832,21 @@ def validate_design(project, *, check_nets=True):
     name, ports = design["name"], design["ports"]
     if not isinstance(name, str) or not re.fullmatch(r"[A-Z][A-Z0-9_]{0,39}", name, re.ASCII):
         raise ValueError("Use an ASCII letter followed by up to 39 letters, numbers or underscores for the name.")
-    if not isinstance(ports, list) or not 1 <= len(ports) <= 16:
-        raise ValueError("Assign between 1 and 16 ports.")
+    if not isinstance(ports, list) or not 0 <= len(ports) <= 16:
+        raise ValueError("Assign up to 16 ports.")
     device_nets = set()
     if check_nets:
         nodes = connectivity(project)
         device_nets = {nodes[pin] for part in project.parts if part.kind not in "GN" for pin in part.pins()}
     used_names = set()
+    used_ids = set()
     for port in ports:
-        if (not isinstance(port, dict) or set(port)-{"description", "direction"} != {"name", "net", "side"}
+        if (not isinstance(port, dict) or set(port)-{"description", "direction", "id", "domain", "width"} != {"name", "net", "side"}
                 or port.get("direction", "Passive") not in ("Passive", "Input", "Output", "Bidirectional", "Power")
+                or port.get("domain","analog") not in ("analog","digital","power","ground")
+                or type(port.get("width",1)) is not int or not 1<=port.get("width",1)<=256
+                or (port.get("domain","analog")!="digital" and port.get("width",1)!=1)
+                or not isinstance(port.get("id",""),str)
                 or not isinstance(port.get("description", ""), str) or len(port.get("description", "")) > 500):
             raise ValueError("Invalid subcircuit port.")
         title, net, side = port["name"], port["net"], port["side"]
@@ -851,6 +856,10 @@ def validate_design(project, *, check_nets=True):
         if (not isinstance(net, str) or (check_nets and net not in device_nets)
                 or side not in PORT_SIDES):
             raise ValueError(f"{title}: choose a net connected to a component and a valid side.")
+        identity = port.get("id",title.casefold())
+        if not identity or identity in used_ids:
+            raise ValueError("Subcircuit port identifiers must be unique.")
+        used_ids.add(identity)
         used_names.add(title.casefold())
     return design
 
@@ -860,7 +869,10 @@ def reusable_subcircuit(project):
     name = design["name"]
     ports = design["ports"]
     source = json.loads(project.dump())
-    emit_subcircuit(name, {"source": source}, 0)
+    from .hierarchy import domains
+    domain = domains(project)
+    if ports and domain == {"analog"}:
+        emit_subcircuit(name, {"source": source}, 0)
     return name, {"source": source, "ports": [p["name"] for p in ports],
                   "sides": [p["side"] for p in ports]}
 
@@ -873,6 +885,8 @@ def emit_subcircuit(name, model, depth):
         if project.simulation_options:
             raise ValueError("Simulation options belong on the top-level schematic.")
         ports = validate_design(project)["ports"]
+        if not ports:
+            raise ValueError(f"{name}: assign external ports before SPICE simulation.")
         port_map = {}
         for port in ports:
             port_map.setdefault(port["net"], f"cbp_{len(port_map)+1}")

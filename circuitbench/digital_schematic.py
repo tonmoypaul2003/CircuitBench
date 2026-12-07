@@ -51,13 +51,18 @@ def pinout(kind, options):
     return [*labels,"Q"], [] if kind in SHAPED else ["Left"]*len(labels)+["Right"]
 
 
-def compile_design(project, *, duration="100ns"):
+def compile_design(project, *, duration="100ns", _ports=(), _depth=0):
+    from .hierarchy import Port, child_project
+    if _depth>8:
+        raise ValueError("Subcircuits can be nested up to eight levels.")
     design = digital.Design("Schematic")
     nodes = connectivity(project)
     parts = [part for part in project.parts if part.kind=="DL"]
-    if not parts:
+    instances = [part for part in project.parts if part.kind=="X" and
+                 "source" in project.subcircuits[part.value]]
+    if not parts and not instances:
         raise ValueError("Place a digital component first.")
-    analog = [part.ref for part in project.parts if part.kind not in ("DL","N","G")]
+    analog = [part.ref for part in project.parts if part.kind not in ("DL","N","G") and part not in instances]
     if analog:
         raise ValueError("Digital simulation requires a digital-only schematic. Analog parts present: " +
                          ", ".join(analog))
@@ -93,6 +98,22 @@ def compile_design(project, *, duration="100ns"):
                 require(net, 1 if control else width)
             out = {"CONCAT":width*2,"SLICE":options.get("out_width",1),"LT":1,"EQ":1}.get(kind,width)
             require(nets[-1],out)
+    children = []
+    for instance in instances:
+        child = child_project(project,instance)
+        ports = [Port.read(row) for row in child.subcircuit_design["ports"]]
+        nested,_ = compile_design(child,duration=duration,_ports=ports,_depth=_depth+1)
+        binding = {}
+        for port,point in zip(ports,instance.pins()):
+            parent_net = nodes[point]
+            require(parent_net,nested.nets[port.net])
+            binding[port.net] = parent_net
+        children.append((instance,nested,binding))
+    for port in _ports:
+        if port.domain=="digital":
+            require(port.net,port.width)
+        else:
+            widths.setdefault(port.net,1)
     for nets in wires.values():
         for net in nets:
             widths.setdefault(net,1)
@@ -123,7 +144,8 @@ def compile_design(project, *, duration="100ns"):
                     design.schedule(net,at,value,radix=radix)
         elif kind=="HDL":
             mapping = {pin["name"]:net for pin,net in zip(options["pins"],nets)}
-            hdl.place_module(design,options["sources"],options["top"],part.ref,mapping)
+            hdl.place_module(design,options.get("sources",[]),options["top"],part.ref,mapping,
+                             embedded=options.get("embedded"))
         elif kind in digital.IC_LIBRARY:
             gate,sections,_ = digital.IC_LIBRARY[kind]
             assigned = dict(zip(map(int,part.port_names),nets))
@@ -132,6 +154,37 @@ def compile_design(project, *, duration="100ns"):
         elif kind!="PROBE":
             design.gate(kind,nets[:-1],nets[-1],widths[nets[-1]],
                         delay=options.get("delay","0ps"),offset=options.get("offset",0))
+    for instance,nested,binding in children:
+        prefix = instance.ref + "."
+        for name,width in nested.nets.items():
+            if name in binding:
+                continue
+            external = "0" if name=="0" else prefix+name
+            binding[name] = external
+            if external=="0":
+                if external not in design.nets:
+                    design.input(external,width)
+                elif design.nets[external]!=width:
+                    raise ValueError("Ground width mismatch inside a digital subcircuit.")
+            else:
+                design.signal(external,width)
+        for name,value in nested.inputs.items():
+            net = binding[name]
+            if name=="0" and net=="0":
+                continue
+            if net in design.inputs:
+                raise ValueError(f"Multiple stimulus sources drive {net}.")
+            design.inputs[net] = value
+        for at,name,value in nested.stimulus:
+            design.schedule(binding[name],at,value)
+        for gate in nested.gates:
+            design.gate(gate.kind,[binding[name] for name in gate.inputs],binding[gate.output],
+                        nested.nets[gate.output],delay=gate.delay,offset=gate.offset)
+        for block in nested.hdl_blocks:
+            mapped = {pin:binding[net] for pin,net in block["connections"].items()}
+            safe_instance = instance.ref + "_child_" + block["instance"]
+            hdl.place_module(design,block["sources"],block["top"],safe_instance,mapped,
+                             embedded=block.get("embedded"))
     return design, wires
 
 

@@ -23,6 +23,20 @@ def setup(editor):
     dialog.setWindowTitle("Analysis Setup")
     form = QFormLayout(dialog)
     checks = {}
+    from circuitbench.digital import time_ps
+    config = project.analysis_plan.get("digital",{})
+    backend = QComboBox()
+    for label,key in (("Auto detect","auto"),("Digital Logic","digital"),("Analog / XSPICE","analog")):
+        backend.addItem(label,key)
+    backend.setCurrentIndex(max(0,backend.findData(config.get("backend","auto"))))
+    digital_mode = QComboBox()
+    for label,key in (("Timing simulation","timing"),("Truth table","truth"),("Interactive","interactive")):
+        digital_mode.addItem(label,key)
+    digital_mode.setCurrentIndex(max(0,digital_mode.findData(config.get("mode","timing"))))
+    duration = QLineEdit(config.get("duration","100ns"))
+    form.addRow("Simulation domain",backend)
+    form.addRow("Digital mode",digital_mode)
+    form.addRow("Digital duration",duration)
     def configure(name):
         profile = draft.profiles[name]
         detail = QDialog(dialog)
@@ -102,6 +116,10 @@ def setup(editor):
         draft.analysis_plan = dict(spacing=spacing.currentText(),bounds=bounds.text(),enabled=[n for n,c in checks.items() if c.isChecked()],parametric=sweep.isChecked(),
                                    profile=base.currentText(),ref=part.currentText(),values=v)
         try:
+            if time_ps(duration.text())<=0:
+                raise ValueError("Digital duration must be positive.")
+            draft.analysis_plan["digital"] = dict(backend=backend.currentData(),mode=digital_mode.currentData(),
+                                                  duration=duration.text())
             if sweep.isChecked() and not v:
                 raise ValueError("Enter explicit sweep values or a range with start, end and point count.")
             if sweep.isChecked() and len(v)>64:
@@ -111,7 +129,8 @@ def setup(editor):
                 if not secondary:
                     raise ValueError("Enter at least one value for the second target.")
                 draft.analysis_plan.update(second_ref=second.currentText(),second_values=secondary)
-            jobs(draft)
+            if backend.currentData()!="digital":
+                jobs(draft)
         except ValueError as error:
             QMessageBox.warning(dialog,"Analysis Setup",str(error))
             continue
