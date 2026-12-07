@@ -151,8 +151,13 @@ class Canvas(QWidget):
         live_values = {}
         if live and live.isChecked() and self.editor.active_readings is self.editor.live_readings and self.editor.live_readings:
             live_values = {node["net"]: node["value"] for node in self.editor.live_readings["nodes"]}
+        trace_values = getattr(self.editor,"digital_values",{})
+        digital_nodes = getattr(self.editor,"digital_nodes",{})
         for index, (a, b) in enumerate(project.wires):
             wire_ink = self.ink("#d46127" if index in self.editor.selected_wires else "#0f766e")
+            logic = trace_values.get(digital_nodes.get(a))
+            if logic is not None and index not in self.editor.selected_wires:
+                wire_ink = self.ink({"0":"#64748b","1":"#14805e","x":"#c34538","z":"#8158b8"}.get(logic,"#3d629f"))
             voltage = live_values.get(self.editor.reading_nets.get(a))
             if voltage is not None and index not in self.editor.selected_wires:
                 wire_ink = self.ink("#64748b" if abs(voltage) < .001 else
@@ -185,7 +190,10 @@ class Canvas(QWidget):
             self.symbol_color = part.label_style.get("symbol_color",project.element_colors.get(part.ref))
 
             def draw_component():
-                if part.kind == "X":
+                if part.kind == "DL":
+                    from .digital_canvas import draw
+                    draw(self,painter,part,selected)
+                elif part.kind == "X":
                     self.draw_subcircuit(painter, part, selected)
                 elif part.kind in MODELED_SYMBOLS:
                     self.draw_modeled_symbol(painter, part, selected)
@@ -294,7 +302,10 @@ class Canvas(QWidget):
             painter.save()
             painter.translate(center)
             painter.rotate(part.rotation*90)
-            if part.kind == "X":
+            if part.kind == "DL":
+                from .digital_canvas import draw
+                draw(self,painter,part,True)
+            elif part.kind == "X":
                 self.draw_subcircuit(painter, part, True)
             elif part.kind in MODELED_SYMBOLS:
                 self.draw_modeled_symbol(painter, part, True)
@@ -315,7 +326,10 @@ class Canvas(QWidget):
         vertical = max((abs(y - part.y) for _, y in pins), default=0)
         scale = min(45 / max(horizontal, 2), 24 / max(vertical, 1.4), 17)
         painter.scale(scale, scale)
-        if part.kind == "X":
+        if part.kind == "DL":
+            from .digital_canvas import draw
+            draw(self,painter,part,False)
+        elif part.kind == "X":
             self.draw_subcircuit(painter, part)
         elif part.kind in MODELED_SYMBOLS:
             self.draw_modeled_symbol(painter, part, False)
@@ -363,7 +377,11 @@ class Canvas(QWidget):
                 painter.rotate(90)
         painter.setOpacity(.6)
         kind = self.editor.mode
-        if kind == "X" or kind in MODELED_SYMBOLS:
+        if kind=="DL":
+            from .digital_canvas import draw
+            preview = self.editor.digital_placement(Part("",kind,0,0,"AND"))
+            draw(self,painter,preview,True)
+        elif kind == "X" or kind in MODELED_SYMBOLS:
             models = self.editor.project.subcircuits if kind == "X" else self.editor.project.device_models
             model = (self.editor.placement_subcircuit() if kind == "X" else
                      models.get(self.editor.placement_value))
@@ -953,6 +971,11 @@ class Canvas(QWidget):
                 self.begin_annotation(point)
                 return
             self.editor.set_selection(*hit)
+            part = self.editor.selected
+            if part is not None and part.kind=="DL":
+                from .digital_canvas import toggle
+                toggle(self.editor,part)
+                return
             from .studies import inspect_selected
             if not inspect_selected(self.editor):
                 self.editor.edit_selection()

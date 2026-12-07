@@ -11,11 +11,13 @@
   "design_variable_volts": 7.5,
   "noise_samples": 201,
   "status": "passed",
-  "source_tests_passed": 122,
-  "source_test_batches": "121 default tests passed with one optional HDL test skipped; that test passed with MSYS2 Icarus Verilog 13 in a separate run.",
+  "source_tests_passed": 126,
+  "source_test_batches": "124 default tests passed; two optional HDL tests passed separately with MSYS2 Icarus 13.",
   "digital_desktop_smoke": true,
   "alarm_clock_testbench": true,
   "numerical_baseline": "d36f965",
   "executable_path": "build/0.8.0-beta/CircuitBench.exe",
-  "executable_sha256": "0b9c3870033788d5aa944ddf31c195a49b3f5955f4c70227531f4841c94b4144"
+  "executable_sha256": "17b9879172b9449f3111d3ec2d7351575fde74cced30d2f69fbf57fab0b232ee",
+  "main_canvas_digital_gui": true,
+  "main_canvas_hdl": true
 }

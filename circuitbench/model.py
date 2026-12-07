@@ -22,6 +22,7 @@ SYMBOLS = {
     "S": ("Voltage-controlled switch", ""),
 }
 COMPONENT_SYMBOLS = SYMBOLS | {
+    "DL": ("Digital block", "AND"),
     "E": ("Voltage-controlled voltage", "1"), "U": ("Voltage-controlled current", "1m"),
     "F": ("Current-controlled current", "V1 1"), "H": ("Current-controlled voltage", "V1 1"),
     "B": ("Behavioral source", "V=0"),
@@ -164,6 +165,7 @@ class Part:
     opamp_symbol: bool = False
     port_sides: list[str] = field(default_factory=list)
     label_style: dict = field(default_factory=dict)
+    digital: dict = field(default_factory=dict)
 
     def is_op07(self):
         return self.kind == "X" and self.value == "OP07" and self.port_names == ["3", "2", "7", "4", "6"]
@@ -173,6 +175,8 @@ class Part:
             offsets = symbol_geometry(self.port_sides)[2]
         elif self.opamp_symbol:
             offsets = ((-3, -1), (-3, 1), (0, -3), (0, 3), (3, 0))
+        elif self.kind == "DL":
+            offsets = ((-3,0),(3,0)) if self.value in ("NOT","BUF") else ((-3,-1),(-3,1),(3,0))
         elif self.kind == "X" or self.legacy_pin_layout:
             offsets = self.box_offsets()
         elif self.kind=="Y":
@@ -330,6 +334,7 @@ class Project:
     analysis_plan: dict = field(default_factory=dict)
     run_measurements: list = field(default_factory=list)
     plot_layouts: dict = field(default_factory=dict)
+    digital_models: dict = field(default_factory=dict)
     subcircuit_design: dict | None = None
 
     def register_qucs_diode(self, entry):
@@ -374,7 +379,7 @@ class Project:
                 if profile[key]==default:
                     profile.pop(key)
         for part in data["parts"]:
-            for option in ("opamp_symbol", "port_sides"):
+            for option in ("opamp_symbol", "port_sides", "digital"):
                 if not part[option]:
                     del part[option]
         for part in data["parts"]:
@@ -388,7 +393,7 @@ class Project:
                 marker.pop("name",None)
         if not include_label_styles or not self.plot_layouts:
             del data["plot_layouts"]
-        for key in ("annotations","analysis_plan","element_colors","design_variables","simulation_options","instance_variables","run_measurements","node_display_names"):
+        for key in ("annotations","analysis_plan","element_colors","design_variables","simulation_options","instance_variables","run_measurements","node_display_names","digital_models"):
             if not data.get(key):
                 data.pop(key,None)
         if self.subcircuit_design is None:
@@ -419,8 +424,9 @@ class Project:
                        or type(p.legacy_pin_layout) is not bool
                        or type(p.opamp_symbol) is not bool or (p.opamp_symbol and not p.is_op07())
                        or not valid_label_style(p.label_style)
+                       or not isinstance(p.digital, dict)
                        or not isinstance(p.port_sides, list)
-                       or (p.port_sides and (p.kind != "X" or p.opamp_symbol
+                       or (p.port_sides and (p.kind not in ("X","DL") or p.opamp_symbol
                            or len(p.port_sides) != len(p.port_names)
                            or any(side not in PORT_SIDES for side in p.port_sides)))
                        or (p.legacy_pin_layout and p.kind not in MODELED_SYMBOLS)
@@ -959,6 +965,8 @@ def netlist(project, measurements=None):
 
 
 def compile_circuit(project, measurements, ports=None, scope="", depth=0):
+    if any(part.kind=="DL" for part in project.parts):
+        raise ValueError("Native digital parts use Digital simulation. Use the XSPICE gate models for SPICE circuits.")
     nodes = connectivity(project)
     devices = sorted((p for p in project.parts if p.kind not in "GN"), key=lambda p: p.ref.upper())
     if not devices or (ports is None and "0" not in nodes.values()):

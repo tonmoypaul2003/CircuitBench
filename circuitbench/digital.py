@@ -60,7 +60,7 @@ def clock(period, until, *, duty=0.5, start=0):
 
 GATES = dict.fromkeys(("AND", "OR", "NAND", "NOR", "XOR", "XNOR", "ADD", "SUB",
                        "MUL", "DIV", "EQ", "LT", "SHL", "SHR"), 2)
-GATES.update(BUF=1, NOT=1, TRI=2, MUX=3, DFF=3, TFF=3, JKFF=4,
+GATES.update(BUF=1, NOT=1, TRI=2, MUX=3, DFF=3, TFF=3, JKFF=4, SRFF=4, SRLATCH=2,
              LATCH=2, COUNTER=3, CONCAT=2, SLICE=1)
 
 # Gate-level sections from common IC families. Pin tuples are in gate input/output order.
@@ -125,12 +125,12 @@ class Design:
         if any(pin not in self.nets for pin in inputs):
             raise ValueError("Connect existing input signals first.")
         widths = [self.nets[pin] for pin in inputs]
-        data = widths[:1] if kind in ("TRI","DFF","TFF","JKFF","LATCH","COUNTER") else widths
+        data = widths[:1] if kind in ("TRI","DFF","TFF","JKFF","SRFF","SRLATCH","LATCH","COUNTER") else widths
         if kind == "MUX":
             data = widths[:2]
         if kind in ("SHL","SHR"):
             data = widths[:1]
-        if kind in ("TRI","DFF","TFF","JKFF","LATCH","COUNTER","MUX") and any(w != 1 for w in widths[len(data):]):
+        if kind in ("TRI","DFF","TFF","JKFF","SRFF","SRLATCH","LATCH","COUNTER","MUX") and any(w != 1 for w in widths[len(data):]):
             raise ValueError("Control pins require single-bit signals.")
         if kind != "CONCAT" and len(set(data)) != 1:
             raise ValueError("Data input widths must match.")
@@ -259,7 +259,7 @@ class Design:
         return [f"{name} has no driver." for name in self.nets if name not in driven]
 
     def truth_table(self, outputs, *, max_input_bits=12):
-        if any(gate.kind in ("DFF","TFF","JKFF","LATCH","COUNTER") for gate in self.gates):
+        if any(gate.kind in ("DFF","TFF","JKFF","SRFF","SRLATCH","LATCH","COUNTER") for gate in self.gates):
             raise ValueError("Use a timed testbench for sequential circuits.")
         if sum(self.nets[name] for name in self.inputs) > max_input_bits:
             raise ValueError("Too many input combinations for a truth table.")
@@ -283,9 +283,13 @@ def _invert(value):
     return value.translate(str.maketrans("01z", "10x"))
 
 
+def _sr(values, state):
+    return {("0","0"): state, ("1","0"): "1", ("0","1"): "0"}.get(tuple(values), "x")
+
+
 def _evaluate(gate, values, width, previous, state):
     kind = gate.kind
-    if kind in ("DFF","TFF","JKFF","COUNTER"):
+    if kind in ("DFF","TFF","JKFF","SRFF","COUNTER"):
         clock, reset = values[-2:]
         if reset == "1":
             return "0" * width
@@ -296,6 +300,8 @@ def _evaluate(gate, values, width, previous, state):
         data = values[0].replace("z","x")
         if kind == "DFF":
             return data
+        if kind == "SRFF":
+            return _sr(values[:2], state)
         if kind == "JKFF":
             return {("0","0"): state, ("1","0"): "1", ("0","1"): "0",
                     ("1","1"): _invert(state)}.get(tuple(values[:2]), "x")
@@ -304,6 +310,8 @@ def _evaluate(gate, values, width, previous, state):
         if kind == "TFF":
             return _invert(state) if data == "1" else "x"
         return bits((int(state, 2) + 1) % (1 << width), width) if data == "1" and set(state) <= set("01") else "x" * width
+    if kind == "SRLATCH":
+        return _sr(values, state)
     if kind == "LATCH":
         return values[0].replace("z","x") if values[1] == "1" else state if values[1] == "0" else "x" * width
     if kind == "TRI":

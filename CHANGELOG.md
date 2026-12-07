@@ -2,6 +2,8 @@
 
 ## v0.8 beta
 
+- Integrated native digital gates, flip-flops, logic ICs, clocks, and imported Verilog subcircuits into the main schematic canvas and component library.
+
 - Added a desktop digital schematic workspace and pure Python APIs for four-state gates, buses, clocks, stimulus, reusable chips, logic IC sections, truth tables and digital waveforms.
 - Added optional Icarus Verilog compilation, testbenches and ANSI top-module placement on a connected digital schematic.
 - Added descriptive port directions to reusable analog subcircuits.

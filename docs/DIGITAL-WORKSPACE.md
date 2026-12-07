@@ -1,6 +1,16 @@
 # CircuitBench Digital
 
-CircuitBench v0.8 beta adds a digital workspace under **Digital → Digital workspace**. The Windows app bundles Python. The native digital engine runs with no external simulator. Verilog runs use Icarus Verilog and its vvp runtime.
+The main CircuitBench schematic supports digital parts and Verilog subcircuits. The Windows app bundles Python. Native digital simulation runs without an external simulator. Verilog runs use Icarus Verilog and its vvp runtime.
+
+## Use the main schematic
+
+1. Open **Digital → Browse digital components**. The Component library has separate categories for gates, sequential logic, I/O, arithmetic and buses, functional logic ICs, and imported Verilog.
+2. Choose a part and click the main canvas to place it. Use the normal Wire tool, junctions, and net labels. Save the sheet as a regular .cwb project. Part settings are available from the right-click menu. Double-click a one-bit input to toggle it and refresh wire states.
+3. Choose **Digital → Digital run duration** to set the stop time. **Run** automatically selects the digital simulator when the schematic contains native digital parts. It opens a digital waveform view. Wire colors show the last state. Gray is LOW, green is HIGH, red is unknown, and violet is high impedance.
+4. Choose **Import → Import Verilog subcircuit**, select the .v or .sv files, and pick the top module. Drag port positions in the preview and place the chip on the main canvas. Its definition is reusable under **Digital · Verilog** in the project library. Source file paths are saved with the design, so keep the HDL files available.
+5. Wire clocks, toggles, data buses, gates and probes to the chip. Use ANSI-style declarations and literal bus widths for symbol import. A width mismatch identifies the affected net. Native digital and Verilog parts can interact on the same digital sheet. For analog simulation with ideal logic, use the existing XSPICE parts.
+
+The categorized library follows the [Qucs-S digital simulation workflow](https://qucs-s-help.readthedocs.io/en/latest/overview/simulation-types/digital.html). Native digital placement uses CircuitBench's schematic tools. The earlier .cbd tool is available under **Digital → Standalone digital workspace** for existing designs and separate HDL testbench runs.
 
 ## Build and run a circuit
 

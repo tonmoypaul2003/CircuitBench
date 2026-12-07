@@ -21,11 +21,22 @@ class Port:
     right: int = 0
 
 
+def modules(path):
+    """List ordinary module declarations for a top-module picker."""
+    source = _source_text(path)
+    return tuple(dict.fromkeys(re.findall(rf"\bmodule\s+({IDENT})", source)))
+
+
+def _source_text(path):
+    return re.sub(r'/\*.*?\*/|//[^\n]*|"(?:\\.|[^"\\])*"', " ",
+                  Path(path).read_text(encoding="utf-8-sig"), flags=re.S)
+
+
 def ports(path, top):
     """Read an ANSI module interface with literal bus bounds."""
     if not re.fullmatch(IDENT, top):
         raise ValueError("Choose a valid Verilog top module name.")
-    source = re.sub(r"/\*.*?\*/|//[^\n]*", "", Path(path).read_text(encoding="utf-8-sig"), flags=re.S)
+    source = _source_text(path)
     match = re.search(rf"\bmodule\s+{re.escape(top)}\b", source)
     if not match:
         raise ValueError(f"Module {top} was not found in the selected source.")
@@ -254,14 +265,18 @@ def _emit_gate(gate, names, widths, index):
     kind = gate.kind
     width = widths[gate.output]
     delay = f"#{gate.delay} " if gate.delay else ""
-    if kind in ("DFF","TFF","JKFF","LATCH","COUNTER"):
+    if kind in ("DFF","TFF","JKFF","SRFF","SRLATCH","LATCH","COUNTER"):
         storage = f"cb_state{index}"
-        if kind == "LATCH":
+        if kind == "SRLATCH":
+            update = f"always @* case ({{{lhs},{rest[0]}}}) 2'b10: {storage} <= 1'b1; 2'b01: {storage} <= 1'b0; 2'b00: ; default: {storage} <= 1'bx; endcase"
+        elif kind == "LATCH":
             update = f"always @* if ({rest[0]}) {storage} <= {lhs};"
         else:
             clock, reset = rest[-2:]
             action = {"DFF":lhs, "TFF":f"{lhs} ? ~{storage} : {storage}",
                       "COUNTER":f"{lhs} ? {storage}+1'b1 : {storage}"}.get(kind)
+            if kind == "SRFF":
+                action = f"{lhs} === 1'b1 && {rest[0]} === 1'b0 ? 1'b1 : {lhs} === 1'b0 && {rest[0]} === 1'b1 ? 1'b0 : {lhs} === 1'b0 && {rest[0]} === 1'b0 ? {storage} : 1'bx"
             if kind == "JKFF":
                 action = f"({lhs} & ~{storage}) | (~{rest[0]} & {storage})"
             update = f"always @(posedge {clock} or posedge {reset}) {storage} <= {reset} ? {width}'d0 : ({action});"

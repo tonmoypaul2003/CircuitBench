@@ -21,6 +21,35 @@ except ModuleNotFoundError as error:
 
 @unittest.skipUnless(QApplication, "Install PyQt6 to run GUI tests")
 class GuiTests(unittest.TestCase):
+    def test_main_canvas_digital_library_and_verilog_import(self):
+        from unittest.mock import patch
+        from PyQt6.QtWidgets import QDialog, QFileDialog, QInputDialog
+        from circuitbench.model import Project
+        from circuitbench_gui import digital_canvas
+
+        editor = self.window
+        editor.project = Project()
+        editor.focus_digital_library()
+        self.assertEqual(editor.category.currentText(),"Digital · Gates")
+        gate = next(editor.library.item(i) for i in range(editor.library.count())
+                    if editor.library.item(i).text()=="XOR gate")
+        editor.choose_part(gate)
+        editor.place_part((0,0))
+        self.assertEqual(editor.project.parts[0].value,"XOR")
+        self.assertTrue(editor.canvas.symbol_thumbnail(editor.project.parts[0]).width())
+        source = Path(__file__).resolve().parents[1] / "examples/digital/alarm_clock.v"
+        with patch.object(QFileDialog,"getOpenFileNames",return_value=([str(source)],"")), \
+                patch.object(QInputDialog,"getItem",return_value=("alarm_clock.v  ·  alarm_clock",True)), \
+                patch.object(QDialog,"exec",return_value=QDialog.DialogCode.Accepted):
+            digital_canvas.import_module(editor)
+        editor.place_part((15,0))
+        result = Project.load(editor.project.dump())
+        part = result.parts[-1]
+        self.assertEqual(part.digital["top"],"alarm_clock")
+        self.assertIn("alarm",part.port_names)
+        self.assertEqual(len(part.pins()),len(part.digital["pins"]))
+        self.assertIs(editor.centralWidget(),editor.canvas)
+
     def test_inspector_color_resets_canonical_preview_and_enter(self):
         from dataclasses import replace
         from unittest.mock import patch

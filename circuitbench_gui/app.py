@@ -18,6 +18,8 @@ from PyQt6.QtWidgets import (
 from .notifications import DEFAULT_DELAY_MS, DEFAULT_POSITION, POSITIONS, Notification
 from .desktop_theme import apply_desktop_theme
 from .canvas import Canvas, engineering
+from . import digital_canvas
+from circuitbench.digital_schematic import GROUPS as DIGITAL_GROUPS, NAMES as DIGITAL_NAMES, pinout
 from circuitbench.model import (GENERIC_MODELS, Profile, Project, SOURCE_DEFAULTS, COMPONENT_SYMBOLS as SYMBOLS, WAVE_FIELDS, connectivity,
                      diode_model, example, marker_node, netlist, number, on_wire, part_parameters, source_tokens,
                      source_value, reusable_subcircuit)
@@ -168,6 +170,7 @@ class Editor(QMainWindow):
             drawing = self.action(imports, "Handwritten circuit…", "handwriting", self.toggle_handwritten)
             tools.addAction(drawing)
         self.action(imports, "Import model libraries…", "", self.open_library)
+        self.action(imports, "Import Verilog subcircuit…", "", lambda: digital_canvas.import_module(self))
         self.action(draw, "Build reusable subcircuit…", "", self.build_reusable_subcircuit)
         self.action(imports, "Import CircuitBench subcircuit…", "", self.import_reusable_subcircuit)
         self.action(imports, "Import local ngspice starter pack", "", self.import_starter_pack)
@@ -243,7 +246,12 @@ class Editor(QMainWindow):
         self.action(markers, "Remove last marker", "", self.remove_last_marker)
         self.action(markers, "Clear all markers", "", self.clear_markers)
         digital = self.menuBar().addMenu("&Digital")
-        self.action(digital, "Digital workspace…", "", self.open_digital)
+        self.action(digital, "Browse digital components", "", self.focus_digital_library)
+        self.action(digital, "Import Verilog subcircuit…", "", lambda: digital_canvas.import_module(self))
+        self.action(digital, "Run digital simulation", "", lambda: digital_canvas.run(self))
+        self.action(digital, "Digital run duration…", "", self.set_digital_duration)
+        self.action(digital, "Digital waveforms", "", lambda: digital_canvas.waveforms(self))
+        self.action(digital, "Standalone digital workspace…", "", self.open_digital)
         self.action(digital, "Build analog subcircuit…", "", self.build_reusable_subcircuit)
         help_menu = self.menuBar().addMenu("&Help")
         self.action(help_menu, "Keyboard shortcuts…", "F1", self.shortcut_reference)
@@ -261,7 +269,7 @@ class Editor(QMainWindow):
         self.library.setDragEnabled(True)
         self.category = QComboBox()
         self.category.addItems(["All components", "Basic symbols", "Qucs-S models", "SPICE subcircuits",
-                                "SPICE device models"])
+                                "SPICE device models", *DIGITAL_GROUPS, "Digital · Verilog"])
         import_library = QPushButton("Import libraries…")
         import_library.clicked.connect(self.open_library)
         library_layout.addWidget(self.search)
@@ -1053,7 +1061,7 @@ class Editor(QMainWindow):
         query = query.casefold()
         if self.category.currentIndex() in (0, 1):
             for kind, (name, _) in SYMBOLS.items():
-                if kind not in "XQMJS" and query in name.casefold():
+                if kind not in ("X","Q","M","J","S","DL") and query in name.casefold():
                     item = QListWidgetItem(name)
                     item.setData(Qt.ItemDataRole.UserRole, (kind, None, None))
                     self.library.addItem(item)
@@ -1101,6 +1109,21 @@ class Editor(QMainWindow):
                     item.setToolTip(", ".join(ports))
                     item.setData(Qt.ItemDataRole.UserRole, (kind, None, name))
                     self.library.addItem(item)
+        category = self.category.currentText()
+        for group, parts in DIGITAL_GROUPS.items():
+            if self.category.currentIndex() == 0 or category == group:
+                for kind, title in parts.items():
+                    if query in f"{kind} {title}".casefold():
+                        item = QListWidgetItem(title)
+                        item.setData(Qt.ItemDataRole.UserRole, ("DL",None,kind))
+                        self.library.addItem(item)
+        if self.category.currentIndex() == 0 or category == "Digital · Verilog":
+            for name, model in self.project.digital_models.items():
+                if query in name.casefold():
+                    item = QListWidgetItem(f"{name} · Verilog")
+                    item.setToolTip(", ".join(pin["name"] for pin in model["pins"]))
+                    item.setData(Qt.ItemDataRole.UserRole, ("DL",None,"@"+name))
+                    self.library.addItem(item)
         self.library.setCurrentRow(0)
 
     def focus_library(self):
@@ -1123,6 +1146,33 @@ class Editor(QMainWindow):
         elif value is not None:
             self.statusBar().showMessage(f"Click the canvas to place an {item.text()} · Esc to stop")
         self.canvas.setFocus()
+
+    def focus_digital_library(self):
+        self.category.setCurrentText("Digital · Gates")
+        self.focus_library()
+
+    def set_digital_duration(self):
+        from circuitbench.digital import time_ps
+        duration, ok = QInputDialog.getText(self,"Digital simulation","Run duration",
+                                           text=getattr(self,"digital_duration","100ns"))
+        if ok:
+            try:
+                if time_ps(duration) < 1:
+                    raise ValueError("Use a duration of at least 1 ps.")
+                self.digital_duration = duration
+            except ValueError as error:
+                self.error(str(error))
+
+    def digital_placement(self, part):
+        from copy import deepcopy
+        choice = self.placement_value or "AND"
+        if choice.startswith("@"):
+            part.value = "HDL"
+            part.digital = deepcopy(self.project.digital_models[choice[1:]])
+        else:
+            part.value = choice
+        part.port_names, part.port_sides = pinout(part.value,part.digital)
+        return part
 
     def open_digital(self):
         from .digital_workspace import DigitalWorkspace
@@ -1260,7 +1310,9 @@ class Editor(QMainWindow):
         self.checkpoint()
         self.project.add(self.mode, point)
         part = self.project.parts[-1]
-        if self.placement_model is not None:
+        if part.kind == "DL":
+            self.digital_placement(part)
+        elif self.placement_model is not None:
             part.value = self.project.register_qucs_diode(self.placement_model)
         elif self.placement_value is not None:
             part.value = self.placement_value
@@ -1313,7 +1365,11 @@ class Editor(QMainWindow):
     def refresh(self):
         self.refresh_components()
         self.filter_library(self.search.text())
+        if getattr(self,"digital_revision",None) and self.project.dump()!=self.digital_revision:
+            self.digital_values = {}
         if ((self.mode == "X" and self.placement_subcircuit() is None)
+                or (self.mode=="DL" and (self.placement_value or "").startswith("@")
+                    and self.placement_value[1:] not in self.project.digital_models)
                 or (self.mode in ("Q", "M", "J", "S") and self.placement_value not in self.project.device_models)):
             self.set_mode("Select")
         enabled = self.project.analysis_plan.get("enabled",[self.project.active]).copy()
@@ -1440,7 +1496,7 @@ class Editor(QMainWindow):
         self.hint.setText("Model: " + part.value if part and part.kind == "X" else
                           f"{count} items selected" if count > 1 else "")
         self.ref.setEnabled(part is not None)
-        self.value.setEnabled(part is not None and part.kind not in "GXQMJS")
+        self.value.setEnabled(part is not None and part.kind not in ("DL","G","X","Q","M","J","S"))
         self.apply.setEnabled(part is not None)
         self.apply.setVisible(not is_source)
         self.value.setVisible(bool(part and part.kind != "G" and not is_source))
@@ -1458,7 +1514,7 @@ class Editor(QMainWindow):
                               self.selected_junctions, self.selected_markers)))
         note = getattr(self.canvas, "annotation_index", None) is not None
         self.inspector_title.setText(
-            f"{part.ref} · {SYMBOLS[part.kind][0]}" if part else
+            f"{part.ref} · {DIGITAL_NAMES.get(part.value,part.digital.get('top',part.value)) if part.kind=='DL' else SYMBOLS[part.kind][0]}" if part else
             "Text annotation" if note else "Marker" if count == 1 and self.selected_markers else
             "Wire" if count == 1 and self.selected_wires else
             "Junction" if count == 1 and self.selected_junctions else
@@ -1513,6 +1569,10 @@ class Editor(QMainWindow):
             title = "Edit value…" if part.kind not in "GXQMJSVI" else "Properties"
             action(title, self.edit_selection, "Alt+Return")
             action("Appearance and labels…", self.edit_label_appearance)
+            if part.kind=="DL":
+                action("Digital parameters…", lambda: digital_canvas.edit_part(self,part))
+                if part.value=="INPUT":
+                    action("Toggle logic input", lambda: digital_canvas.toggle(self,part))
             if part.kind in "VI":
                 action("Source parameters…", self.edit_source)
             if part.kind == "X" and "source" in self.project.subcircuits.get(part.value, {}):
@@ -1521,9 +1581,9 @@ class Editor(QMainWindow):
             if part.kind != "G":
                 rotate = action("Rotate", self.rotate, "R")
                 rotate.setEnabled(not any(on_wire(pin, wire) for pin in part.pins() for wire in self.project.wires))
-            if simulated and part.kind not in "GNYZ" and point not in part.pins():
+            if simulated and part.kind not in ("G","N","Y","Z","DL") and point not in part.pins():
                 action("Place current marker", lambda: self.set_mode("Mark I"))
-            if simulated and part.kind not in "GNYZ" and len(part.pins()) == 2:
+            if simulated and part.kind not in ("G","N","Y","Z","DL") and len(part.pins()) == 2:
                 action("Add power marker", lambda: self.add_marker((part.x, part.y), "P", part=part))
         elif marker is not None:
             action("Marker properties…", self.edit_label_appearance, "Alt+Return")
@@ -1829,7 +1889,7 @@ class Editor(QMainWindow):
                 self.refresh()
             return
         if kind == "I":
-            matches = [(part, index) for part in self.project.parts if part.kind not in "GNYZ"
+            matches = [(part, index) for part in self.project.parts if part.kind not in ("G","N","Y","Z","DL")
                        for index, pin in enumerate(part.pins()) if pin == point]
             if not matches:
                 self.statusBar().showMessage("Choose a component pin")
@@ -2302,6 +2362,9 @@ class Editor(QMainWindow):
             self.refresh()
 
     def edit_selection(self):
+        if self.selected and self.selected.kind=="DL":
+            digital_canvas.edit_part(self,self.selected)
+            return
         if self.selected_markers or getattr(self.canvas,"annotation_index",None) is not None:
             self.edit_label_appearance()
         elif self.selected is not None:
@@ -2534,6 +2597,9 @@ class Editor(QMainWindow):
             self.plot_pages.setTabText(self.plot_pages.currentIndex(),page.title)
 
     def run(self):
+        if any(part.kind=="DL" for part in self.project.parts):
+            digital_canvas.run(self)
+            return
         if self.process is not None:
             return
         from circuitbench.analysis import AnalysisBatch
