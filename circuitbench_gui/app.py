@@ -247,14 +247,6 @@ class Editor(QMainWindow):
         show.setChecked(True)
         self.action(markers, "Remove last marker", "", self.remove_last_marker)
         self.action(markers, "Clear all markers", "", self.clear_markers)
-        digital = self.menuBar().addMenu("&Digital")
-        self.action(digital, "Browse digital components", "", self.focus_digital_library)
-        self.action(digital, "Import Verilog subcircuit…", "", lambda: digital_canvas.import_module(self))
-        self.action(digital, "Run digital simulation", "", lambda: digital_canvas.run(self))
-        self.action(digital, "Digital run duration…", "", self.set_digital_duration)
-        self.action(digital, "Digital waveforms", "", lambda: digital_canvas.waveforms(self))
-        self.action(digital, "Standalone digital workspace…", "", self.open_digital)
-        self.action(digital, "Build analog subcircuit…", "", self.build_reusable_subcircuit)
         help_menu = self.menuBar().addMenu("&Help")
         self.action(help_menu, "Keyboard shortcuts…", "F1", self.shortcut_reference)
         from .update_dialog import check_for_updates
@@ -469,6 +461,13 @@ class Editor(QMainWindow):
         results_selector.addTab("Text")
         results_bar.addWidget(results_selector)
         results_bar.addWidget(clear_results)
+        self.testbench_report = QPushButton("Testbench report…")
+        self.testbench_report.hide()
+        self.testbench_report_action = None
+        self.testbench_report.clicked.connect(
+            lambda: self.testbench_report_action() if self.testbench_report_action else None)
+        clear_results.clicked.connect(self.testbench_report.hide)
+        results_bar.addWidget(self.testbench_report)
         for control in (self.results_table.copy, self.results_table.export):
             results_bar.addWidget(control)
         results_bar.addStretch()
@@ -512,7 +511,8 @@ class Editor(QMainWindow):
         self.plot_page_tools = QStackedWidget()
         self.empty_plot_page_tools = QWidget()
         self.plot_page_tools.addWidget(self.empty_plot_page_tools)
-        plots_layout.addWidget(ToolbarGroups(global_tools,self.plot_page_tools,history_tools))
+        self.plot_toolbar = ToolbarGroups(global_tools,self.plot_page_tools,history_tools)
+        plots_layout.addWidget(self.plot_toolbar)
         self.plot_pages = QTabWidget()
         self.plot_pages.setTabsClosable(True)
         self.plot_pages.currentChanged.connect(self.sync_plot_page_tools)
@@ -1165,20 +1165,6 @@ class Editor(QMainWindow):
         self.category.setCurrentText("Digital · Gates")
         self.focus_library()
 
-    def set_digital_duration(self):
-        from circuitbench.digital import time_ps
-        duration, ok = QInputDialog.getText(self,"Digital simulation","Run duration",
-                                           text=getattr(self,"digital_duration",self.project.analysis_plan.get("digital",{}).get("duration","100ns")))
-        if ok:
-            try:
-                if time_ps(duration) < 1:
-                    raise ValueError("Use a duration of at least 1 ps.")
-                self.checkpoint()
-                self.project.analysis_plan.setdefault("digital",{})["duration"] = duration
-                self.refresh()
-            except ValueError as error:
-                self.error(str(error))
-
     def digital_placement(self, part):
         from copy import deepcopy
         choice = self.placement_value or "AND"
@@ -1189,18 +1175,6 @@ class Editor(QMainWindow):
             part.value = choice
         part.port_names, part.port_sides = pinout(part.value,part.digital)
         return part
-
-    def open_digital(self):
-        from .digital_workspace import DigitalWorkspace
-
-        workspace = getattr(self, "digital_workspace", None)
-        if workspace is None:
-            workspace = DigitalWorkspace(self)
-            self.digital_workspace = workspace
-            workspace.destroyed.connect(lambda: setattr(self, "digital_workspace", None))
-        workspace.show()
-        workspace.raise_()
-        workspace.activateWindow()
 
     def build_reusable_subcircuit(self):
         name, _ = QFileDialog.getOpenFileName(self, "Choose the source schematic",
@@ -2494,6 +2468,15 @@ class Editor(QMainWindow):
         ) or "No notifications in this session.")
         layout.addWidget(history)
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
+        clear = buttons.addButton("Clear history", QDialogButtonBox.ButtonRole.ActionRole)
+        clear.setEnabled(bool(self.notification_history))
+
+        def clear_history():
+            self.notification_history.clear()
+            history.setPlainText("No notifications in this session.")
+            clear.setEnabled(False)
+
+        clear.clicked.connect(clear_history)
         buttons.rejected.connect(dialog.reject)
         layout.addWidget(buttons)
         dialog.exec()
@@ -2507,22 +2490,16 @@ class Editor(QMainWindow):
     def show_diagnostics(self):
         self.tabs.setCurrentWidget(self.diagnostics)
 
-    def notify(self, title, message, *, level="info", plot=False, action=None):
+    def notify(self, title, message, *, level="info", action=None):
         self.notification_history.append((datetime.now().strftime("%H:%M:%S"), title, message))
         del self.notification_history[:-50]
-        host = self.canvas
-        if plot and self.plot_window.isVisible():
-            page = self.plot_pages.currentWidget()
-            host = page.scroller.viewport() if hasattr(page, "scroller") else self.plot_window
-        card = getattr(host, "_notification", None)
+        card = getattr(self, "_notification", None)
         if card is None:
-            card = host._notification = Notification(host, self.notification_placement)
+            card = self._notification = Notification(self, self.notification_placement)
         card.notify(title, message, level, self.notification_delay_ms, action)
 
     def error(self, message):
-        self.output_dock.show()
         self.log.appendPlainText(message)
-        self.show_diagnostics()
         self.statusBar().showMessage(message, 6500)
         self.notify("Check the diagnostics", message[:300], level="error",
                     action=("View diagnostics", lambda: self.show_output_tab("Diagnostics")))
@@ -2731,7 +2708,6 @@ class Editor(QMainWindow):
         self.cancelled = False
         from .desktop04 import run_title
         self.log.appendPlainText(f"Run: {run_title(folder,label)}\nRun folder: {folder}\nEngine: {self.solver}")
-        self.show_diagnostics()
         assignment = job.assignment or {}
         process = SimulationWorker(self.solver, folder, self, prepared=prepared, assignment=assignment)
         self.process = process
@@ -2770,8 +2746,6 @@ class Editor(QMainWindow):
                     self.sweep_runs.append(self.run_dir)
                 else:
                     self.publish_run_result(self.run_dir, process.result, assignment, self.run_label)
-                    if snapshot.profiles[snapshot.active].mode == "OP":
-                        self.show_output_tab("Results")
                 self.engine.latest = process.result
                 status = "completed"
             else:
@@ -2807,7 +2781,7 @@ class Editor(QMainWindow):
                 completion_error = True
                 self.error(str(error))
         if status == "completed" and not completion_error and self.process is None:
-            self.notify("Simulation complete", "Results are ready to inspect.", level="success", plot=True,
+            self.notify("Simulation complete", "Results are ready to inspect.", level="success",
                         action=("Show results", lambda: self.show_output_tab("Results")))
         if self.process is None and self.live_action.isChecked():
             self.refresh()
@@ -2838,7 +2812,8 @@ class Editor(QMainWindow):
             self.append_run_diagnostics(folder)
             self.publish_run_result(folder, result, {}, snapshot.active)
             status, code = "completed", 0
-            self.show_output_tab("Results")
+            self.notify("Simulation complete", "Results are ready to inspect.", level="success",
+                        action=("Show results", lambda: self.show_output_tab("Results")))
             if snapshot.profiles[snapshot.active].mode != "OP":
                 self.open_plots()
             return result
@@ -2846,8 +2821,7 @@ class Editor(QMainWindow):
             if isinstance(error, SimulationCancelled):
                 status = "cancelled"
             self.append_run_diagnostics(folder)
-            self.log.appendPlainText(str(error))
-            self.show_output_tab("Diagnostics")
+            self.error(str(error))
             raise
         finally:
             (folder / "status.json").write_text(json.dumps({
@@ -2977,6 +2951,7 @@ class Editor(QMainWindow):
         self.canvas.setFocus()
 
     def open_plots(self):
+        self.plot_toolbar.reflow()
         self.plot_window.show()
         self.plot_window.raise_()
         self.plot_window.activateWindow()
@@ -3013,6 +2988,7 @@ class Editor(QMainWindow):
         page = self.plot_pages.widget(index)
         self.plot_page_tools.setCurrentWidget(getattr(page,"page_controls",self.empty_plot_page_tools))
         self.plot_page_tools.setVisible(hasattr(page,"page_controls"))
+        self.plot_toolbar.reflow()
 
     def add_plot_page(self, plot, revision, selected=None):
         page = PlotReportPage(plot, selected)
@@ -3085,7 +3061,7 @@ class Editor(QMainWindow):
         if name:
             try:
                 plot.export(name)
-                self.notify("Waveform exported", Path(name).name, level="success", plot=True,
+                self.notify("Waveform exported", Path(name).name, level="success",
                             action=("Open folder", lambda: QDesktopServices.openUrl(
                                 QUrl.fromLocalFile(str(Path(name).resolve().parent)))))
             except OSError as error:

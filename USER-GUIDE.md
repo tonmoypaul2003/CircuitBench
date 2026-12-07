@@ -18,7 +18,7 @@ Use the **+** beside the document strip to create a schematic or Verilog source,
 
 The desktop uses neutral light and dark surfaces with distinct colors for selection, focus and status. The existing theme and accent options apply throughout the editor and Simulation.
 
-Use **Show results**, **View diagnostics**, or **Open folder** when a notification offers an action. **View → Notification history** keeps the latest 50 messages for the current session. If an Inspector edit fails validation, read the message next to the fields and correct the input. The full message is also available in Diagnostics.
+Use **Show results**, **View diagnostics**, or **Open folder** when a notification offers an action. **View → Notification history** keeps the latest 50 messages for the current session and offers **Clear history**. Notifications appear on the main window. To open the output dock, use a notification action or **View → Simulation output**. If an Inspector edit fails validation, read the message next to the fields and correct the input. The full message is also available in Diagnostics.
 
 Open **Edit → Settings…** or press **Ctrl+,** to adjust appearance, workspace layout, the ngspice executable, schematic readings, current flow, and notifications. The same window provides update checks and keyboard help. Changes apply immediately. The default notification position is bottom left, with a 2-second delay.
 

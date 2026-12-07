@@ -4,13 +4,13 @@ The main CircuitBench schematic supports digital parts and Verilog subcircuits. 
 
 ## Use the main schematic
 
-1. Open **Digital → Browse digital components**. The Component library has separate categories for gates, sequential logic, I/O, arithmetic and buses, functional logic ICs, and imported Verilog.
+1. Open the **Component library** and select a Digital category. The Component library has separate categories for gates, sequential logic, I/O, arithmetic and buses, functional logic ICs, and imported Verilog.
 2. Choose a part and click the main canvas to place it. Use the normal Wire tool, junctions, and net labels. Save the sheet as a regular .cwb project. Part settings are available from the right-click menu. Double-click a one-bit input to toggle it and refresh wire states.
-3. Choose **Digital → Digital run duration** to set the stop time. **Run** automatically selects the digital simulator when the schematic contains native digital parts. It opens a digital waveform view. Wire colors show the last state. Gray is LOW, green is HIGH, red is unknown, and violet is high impedance.
+3. Choose **Analysis Setup → Digital Logic** to set the stop time. **Run** automatically selects the digital simulator when the schematic contains native digital parts. It opens a digital waveform view. Wire colors show the last state. Gray is LOW, green is HIGH, red is unknown, and violet is high impedance.
 4. Choose **Import → Import Verilog subcircuit**, select the .v or .sv files, and pick the top module. Drag port positions in the preview and place the chip on the main canvas. Its definition is reusable under **Digital · Verilog** in the project library. New imports embed the selected Verilog text in the project. Existing linked ICs still use their source paths. Double-click a placed IC to edit its stored source.
 5. Wire clocks, toggles, data buses, gates and probes to the chip. Use ANSI-style declarations and literal bus widths for symbol import. A width mismatch identifies the affected net. Native digital and Verilog parts can interact on the same digital sheet. For analog simulation with ideal logic, use the existing XSPICE parts.
 
-The categorized library follows the [Qucs-S digital simulation workflow](https://qucs-s-help.readthedocs.io/en/latest/overview/simulation-types/digital.html). Native digital placement uses CircuitBench's schematic tools. The earlier .cbd tool is available under **Digital → Standalone digital workspace** for existing designs and separate HDL testbench runs.
+The categorized library follows the [Qucs-S digital simulation workflow](https://qucs-s-help.readthedocs.io/en/latest/overview/simulation-types/digital.html). Native digital placement uses CircuitBench's schematic tools.
 
 ## Digital readings and simulation plots
 
@@ -64,7 +64,7 @@ Stimulus CSV accepts time, signal, value and optional radix. For example, the ro
 ## Build reusable chips
 
 - For a digital chip, open **Pinout**, add named ports mapped to signals, enter optional pin numbers, and drag pins to their desired edges. Save the .cbd and select **Place chip** in a different digital project. Placement copies the instance logic with independent internal state. **Place IC** adds functional pin mappings for 7400, 7402, 7404, 7408, 7432 and 7486. Those models assume valid power and use ideal digital levels.
-- For an analog chip, open **Digital → Build analog subcircuit**. Select a saved schematic, map external pins to its component-connected nets, and assign passive, input, output, bidirectional or power roles. The roles are descriptive. Arrange pins on the four edges and save as a reusable .cwb. Use the existing subcircuit importer to place it on the analog schematic.
+- For an analog chip, open **Draw → Build reusable subcircuit**. Select a saved schematic, map external pins to its component-connected nets, and assign passive, input, output, bidirectional or power roles. The roles are descriptive. Arrange pins on the four edges and save as a reusable .cwb. Use the existing subcircuit importer to place it on the analog schematic.
 
 ## Run Verilog
 

@@ -1542,3 +1542,14 @@ entries for substantive historical mistakes.
 2026-12-07 (Asia/Dhaka) | Desktop v0.8 beta delivery
   Digital net names, cursor updates and Verilog testbench source checkpoint
   26d37b9 pushed to GitHub main.
+
+2026-12-08 (Asia/Dhaka) | Desktop v0.8 beta
+  Kept the simulation output dock closed during automatic results and errors.
+  Moved notification cards to the main window with first-show layout and
+  focus-aware timing. Added Clear history. Reflowed the Simulation toolbar
+  when plot controls first appear. Removed the redundant Digital menu and
+  standalone workspace; kept the main canvas, Verilog editor and pinout
+  preview. Legacy standalone .cbd designs no longer have a desktop workspace.
+  Verification: 158 source tests passed using isolated settings and bundled
+  Icarus. Packaged Windows smoke passed and both executable hashes match.
+  Delivery: rebuilt executable kept local; source prepared for GitHub.

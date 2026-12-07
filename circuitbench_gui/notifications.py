@@ -102,21 +102,28 @@ class Notification(QWidget):
         self.timer.stop()
         self.fade.stop()
         self.opacity.setOpacity(1.0)
-        self.reposition()
+        self.ensurePolished()
         self.show()
-        self.raise_()
-        if self.duration and not self.underMouse():
-            self.timer.start(self.duration)
+        self.refresh_geometry()
+        QTimer.singleShot(0, self.refresh_geometry)
+        self.start_dismiss_timer()
 
     def set_placement(self, placement):
         self.placement = placement
         if self.isVisible():
             self.reposition()
 
+    def refresh_geometry(self):
+        if self.isVisible():
+            self.layout().invalidate()
+            self.reposition()
+            self.raise_()
+
     def reposition(self):
         self.setFixedWidth(min(390, max(0, self.host.width() - 12)))
         self.layout().activate()
-        self.resize(self.width(), self.layout().totalHeightForWidth(self.width()))
+        height = self.layout().totalHeightForWidth(self.width())
+        self.resize(self.width(), max(self.layout().minimumSize().height(), height))
         x = self.host.width() - self.width() - 6 if self.placement.endswith("right") else 6
         y = self.host.height() - self.height() - 4 if self.placement.startswith("bottom") else 4
         self.move(max(0, x), max(0, y))
@@ -133,15 +140,27 @@ class Notification(QWidget):
             painter.drawRoundedRect(rect.adjusted(-spread, -spread, spread, spread), 11, 11)
         painter.end()
 
+    def start_dismiss_timer(self):
+        if (self.duration and self.isVisible() and self.host.isActiveWindow()
+                and not self.underMouse() and not self.action.hasFocus()):
+            self.timer.start(self.duration)
+
     def eventFilter(self, watched, event):
-        if watched is self.host and event.type() == QEvent.Type.Resize and self.isVisible():
-            self.reposition()
+        if watched is self.host and self.isVisible():
+            if event.type() == QEvent.Type.Resize:
+                self.reposition()
+            elif event.type() == QEvent.Type.WindowDeactivate:
+                self.timer.stop()
+                self.fade.stop()
+                self.opacity.setOpacity(1.0)
+            elif event.type() == QEvent.Type.WindowActivate:
+                QTimer.singleShot(0, self.start_dismiss_timer)
         if watched is self.action and event.type() == QEvent.Type.FocusIn:
             self.timer.stop()
             self.fade.stop()
             self.opacity.setOpacity(1.0)
-        elif watched is self.action and event.type() == QEvent.Type.FocusOut and self.duration and not self.underMouse():
-            self.timer.start(self.duration)
+        elif watched is self.action and event.type() == QEvent.Type.FocusOut:
+            self.start_dismiss_timer()
         return super().eventFilter(watched, event)
 
     def enterEvent(self, event):
@@ -151,8 +170,7 @@ class Notification(QWidget):
         super().enterEvent(event)
 
     def leaveEvent(self, event):
-        if self.duration and not self.action.hasFocus():
-            self.timer.start(self.duration)
+        self.start_dismiss_timer()
         super().leaveEvent(event)
 
     def hideEvent(self, event):

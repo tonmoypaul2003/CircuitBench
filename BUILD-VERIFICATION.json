@@ -12,12 +12,12 @@
   "noise_samples": 201,
   "status": "passed",
   "source_tests_passed": 158,
-  "source_test_batches": "158 tests passed with isolated GUI settings and Icarus enabled.",
+  "source_test_batches": "158 tests passed with isolated GUI settings and bundled Icarus.",
   "digital_desktop_smoke": true,
   "alarm_clock_testbench": true,
   "numerical_baseline": "d36f965",
   "executable_path": "build/0.8.0-beta/CircuitBench.exe",
-  "executable_sha256": "f868cf2477bb1bcb3ec50d625eda616184d187235a11e7ffc6d97a61176652f9",
+  "executable_sha256": "4da6ed56fdbeb3990766871bfc5a48ea531b22fbde077a0d068e9d9bbfd2995b",
   "main_canvas_digital_gui": true,
   "main_canvas_hdl": true,
   "editable_child_canvas": true,
@@ -44,5 +44,9 @@
   "schematic_subcircuit_resize": true,
   "digital_canvas_net_names": true,
   "digital_waveform_cursor_reuse": true,
-  "canvas_verilog_testbench": true
+  "canvas_verilog_testbench": true,
+  "simulation_output_on_demand": true,
+  "notifications_main_window": true,
+  "plot_toolbar_first_open": true,
+  "unified_digital_menu": true
 }

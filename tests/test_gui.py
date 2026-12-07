@@ -174,6 +174,13 @@ class GuiTests(unittest.TestCase):
         # Force one mismatching result to exercise the displayed failure fields.
         editor.project.analysis_plan["digital"]["testbench"]["expected"][-1][2] = "4"
         editor.run()
+        for _ in range(80):
+            if editor.testbench_report_action is not None:
+                break
+            QTest.qWait(25)
+        self.assertIsNotNone(editor.testbench_report_action)
+        self.assertFalse(editor.output_dock.isVisible())
+        editor._notification.action.click()
         result = None
         for _ in range(80):
             result = next((dialog for dialog in editor.findChildren(QDialog)
@@ -519,7 +526,10 @@ class GuiTests(unittest.TestCase):
             self.assertEqual(clipboard.text(), "cb.circuit.describe()")
         finally:
             clipboard.setMimeData(snapshot)
+        active_tab = editor.tabs.currentWidget()
         editor.error("Test diagnostic")
+        self.assertIs(editor.tabs.currentWidget(), active_tab)
+        editor._notification.action.click()
         self.assertIs(editor.tabs.currentWidget(), editor.diagnostics)
 
     @unittest.skipUnless(SOLVER, "ngspice is needed for a live console simulation")
@@ -567,7 +577,7 @@ class GuiTests(unittest.TestCase):
             self.assertEqual(result.metadata["mode"], "AC")
             self.assertEqual(len(result.frequency), 4)
             self.assertTrue(any(abs(value) > 0 for value in result.voltage("out")))
-            self.assertEqual(editor.tabs.tabText(editor.tabs.currentIndex()), "Results")
+            self.assertEqual(editor.tabs.tabText(editor.tabs.currentIndex()), "Command")
             self.assertTrue(editor.plot_window.isVisible())
             self.assertIn("Analysis: .ac", editor.results_log.toPlainText())
             self.assertIn("4 samples", console.transcript.toPlainText())
@@ -643,7 +653,7 @@ class GuiTests(unittest.TestCase):
         self.application.processEvents()
         focus = self.application.focusWidget()
         editor.notify("Schematic saved", "divider.cwb", level="success")
-        card = editor.canvas._notification
+        card = editor._notification
         self.assertTrue(card.isVisible())
         self.assertEqual(card.accessibleName(), "Schematic saved")
         self.assertFalse(card.icon.pixmap().isNull())
@@ -658,16 +668,19 @@ class GuiTests(unittest.TestCase):
         self.assertEqual(card.icon.accessibleName(), "Error")
         self.assertFalse(card.timer.isActive())
         self.assertIn("Example failure", editor.log.toPlainText())
+        self.assertFalse(editor.output_dock.isVisible())
+        card.action.click()
         self.assertIs(editor.tabs.currentWidget(), editor.diagnostics)
+        self.assertTrue(editor.output_dock.isVisible())
 
     def test_notification_action_opens_results_and_history_retains_message(self):
         from unittest.mock import patch
-        from PyQt6.QtWidgets import QDialog, QPlainTextEdit
+        from PyQt6.QtWidgets import QDialog, QPlainTextEdit, QPushButton
 
         editor = self.window
         editor.notify("Simulation complete", "Results are ready.", level="success",
                       action=("Show results", lambda: editor.show_output_tab("Results")))
-        card = editor.canvas._notification
+        card = editor._notification
         self.assertTrue(card.action.isVisible())
         self.assertEqual(card.action.accessibleName(), "Show results")
         card.action.click()
@@ -675,10 +688,18 @@ class GuiTests(unittest.TestCase):
         self.assertTrue(editor.output_dock.isVisible())
         self.assertEqual(editor.tabs.tabText(editor.tabs.currentIndex()), "Results")
         shown = []
-        with patch.object(QDialog, "exec", new=lambda dialog: shown.append(
-                dialog.findChild(QPlainTextEdit).toPlainText())):
+
+        def inspect(dialog):
+            history = dialog.findChild(QPlainTextEdit)
+            shown.append(history.toPlainText())
+            next(button for button in dialog.findChildren(QPushButton)
+                 if button.text() == "Clear history").click()
+            self.assertIn("No notifications", history.toPlainText())
+
+        with patch.object(QDialog, "exec", new=inspect):
             editor.show_notification_history()
         self.assertIn("Results are ready.", shown[0])
+        self.assertEqual(editor.notification_history, [])
 
     def test_invalid_part_value_appears_inline_and_clears_on_edit(self):
         editor = self.window
@@ -697,15 +718,15 @@ class GuiTests(unittest.TestCase):
         self.assertTrue(editor.apply_part())
         self.assertEqual(part.value, "2k")
 
-    def test_notification_paints_on_canvas_before_fade(self):
+    def test_notification_paints_in_main_window_on_first_show(self):
         from circuitbench_gui.desktop_theme import desktop_colors
 
         editor = self.window
         editor.notify("Schematic saved", "divider.cwb", level="success")
-        card = editor.canvas._notification
+        card = editor._notification
         self.application.processEvents()
-        origin = card.icon.mapTo(editor.canvas, QPoint(0, 0))
-        image = editor.canvas.grab().toImage()
+        origin = card.icon.mapTo(editor, QPoint(0, 0))
+        image = editor.grab().toImage()
         scale = image.devicePixelRatio()
         colors = {
             image.pixelColor(round((origin.x() + x) * scale), round((origin.y() + y) * scale)).name()
@@ -713,19 +734,34 @@ class GuiTests(unittest.TestCase):
         }
         self.assertIn(desktop_colors(editor.dark_theme)["success"].lower(), colors)
 
-    def test_simulation_notification_stays_in_plot_viewport(self):
+    def test_first_plot_toolbar_wraps_and_notifications_stay_in_editor(self):
+        from unittest.mock import patch
+        from PyQt6.QtCore import QEvent
+        from circuitbench_gui.notifications import Notification
+
         editor = self.window
         page = editor.add_plot_page(
             Plot("AC", ["frequency", "v(out)"], ["frequency", "voltage"], [[1, 1], [10, 2]]), None
         )
         editor.open_plots()
         self.application.processEvents()
-        editor.notify("Simulation complete", "Results are ready.", level="success", plot=True)
-        host = page.scroller.viewport()
-        card = host._notification
-        self.assertTrue(card.isVisible())
-        self.assertIs(card.parentWidget(), host)
-        self.assertTrue(host.rect().contains(card.geometry()))
+        toolbar = editor.plot_toolbar
+        self.assertFalse(toolbar.wide)
+        self.assertGreaterEqual(page.page_controls.width(), page.page_controls.minimumSizeHint().width())
+        editor.notify("Simulation complete", "Results are ready.", level="success")
+        self.assertEqual(editor.plot_window.findChildren(Notification), [])
+        self.assertFalse(editor._notification.timer.isActive())
+        editor.return_to_schematic()
+        card = editor._notification
+        with patch.object(card, "underMouse", return_value=False), patch.object(
+                editor, "isActiveWindow", return_value=True):
+            card.eventFilter(editor, QEvent(QEvent.Type.WindowActivate))
+            QTest.qWait(20)
+            self.assertTrue(card.timer.isActive())
+        self.assertIs(editor._notification.parentWidget(), editor)
+        self.assertTrue(editor.rect().contains(editor._notification.geometry()))
+        self.assertFalse(any(action.text().replace("&", "") == "Digital"
+                             for action in editor.menuBar().actions()))
 
     def test_notification_placement_defaults_and_persists_across_windows(self):
         from unittest.mock import patch
@@ -741,29 +777,18 @@ class GuiTests(unittest.TestCase):
                 try:
                     self.application.processEvents()
                     editor.notify("Saved", "divider.cwb")
-                    card = editor.canvas._notification
+                    card = editor._notification
                     self.assertEqual(card.duration, 2000)
                     self.assertEqual(card.x(), 6)
-                    self.assertEqual(card.geometry().bottom(), editor.canvas.height() - 5)
+                    self.assertEqual(card.geometry().bottom(), editor.height() - 5)
                     menu = next(item for item in editor.findChildren(QMenu)
                                 if item.title() == "Notification placement")
                     self.assertEqual(len(menu.actions()), 4)
                     self.assertEqual(next(item.text() for item in menu.actions() if item.isChecked()),
                                      "Bottom left")
-                    page = editor.add_plot_page(
-                        Plot("AC", ["frequency", "v(out)"], ["frequency", "voltage"], [[1, 1], [10, 2]]), None
-                    )
-                    editor.open_plots()
-                    self.application.processEvents()
-                    editor.notify("Simulation complete", "Results are ready.", plot=True)
-                    host = page.scroller.viewport()
-                    plot_card = host._notification
-                    self.assertEqual(plot_card.x(), 6)
-                    self.assertEqual(plot_card.geometry().bottom(), host.height() - 5)
                     next(item for item in menu.actions() if item.text() == "Top right").trigger()
-                    for notice, parent in ((card, editor.canvas), (plot_card, host)):
-                        self.assertEqual(notice.y(), 4)
-                        self.assertEqual(notice.geometry().right(), parent.width() - 7)
+                    self.assertEqual(card.y(), 4)
+                    self.assertEqual(card.geometry().right(), editor.width() - 7)
                     with patch("circuitbench_gui.app.QInputDialog.getDouble", return_value=(3.5, True)):
                         editor.edit_notification_delay()
                     editor.notify("Saved", "divider.cwb")
@@ -2131,6 +2156,7 @@ class GuiTests(unittest.TestCase):
     @unittest.skipUnless(SOLVER, "Set NGSPICE to run the GUI simulation workflow")
     def test_run_displays_result_and_persists_snapshot(self):
         self.window.replace(example())
+        self.window.output_dock.hide()
         with tempfile.TemporaryDirectory() as folder:
             self.window.path = Path(folder) / "divider.cwb"
             self.window.run_action.trigger()
@@ -2142,6 +2168,8 @@ class GuiTests(unittest.TestCase):
                 self.window.cancel()
                 QTest.qWait(250)
                 self.fail("ngspice did not finish within five seconds")
+            self.assertFalse(self.window.output_dock.isVisible())
+            self.assertEqual(self.window._notification.action.text(), "Show results")
             plot = self.window.wave.plot
             self.assertIsNotNone(plot, self.window.log.toPlainText())
             self.assertAlmostEqual(plot.rows[0][plot.names.index("v(out)")].real, 5)

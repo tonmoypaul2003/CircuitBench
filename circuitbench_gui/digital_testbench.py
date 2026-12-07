@@ -165,7 +165,6 @@ def configure(parent, project, duration, saved):
 
 def publish(editor, report, show_waveforms):
     """Show all assertions and allow inspection of the exact run's traces."""
-    editor.show_output_tab("Results")
     passed = sum(check.passed for check in report.checks)
     detail = f"{passed}/{len(report.checks)} checks" if report.checks else f"exit status {report.exit_status}"
     summary = f"Digital testbench · {'PASS' if report.passed else 'FAIL'} · {detail} · {report.backend}"
@@ -177,6 +176,18 @@ def publish(editor, report, show_waveforms):
         ("Digital testbench",f"{check.time_ps} ps · {check.signal}",
          f"{check.expected} → {check.observed}","logic","PASS" if check.passed else "FAIL")
         for check in report.checks])
+    def show_results():
+        editor.show_output_tab("Results")
+        show_report(editor, report, summary, show_waveforms)
+
+    editor.testbench_report_action = show_results
+    editor.testbench_report.show()
+    editor.notify("Digital testbench complete" if report.passed else "Digital testbench failed",
+                  summary, level="success" if report.passed else "error",
+                  action=("Show results", show_results))
+
+
+def show_report(editor, report, summary, show_waveforms):
     dialog = QDialog(editor)
     dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
     dialog.setWindowTitle("Digital testbench results")
@@ -208,3 +219,4 @@ def publish(editor, report, show_waveforms):
     row.addWidget(close)
     dialog.resize(740,440)
     dialog.show()
+    dialog.raise_()

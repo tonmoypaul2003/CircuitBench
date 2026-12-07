@@ -153,7 +153,7 @@ def import_module(editor):
         ports = hdl.ports(source,top)
         if not ports:
             raise ValueError("The top module must expose at least one port.")
-        from .digital_workspace import PinoutView
+        from .pinout_view import PinoutView
         dialog = QDialog(editor)
         dialog.setWindowTitle(f"{top} pinout")
         layout = QVBoxLayout(dialog)
@@ -368,6 +368,7 @@ def run(editor, *, show=True):
         editor.canvas.update()
         editor.statusBar().showMessage(f"Digital simulation complete · {len(traces)} signals",5000)
         if testbench:
+            waveforms(editor, show=False)
             from .digital_testbench import publish
 
             def open_result_waveforms():
@@ -377,8 +378,11 @@ def run(editor, *, show=True):
                 waveforms(editor)
 
             publish(editor,result,open_result_waveforms)
-        elif show:
-            waveforms(editor)
+        else:
+            editor.notify("Digital simulation complete", "Open the plot to inspect the waveform.",
+                          level="success", action=("Show plot", editor.open_plots))
+            if show:
+                waveforms(editor)
     # Keep the timer owned by the editor so closing the sheet stops polling.
     timer = QTimer(editor)
     timer.setInterval(40)
@@ -391,7 +395,7 @@ def run(editor, *, show=True):
     timer.start()
 
 
-def waveforms(editor):
+def waveforms(editor, *, show=True):
     if not getattr(editor,"digital_traces",{}):
         editor.statusBar().showMessage("Run the digital circuit first.",4000)
         return
@@ -461,7 +465,8 @@ def waveforms(editor):
     editor.plot_pages.setCurrentWidget(page)
     editor.digital_waveform_dialog = editor.plot_window
     update_waveforms(editor)
-    editor.open_plots()
+    if show:
+        editor.open_plots()
 
 
 def open_numeric_plot(editor):
@@ -522,7 +527,8 @@ def truth_table(editor):
     except ValueError as error:
         editor.error(str(error))
         return
-    editor.show_output_tab("Results")
+    editor.notify("Truth table ready", "Open Results to inspect the table.", level="success",
+                  action=("Show results", lambda: editor.show_output_tab("Results")))
     text = getattr(editor,"results_log",editor.log)
     text.setPlainText("Truth table\n" + "\n".join(
         f"{inputs} → {outputs}" for inputs,outputs in rows))

@@ -3,7 +3,7 @@ import math
 import re
 from pathlib import Path
 
-from PyQt6.QtCore import QIODevice, QPointF, QRectF, QSaveFile, QSize, Qt, pyqtSignal
+from PyQt6.QtCore import QEvent, QIODevice, QPointF, QRectF, QSaveFile, QSize, Qt, pyqtSignal
 from .keyboard_commands import PLOT_KEYS
 
 from PyQt6.QtGui import QColor, QImage, QPageSize, QShortcut, QKeySequence, QPainter, QPainterPath, QPdfWriter, QPen, QPolygonF
@@ -670,14 +670,18 @@ class ToolbarGroups(QWidget):
         self.groups.setColumnStretch(1,1 if wide else 0)
         self.updateGeometry()
 
-    def resizeEvent(self,event):
-        needed = self.left.sizeHint().width()+self.right.sizeHint().width()+8
+    def reflow(self):
+        needed = self.left.sizeHint().width() + self.right.sizeHint().width() + self.groups.spacing()
         if self.trailing is not None:
-            needed += self.trailing.sizeHint().width()+8
-        wide = event.size().width()>=needed
-        if wide!=self.wide:
+            needed += self.trailing.sizeHint().width() + self.groups.spacing()
+        wide = self.contentsRect().width() >= needed
+        if wide != self.wide:
             self.arrange(wide)
-        super().resizeEvent(event)
+
+    def event(self, event):
+        if event.type() in (QEvent.Type.LayoutRequest, QEvent.Type.Show, QEvent.Type.Resize):
+            self.reflow()
+        return super().event(event)
 
 
 class PlotPage(QWidget):
