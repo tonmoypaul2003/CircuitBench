@@ -834,7 +834,8 @@ def validate_design(project, *, check_nets=True):
         device_nets = {nodes[pin] for part in project.parts if part.kind not in "GN" for pin in part.pins()}
     used_names = set()
     for port in ports:
-        if (not isinstance(port, dict) or set(port)-{"description"} != {"name", "net", "side"}
+        if (not isinstance(port, dict) or set(port)-{"description", "direction"} != {"name", "net", "side"}
+                or port.get("direction", "Passive") not in ("Passive", "Input", "Output", "Bidirectional", "Power")
                 or not isinstance(port.get("description", ""), str) or len(port.get("description", "")) > 500):
             raise ValueError("Invalid subcircuit port.")
         title, net, side = port["name"], port["net"], port["side"]

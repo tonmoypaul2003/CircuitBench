@@ -105,7 +105,7 @@ class SubcircuitDesigner(QDialog):
         self.project, self.source_path = project, source_path
         self.original_is_design = project.subcircuit_design is not None
         self.setWindowTitle("Build reusable subcircuit")
-        self.resize(650, 580)
+        self.resize(790, 580)
         layout = QVBoxLayout(self)
         layout.addWidget(QLabel(f"Source schematic  {source_path.name}"))
         self.name = QLineEdit()
@@ -115,8 +115,8 @@ class SubcircuitDesigner(QDialog):
                               "Drag a pin in the preview to change its side.")
         instructions.setWordWrap(True)
         layout.addWidget(instructions)
-        self.table = QTableWidget(0, 4)
-        self.table.setHorizontalHeaderLabels(["Port name", "Schematic net", "Symbol side", "Description"])
+        self.table = QTableWidget(0, 5)
+        self.table.setHorizontalHeaderLabels(["Port name", "Schematic net", "Symbol side", "Description", "Direction"])
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         layout.addWidget(self.table, 1)
         controls = QHBoxLayout()
@@ -202,9 +202,11 @@ class SubcircuitDesigner(QDialog):
                  "net": self.table.cellWidget(i, 1).currentData(),
                  "side": self.table.cellWidget(i, 2).currentText(),
                  **({"description": self.table.item(i, 3).text().strip()}
-                    if self.table.item(i, 3) and self.table.item(i, 3).text().strip() else {})}
+                    if self.table.item(i, 3) and self.table.item(i, 3).text().strip() else {}),
+                 **({"direction": self.table.cellWidget(i, 4).currentText()}
+                    if self.table.cellWidget(i, 4).currentText() != "Passive" else {})}
                 for i in range(self.table.rowCount())
-                if all(self.table.cellWidget(i, col) for col in (1, 2))]
+                if all(self.table.cellWidget(i, col) for col in (1, 2, 4))]
 
     def add_default_port(self):
         if self.table.rowCount() < 16:
@@ -229,6 +231,10 @@ class SubcircuitDesigner(QDialog):
         side.currentTextChanged.connect(self.preview.update)
         self.table.setCellWidget(row, 1, nets)
         self.table.setCellWidget(row, 2, side)
+        direction = QComboBox()
+        direction.addItems(("Passive", "Input", "Output", "Bidirectional", "Power"))
+        direction.setCurrentText(port.get("direction", "Passive"))
+        self.table.setCellWidget(row, 4, direction)
         self.update_summary()
         self.preview.update()
 

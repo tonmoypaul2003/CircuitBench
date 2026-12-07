@@ -1,5 +1,7 @@
 # CircuitBench user guide
 
+**Desktop v0.8 beta** adds the [Digital workspace and Verilog guide](docs/DIGITAL-WORKSPACE.md).
+
 **Desktop source guide · v0.7.2 beta**
 
 [Published Windows releases](https://github.com/tonmoypaul2003/CircuitBench/releases) · [Contributor setup](CONTRIBUTING.md)

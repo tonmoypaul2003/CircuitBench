@@ -1414,3 +1414,17 @@ entries for substantive historical mistakes.
     Delivery: local source commit and Windows build.
 
 2026-12-07 (Asia/Dhaka) | Desktop / CB-Engine v0.7.2 beta | Expanded the LaTeX API handbook and PDF with a linked directory, 154 indexed definitions across 18 modules, Command and palette workflows, and a runnable Python cookbook. Documentation only, no migration or binary changes. Cookbook and supplemental expressions passed with ngspice, four offscreen GUI tests passed, 42 pages rendered with no unresolved references or overfull boxes. Local verification complete, submitted for commit and push to main. No release.
+
+2026-12-07 (Asia/Dhaka) | Desktop / CB-Engine v0.8 beta
+  Added the digital canvas and pure Python four-state simulation, timed stimulus,
+  gates, buses, reusable pinouts, six functional IC models and waveform inspection.
+  Added Icarus testbenches and Verilog chip placement in a connected digital design.
+  Analog reusable .cwb projects accept optional descriptive pin directions.
+  Digital .cbd projects store stimulus and references to HDL sources.
+  Verification: 121 default tests passed and the optional HDL test passed with
+  MSYS2 Icarus Verilog 13 separately. The default run used sandboxed settings;
+  two unrelated GUI visibility assertions failed under the host's saved settings.
+  Digital desktop integration and alarm/rollover passed. Analog matrix matched
+  d36f965 at atol=1e-12, rtol=1e-9. Packaged offscreen Windows smoke passed.
+  Final root and versioned executables match. HDL requires external Icarus.
+  Delivery: Windows executables local; source staged for GitHub main.

@@ -37,7 +37,7 @@ from circuitbench.simulation import discover_solver, prepare
 from .simulation_worker import SimulationWorker
 
 
-VERSION = "0.7.2-beta"
+VERSION = "0.8.0-beta"
 
 RUNTIME = Path(os.environ.get("CB_RUNTIME", Path(__file__).resolve().parent.parent / "runtime"))
 BUNDLED_SOLVER = RUNTIME / "ngspice" / "bin" / "ngspice_con.exe"
@@ -242,6 +242,9 @@ class Editor(QMainWindow):
         show.setChecked(True)
         self.action(markers, "Remove last marker", "", self.remove_last_marker)
         self.action(markers, "Clear all markers", "", self.clear_markers)
+        digital = self.menuBar().addMenu("&Digital")
+        self.action(digital, "Digital workspace…", "", self.open_digital)
+        self.action(digital, "Build analog subcircuit…", "", self.build_reusable_subcircuit)
         help_menu = self.menuBar().addMenu("&Help")
         self.action(help_menu, "Keyboard shortcuts…", "F1", self.shortcut_reference)
         from .update_dialog import check_for_updates
@@ -1120,6 +1123,18 @@ class Editor(QMainWindow):
         elif value is not None:
             self.statusBar().showMessage(f"Click the canvas to place an {item.text()} · Esc to stop")
         self.canvas.setFocus()
+
+    def open_digital(self):
+        from .digital_workspace import DigitalWorkspace
+
+        workspace = getattr(self, "digital_workspace", None)
+        if workspace is None:
+            workspace = DigitalWorkspace(self)
+            self.digital_workspace = workspace
+            workspace.destroyed.connect(lambda: setattr(self, "digital_workspace", None))
+        workspace.show()
+        workspace.raise_()
+        workspace.activateWindow()
 
     def build_reusable_subcircuit(self):
         name, _ = QFileDialog.getOpenFileName(self, "Choose the source schematic",

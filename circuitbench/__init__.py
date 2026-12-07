@@ -4,7 +4,7 @@ from contextvars import ContextVar
 from dataclasses import replace
 from pathlib import Path
 
-from . import circuit, component, net, netlist, results
+from . import circuit, component, digital, hdl, net, netlist, results
 from .model import Part, Profile, Project
 from .simulation import NgspiceBackend, SimulationBackend, SimulationCancelled, SimulationError, simulate_project
 
