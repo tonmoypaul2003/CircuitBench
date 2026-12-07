@@ -1553,3 +1553,6 @@ entries for substantive historical mistakes.
   Verification: 158 source tests passed using isolated settings and bundled
   Icarus. Packaged Windows smoke passed and both executable hashes match.
   Delivery: rebuilt executable kept local; source prepared for GitHub.
+
+2026-12-08 (Asia/Dhaka) | Desktop v0.8 beta delivery
+  Simulation window and notification checkpoint 606f784 pushed to GitHub main.
