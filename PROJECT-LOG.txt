@@ -1476,3 +1476,15 @@ entries for substantive historical mistakes.
   passed. Root and versioned executable hashes match.
   Delivery: local commit and rebuild only. Roadmap retains outstanding items
   and documents that the original specification is not fully reconciled.
+
+2026-12-07 (Asia/Dhaka) | Desktop / CB-Engine v0.8 beta
+  Added Digital Logic Testbench mode for the main canvas, timed stimulus and
+  exact four-state output assertions with radix selection. CWB analysis setup
+  stores the bench; no schema migration. Native digital and Icarus timing runs
+  share a report with observed and expected values and same-run waveforms.
+  Standalone authored Verilog testbenches remain supported separately.
+  Verification: 134 default tests plus nine optional Icarus tests passed.
+  Saved pass/fail examples, headless parity, GUI editor and waveform opening,
+  analog matrix d36f965 and packaged Windows smoke passed. Root and versioned
+  executable hashes match. Roadmap records next edge-triggered assertions.
+  Delivery: local source commit and rebuilt binaries. No push or publication.

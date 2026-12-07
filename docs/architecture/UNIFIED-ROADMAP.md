@@ -6,7 +6,7 @@ This repository tracks the Proteus and Qucs-S architecture requests against v0.8
 | --- | --- | --- |
 | Main canvas and library | app.py, canvas.py, digital_schematic.py | Preserve one canvas and wiring model for analog, digital, HDL, hierarchy and instruments. Open, edit, undo, save and rerun each kind. Add domain-aware probes and buses. |
 | Circuit model, registry and API | model.py, circuitbench/__init__.py, commands.py | Versioned definitions for identity, symbols, pin domains and direction, properties, packages, electrical/digital/timing models, backend bindings, validation and documentation. Stable IDs, events, headless validation and simulation. Verify independent installations and legacy CWB/CBS where supported. |
-| Analysis and backend routing | analysis.py, analysis_setup.py, simulation.py | Digital in the current Analysis Setup. Timing, truth table, interactive, single-event/time/clock steps, continuous, breakpoint and testbench modes. Auto resolve nested analog/digital/mixed/HDL domains and allow explicit backend selection. Verify capability and incompatibility diagnostics. |
+| Analysis and backend routing | analysis.py, analysis_setup.py, simulation.py | Digital in the current Analysis Setup. Timing, truth table, interactive, and saved main-canvas testbench implemented. Extend single-event/time/clock steps, continuous, and breakpoint modes. Auto resolve nested analog/digital/mixed/HDL domains and allow explicit backend selection. Verify capability and incompatibility diagnostics. |
 | Native simulation kernel | digital.py | Event ordering, delta cycles, vectors, 0/1/X/Z, sequential state and multi-driver resolution exist. Verify strength ordering, rise/fall, transport/inertial delay, setup/hold and pulse-width checks, feedback and initialization. |
 | Interactive controls | digital_canvas.py | Batch run and toggle exist. Add persistent run/pause/resume/stop, manual stimulus and clocks, steps, conditions, throttled events and theme-configurable wire states. Verify state survives multiple input changes and pause. |
 | Gates and sources | digital_schematic.py | AND, NAND, OR, NOR, XOR, XNOR, NOT, buffers, tri-state, clock, toggle and pattern are available. Add configurable fan-in, bidirectional/open-drain drivers, constant/pulse/pull/supply and drive strength/family. Verify tables, contention and timing. |
@@ -45,7 +45,7 @@ Advance each item only with its acceptance evidence. Put the next unverified act
 - [x] Auto, Digital Logic and Analog/XSPICE in Analysis Setup, with duration, timing, basic truth tables and a native interactive session.
 - [x] Embedded HDL source import and a tabbed source editor for placed ICs. ANSI literal-width interface extraction is still the supported symbol generation path.
 - [x] Exercise native Run/Pause/Step/Stop and a live input change in the GUI regression test.
-- [ ] Extend the native session with timed testbenches, clock-step, breakpoints, and worker-owned playback. Persist stable instance identifiers and add Make Independent before expanding the port editing UI.
+- [ ] Extend the live session with clock-step, breakpoints, and worker-owned native playback. Persist stable instance identifiers and add Make Independent before expanding the port editing UI.
 - [x] Run a persistent compiled counter on the main canvas. Icarus keeps one process across two rising edges, checks enable and async reset, and exits on Stop. Scheduled live observations agree with batch timing at the sampled timestamps.
 - [x] Observe a delayed internal HDL pulse between two live commands. Flush and read Icarus's own VCD stream incrementally; record exact femtosecond timestamps for root nets and instance-qualified digital signals. Verify both edges in the main-canvas waveform viewer and compare the visible output against batch.
 - [ ] Expose trace export and triggering across native, HDL and mixed-signal sessions. Verify aligned analog/logic/bus data through a shared instrument and results interface. Independent solver synchronization remains separate work.
@@ -74,3 +74,13 @@ Both snapshots are low, but U1.delayed rises at 3.375 ps and falls at 5.625 ps.
 The observed output agrees with batch at both edges. The GUI test inspects
 those timestamps in the open waveform view. The initial architecture handoff
 remains incomplete and does not establish global scope coverage.
+
+
+## Main-canvas testbench checkpoint
+
+- [x] Analysis Setup saves timed stimuli and expected named outputs to the CWB. The engine validates net names, input ownership, value width/radix, duration and conflicting stimuli.
+- [x] CB-Digital and Icarus timing backends produce the same testbench report format, with one verdict per expected output. Open Waveforms uses the evaluated run's in-memory traces.
+- [x] Verify native passing/failing examples, save/reopen, invalid rows, matching headless results, compiled HDL and the desktop waveform button.
+- [ ] Add assertion windows, edge-based check timing and larger cross-backend suites. Next, define an edge-triggered expectation on a switching signal, and prove it against both backend traces using the shared report API. The standalone Verilog testbench path remains separate and intact.
+
+This checkpoint covers the supplied requirement for exact timed values on a digital sheet. It does not reconcile the omitted sections of the original architecture or close mixed-signal verification.

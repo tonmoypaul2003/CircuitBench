@@ -30,13 +30,31 @@ def setup(editor):
         backend.addItem(label,key)
     backend.setCurrentIndex(max(0,backend.findData(config.get("backend","auto"))))
     digital_mode = QComboBox()
-    for label,key in (("Timing simulation","timing"),("Truth table","truth"),("Interactive","interactive")):
+    for label,key in (("Timing simulation","timing"),("Truth table","truth"),("Interactive","interactive"),("Testbench","testbench")):
         digital_mode.addItem(label,key)
     digital_mode.setCurrentIndex(max(0,digital_mode.findData(config.get("mode","timing"))))
     duration = QLineEdit(config.get("duration","100ns"))
     form.addRow("Simulation domain",backend)
     form.addRow("Digital mode",digital_mode)
     form.addRow("Digital duration",duration)
+    saved_testbench = config.get("testbench",{})
+    testbench_button = QPushButton("Edit timed testbench…")
+    form.addRow("Testbench",testbench_button)
+
+    def update_testbench_button():
+        testbench_button.setEnabled(digital_mode.currentData()=="testbench" and backend.currentData()!="analog")
+
+    def edit_testbench():
+        nonlocal saved_testbench
+        from .digital_testbench import configure as configure_testbench
+        result = configure_testbench(dialog,draft,duration.text().strip(),saved_testbench)
+        if result is not None:
+            saved_testbench = result
+
+    digital_mode.currentIndexChanged.connect(update_testbench_button)
+    backend.currentIndexChanged.connect(update_testbench_button)
+    testbench_button.clicked.connect(edit_testbench)
+    update_testbench_button()
     def configure(name):
         profile = draft.profiles[name]
         detail = QDialog(dialog)
@@ -119,7 +137,13 @@ def setup(editor):
             if time_ps(duration.text())<=0:
                 raise ValueError("Digital duration must be positive.")
             draft.analysis_plan["digital"] = dict(backend=backend.currentData(),mode=digital_mode.currentData(),
-                                                  duration=duration.text())
+                                                  duration=duration.text().strip())
+            if saved_testbench:
+                draft.analysis_plan["digital"]["testbench"] = saved_testbench
+            if digital_mode.currentData()=="testbench" and backend.currentData()!="analog":
+                from circuitbench.digital_testbench import prepare
+                prepare(draft,duration=duration.text().strip(), stimuli=saved_testbench.get("stimuli",[]),
+                        expected=saved_testbench.get("expected",[]))
             if sweep.isChecked() and not v:
                 raise ValueError("Enter explicit sweep values or a range with start, end and point count.")
             if sweep.isChecked() and len(v)>64:
@@ -131,7 +155,7 @@ def setup(editor):
                 draft.analysis_plan.update(second_ref=second.currentText(),second_values=secondary)
             if backend.currentData()!="digital":
                 jobs(draft)
-        except ValueError as error:
+        except (OSError,ValueError) as error:
             QMessageBox.warning(dialog,"Analysis Setup",str(error))
             continue
         editor.checkpoint()

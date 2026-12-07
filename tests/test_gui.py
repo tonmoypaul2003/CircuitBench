@@ -21,6 +21,77 @@ except ModuleNotFoundError as error:
 
 @unittest.skipUnless(QApplication, "Install PyQt6 to run GUI tests")
 class GuiTests(unittest.TestCase):
+    def test_saved_testbench_editor_keeps_radix_and_validates_rows(self):
+        from PyQt6.QtWidgets import QDialog, QDialogButtonBox, QTabWidget
+        from unittest.mock import patch
+        from circuitbench_gui.digital_testbench import configure
+        from tests.test_digital_testbench import inverter_bench
+
+        project = inverter_bench()
+        saved = project.analysis_plan["digital"]["testbench"]
+
+        def edit(dialog):
+            tabs = dialog.findChild(QTabWidget)
+            vectors = [tabs.widget(0),tabs.widget(1)]
+            self.assertEqual(vectors[0].rows(),saved["stimuli"])
+            self.assertEqual(vectors[1].rows(),saved["expected"])
+            vectors[1].table.item(2,2).setText("4")
+            buttons = dialog.findChild(QDialogButtonBox)
+            buttons.button(QDialogButtonBox.StandardButton.Save).click()
+            return dialog.result()
+
+        with patch.object(QDialog,"exec",edit):
+            result = configure(self.window,project,"20ns",saved)
+        self.assertEqual(result["expected"][-1],["7ns","y","4",16])
+        self.assertEqual(saved["expected"][-1],["7ns","y","5",16])
+
+    def test_main_canvas_testbench_result_opens_its_captured_waveforms(self):
+        from PyQt6.QtWidgets import QDialog, QPushButton, QTableWidget
+        from unittest.mock import patch
+        from circuitbench_gui.analysis_setup import setup
+        from tests.test_digital_testbench import inverter_bench
+
+        editor = self.window
+        editor.project = inverter_bench()
+        original = editor.project.analysis_plan["digital"]["testbench"]
+
+        def choose_testbench(dialog):
+            backend = next(box for box in dialog.findChildren(QComboBox) if box.findData("digital")>=0)
+            mode = next(box for box in dialog.findChildren(QComboBox) if box.findData("testbench")>=0)
+            backend.setCurrentIndex(backend.findData("digital"))
+            mode.setCurrentIndex(mode.findData("testbench"))
+            self.assertTrue(next(button for button in dialog.findChildren(QPushButton)
+                                 if button.text()=="Edit timed testbench…").isEnabled())
+            return QDialog.DialogCode.Accepted
+
+        with patch.object(QDialog,"exec",choose_testbench):
+            setup(editor)
+        self.assertEqual(editor.project.analysis_plan["digital"]["testbench"],original)
+        # Force one mismatching result to exercise the displayed failure fields.
+        editor.project.analysis_plan["digital"]["testbench"]["expected"][-1][2] = "4"
+        editor.run()
+        result = None
+        for _ in range(80):
+            result = next((dialog for dialog in editor.findChildren(QDialog)
+                           if dialog.windowTitle()=="Digital testbench results"),None)
+            if result is not None:
+                break
+            QTest.qWait(25)
+        self.assertIsNotNone(result)
+        try:
+            table = result.findChild(QTableWidget)
+            self.assertEqual([table.item(2,col).text() for col in range(5)],
+                             ["7000","y","0100","0101","FAIL"])
+            button = next(button for button in result.findChildren(QPushButton)
+                          if button.text()=="Open waveforms")
+            button.click()
+            self.assertTrue(editor.digital_waveform_dialog.isVisible())
+            self.assertIn((7000,"0101"),editor.digital_traces["y"])
+        finally:
+            result.close()
+            if getattr(editor,"digital_waveform_dialog",None) is not None:
+                editor.digital_waveform_dialog.close()
+
     def test_live_waveform_draws_internal_edges_between_canvas_commands(self):
         from PyQt6.QtWidgets import QPushButton
         from circuitbench_gui import digital_canvas

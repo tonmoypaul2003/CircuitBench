@@ -14,7 +14,7 @@ The categorized library follows the [Qucs-S digital simulation workflow](https:/
 
 ## Analysis Setup and editable hierarchy
 
-Use **Analysis Setup → Simulation domain** to select automatic detection, Digital Logic, or Analog / XSPICE. Digital Logic offers Timing, Truth table, and Interactive modes. Set the digital duration in the same dialog. Native interactive controls keep sequential state across input changes. Run / Resume advances time, Pause freezes it, Step event advances one pending timestamp, and Stop closes the session. Double-click a logic input on the canvas to change it.
+Use **Analysis Setup → Simulation domain** to select automatic detection, Digital Logic, or Analog / XSPICE. Digital Logic offers Timing, Truth table, Interactive, and Testbench modes. Set the digital duration in the same dialog. Native interactive controls keep sequential state across input changes. Run / Resume advances time, Pause freezes it, Step event advances one pending timestamp, and Stop closes the session. Double-click a logic input on the canvas to change it.
 
 Choose **Draw → Place empty SubCircuit** or select **Empty SubCircuit** in the Component library. Place it and double-click it to open a child schematic with the standard canvas tools. Use **Edit ports** to map named external pins to internal nets. Choose the domain, direction, side, and width. Save to update the shared definition. A connected port can be renamed while staying at its current position. Moving, deleting, or changing the width of a connected port requires disconnecting it first.
 
@@ -23,6 +23,17 @@ Use **Import → Import CWB as editable SubCircuit** to embed an existing analog
 **Interactive** also supports SubCircuit-ICs with Icarus installed. CircuitBench compiles the connected digital schematic once. Double-click a logic input to drive the running IC. Successive clock transitions preserve the compiled IC's state. Pause stops automatic time advancement, and Stop closes the simulator process. For HDL, Step advances to the next scheduled stimulus timestamp. Click **Live waveforms** to inspect both schematic nets and digital signals inside the placed IC. The view updates as the simulation advances. Filter by instance or signal and hover an edge to read its time. Icarus records transitions between canvas commands, even when a signal returns to its original level before the next command. **Timing** still provides the batch VCD workflow. Mixed native digital and analog components still require a compatible mixed-signal backend.
 
 Open the [live counter demo](../examples/digital/live_counter.cwb) and press **Run**. Once Icarus is ready, toggle RESET low, turn EN on, and toggle CLK high, low, then high. The four-bit counter advances to 2 and the Q1 wire turns green. Stop closes the running process.
+
+## Test a main-canvas schematic
+
+1. Give the input and output nets names. A stimulus can drive a net attached to a controllable digital source. Assertions can observe any compiled digital net, including instance-qualified schematic nets.
+2. In **Analysis Setup**, choose **Digital Logic → Testbench**, set the duration, and click **Edit timed testbench**. Enter time, signal, value and base in the **Timed stimuli** and **Expected outputs** tabs. For example, use 5ns, a, A, Hexadecimal as an input row.
+3. Save Analysis Setup and the schematic. The bench is stored in the same CWB. Press **Run**. Each assertion reports its time, signal, expected value, observed value and PASS or FAIL.
+4. Click **Open waveforms** in the result dialog to inspect the exact run used for the checks.
+
+Try [the passing inverter bench](../examples/digital/testbench-pass.cwb) and [the failing inverter bench](../examples/digital/testbench-fail.cwb). Both run the same four-bit inverter. The failing example expects 4 at 7 ns, where the actual value is 5.
+
+CB-Digital handles native logic. A schematic with a Verilog IC uses Icarus timing and checks its recorded schematic nets. Checks compare exact four-state values after the events at the named timestamp. The standalone Verilog tab still runs authored Verilog testbench files and their own assertions. Mixed analog/digital testbenches, tolerance windows, and custom HDL assertions in the canvas table are pending.
 
 ## Build and run a circuit
 

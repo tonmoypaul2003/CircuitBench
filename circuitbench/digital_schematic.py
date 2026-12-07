@@ -190,6 +190,11 @@ def compile_design(project, *, duration="100ns", _ports=(), _depth=0):
 
 def run_schematic(project, *, duration="100ns"):
     design,_ = compile_design(project,duration=duration)
+    return simulate_design(design,duration=duration)
+
+
+def simulate_design(design, *, duration):
+    """Return digital signal traces and solver diagnostics for one timing run."""
     if design.hdl_blocks:
         result = hdl.run_design(design,duration=duration)
         if result.returncode:

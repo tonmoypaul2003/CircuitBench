@@ -243,7 +243,12 @@ def run(editor, *, show=True):
         editor.error(str(error))
         return
     executor = ThreadPoolExecutor(max_workers=1)
-    future = executor.submit(run_schematic,snapshot,duration=duration)
+    if config.get("mode")=="testbench":
+        from circuitbench.digital_testbench import run_testbench
+        operation = run_testbench
+    else:
+        operation = run_schematic
+    future = executor.submit(operation,snapshot,duration=duration)
     executor.shutdown(wait=False)
     editor.digital_running = True
     editor.statusBar().showMessage("Running digital simulation…")
@@ -251,7 +256,9 @@ def run(editor, *, show=True):
     def collect():
         editor.digital_running = False
         try:
-            traces, log = future.result()
+            result = future.result()
+            testbench = config.get("mode")=="testbench"
+            traces,log = (result.traces,result.log) if testbench else result
         except (OSError,ValueError,TimeoutExpired) as error:
             editor.error(str(error))
             return
@@ -267,7 +274,17 @@ def run(editor, *, show=True):
             editor.log.appendPlainText(log.strip())
         editor.canvas.update()
         editor.statusBar().showMessage(f"Digital simulation complete · {len(traces)} signals",5000)
-        if show:
+        if testbench:
+            from .digital_testbench import publish
+
+            def open_result_waveforms():
+                # Use this report even if another run has since replaced the viewer.
+                editor.digital_traces = result.traces
+                editor.digital_shown_until = result.duration_ps
+                waveforms(editor)
+
+            publish(editor,result,open_result_waveforms)
+        elif show:
             waveforms(editor)
     # Keep the timer owned by the editor so closing the sheet stops polling.
     timer = QTimer(editor)

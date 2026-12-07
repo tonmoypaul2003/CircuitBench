@@ -1,0 +1,223 @@
+{
+  "version": 2,
+  "parts": [
+    {
+      "ref": "DL1",
+      "kind": "DL",
+      "x": 0,
+      "y": 0,
+      "value": "INPUT",
+      "rotation": 0,
+      "port_names": [
+        "OUT"
+      ],
+      "legacy_pin_layout": false,
+      "port_sides": [
+        "Right"
+      ],
+      "digital": {
+        "width": 4
+      }
+    },
+    {
+      "ref": "DL2",
+      "kind": "DL",
+      "x": 12,
+      "y": 0,
+      "value": "NOT",
+      "rotation": 0,
+      "port_names": [
+        "A",
+        "Q"
+      ],
+      "legacy_pin_layout": false,
+      "digital": {
+        "width": 4,
+        "delay": "2ns"
+      }
+    },
+    {
+      "ref": "N2",
+      "kind": "N",
+      "x": 3,
+      "y": 0,
+      "value": "a",
+      "rotation": 0,
+      "port_names": [],
+      "legacy_pin_layout": false
+    },
+    {
+      "ref": "N3",
+      "kind": "N",
+      "x": 9,
+      "y": 0,
+      "value": "a",
+      "rotation": 0,
+      "port_names": [],
+      "legacy_pin_layout": false
+    },
+    {
+      "ref": "N4",
+      "kind": "N",
+      "x": 15,
+      "y": 0,
+      "value": "y",
+      "rotation": 0,
+      "port_names": [],
+      "legacy_pin_layout": false
+    }
+  ],
+  "wires": [],
+  "junctions": [],
+  "profiles": {
+    "Operating point": {
+      "mode": "OP",
+      "step": "10u",
+      "stop": "5m",
+      "start": "0",
+      "start_hz": "10",
+      "stop_hz": "100k",
+      "points": 50,
+      "sweep_source": "V1",
+      "sweep_start": "0",
+      "sweep_stop": "10",
+      "sweep_step": "1"
+    },
+    "AC sweep": {
+      "mode": "AC",
+      "step": "10u",
+      "stop": "5m",
+      "start": "0",
+      "start_hz": "10",
+      "stop_hz": "100k",
+      "points": 50,
+      "sweep_source": "V1",
+      "sweep_start": "0",
+      "sweep_stop": "10",
+      "sweep_step": "1"
+    },
+    "Transient": {
+      "mode": "TRAN",
+      "step": "10u",
+      "stop": "5m",
+      "start": "0",
+      "start_hz": "10",
+      "stop_hz": "100k",
+      "points": 50,
+      "sweep_source": "V1",
+      "sweep_start": "0",
+      "sweep_stop": "10",
+      "sweep_step": "1"
+    }
+  },
+  "active": "Operating point",
+  "diode_models": {
+    "DDEFAULT": [
+      "1e-14",
+      "1"
+    ]
+  },
+  "qucs_models": {},
+  "subcircuits": {},
+  "device_models": {
+    "GENERIC_NPN": {
+      "type": "NPN",
+      "parameters": {
+        "IS": "1e-14",
+        "BF": "100"
+      },
+      "flags": []
+    },
+    "GENERIC_PNP": {
+      "type": "PNP",
+      "parameters": {
+        "IS": "1e-14",
+        "BF": "100"
+      },
+      "flags": []
+    },
+    "GENERIC_NMOS": {
+      "type": "NMOS",
+      "parameters": {
+        "LEVEL": "1",
+        "VTO": "1",
+        "KP": "1m"
+      },
+      "flags": []
+    },
+    "GENERIC_PMOS": {
+      "type": "PMOS",
+      "parameters": {
+        "LEVEL": "1",
+        "VTO": "-1",
+        "KP": "1m"
+      },
+      "flags": []
+    },
+    "GENERIC_NJFET": {
+      "type": "NJF",
+      "parameters": {
+        "VTO": "-2",
+        "BETA": "1m"
+      },
+      "flags": []
+    },
+    "GENERIC_PJFET": {
+      "type": "PJF",
+      "parameters": {
+        "VTO": "2",
+        "BETA": "1m"
+      },
+      "flags": []
+    },
+    "GENERIC_SWITCH": {
+      "type": "SW",
+      "parameters": {
+        "VT": "1",
+        "VH": "0.1",
+        "RON": "1",
+        "ROFF": "1g"
+      },
+      "flags": []
+    }
+  },
+  "markers": [],
+  "analysis_plan": {
+    "enabled": [],
+    "digital": {
+      "backend": "digital",
+      "mode": "testbench",
+      "duration": "20ns",
+      "testbench": {
+        "stimuli": [
+          [
+            "5ns",
+            "a",
+            "A",
+            16
+          ]
+        ],
+        "expected": [
+          [
+            "2ns",
+            "y",
+            "F",
+            16
+          ],
+          [
+            "6ns",
+            "y",
+            "F",
+            16
+          ],
+          [
+            "7ns",
+            "y",
+            "5",
+            16
+          ]
+        ]
+      }
+    }
+  }
+}

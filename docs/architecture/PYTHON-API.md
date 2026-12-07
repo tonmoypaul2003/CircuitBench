@@ -98,3 +98,28 @@ Check session.capabilities.live_trace before calling this method. The live
 Icarus backend exposes transitions from time zero through the latest completed
 command. It observes digital Icarus VCD signals. Real values, event declarations,
 and simulator scheduling phases are outside this API.
+
+
+## Timed main-canvas testbenches
+
+Load a saved CWB and run its configured testbench with the same API the
+desktop uses.
+
+```python
+from circuitbench import circuit, run_testbench
+
+project = circuit.load("examples/digital/testbench-pass.cwb")
+report = run_testbench(project)
+assert report.passed
+for check in report.checks:
+    print(check.time_ps, check.signal, check.expected, check.observed, check.passed)
+print(report.traces["y"])
+```
+
+Override the plan with duration, stimuli and expected keyword arguments.
+Rows take time, exact net name, value and an optional radix (2, 8, 10 or 16).
+An integer time is in picoseconds. Values use exact 0/1/X/Z comparison
+using the trace state at or immediately before the check. The Report includes
+the backend, times, individual results, canonical binary vectors, traces,
+and solver diagnostics. Execution or configuration errors raise an exception
+rather than becoming assertion failures.

@@ -93,5 +93,6 @@ def simulate(circuit=None, *, analysis=None, start=None, end=None,
     return context.simulate(circuit, analysis=analysis, start=start, end=end,
                             timeout=timeout, cancel=cancel, notify=notify)
 
-# Public native digital session and embedded schematic interfaces.
+# Public digital simulation interfaces.
 from .digital_session import DigitalSession
+from .digital_testbench import run_testbench
