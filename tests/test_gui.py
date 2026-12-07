@@ -21,6 +21,47 @@ except ModuleNotFoundError as error:
 
 @unittest.skipUnless(QApplication, "Install PyQt6 to run GUI tests")
 class GuiTests(unittest.TestCase):
+    def test_live_waveform_draws_internal_edges_between_canvas_commands(self):
+        from PyQt6.QtWidgets import QPushButton
+        from circuitbench_gui import digital_canvas
+        from tests.test_hdl_live import canvas_pulse, have_icarus
+
+        if not have_icarus():
+            self.skipTest("Icarus Verilog missing")
+        editor = self.window
+        editor.project,source,chip = canvas_pulse()
+
+        def wait_for(condition):
+            for _ in range(100):
+                if condition():
+                    return
+                QTest.qWait(30)
+            self.fail("Live HDL waveform did not receive the expected transition")
+
+        digital_canvas.interactive(editor,"1ns")
+        controls = editor.digital_controls
+        name = f"{chip.ref}.delayed"
+        try:
+            wait_for(lambda: editor.canvas_digital_session is not None)
+            actions = {button.text():button for button in controls.findChildren(QPushButton)}
+            actions["Live waveforms"].click()
+            editor.digital_waveform_filter.setText(name)
+            digital_canvas.toggle(editor,source)
+            wait_for(lambda: editor.digital_values["trigger"]=="1")
+            self.assertEqual(editor.digital_values["output"],"0")
+            actions["Run / Resume"].click()
+            wait_for(lambda: (5.625,"0") in editor.digital_traces.get(name,[]))
+            actions["Pause"].click()
+            self.assertEqual(editor.digital_values["output"],"0")
+            tips = {item.toolTip() for item in editor.digital_waveform_scene.items()}
+            self.assertIn(f"{name} → 1 at 3.375 ps",tips)
+            self.assertIn(f"{name} → 0 at 5.625 ps",tips)
+        finally:
+            if editor.digital_controls is not None:
+                controls.close()
+            if getattr(editor,"digital_waveform_dialog",None) is not None:
+                editor.digital_waveform_dialog.close()
+
     def test_canvas_live_hdl_process_retains_counter_state(self):
         from PyQt6.QtWidgets import QPushButton
         from circuitbench_gui import digital_canvas

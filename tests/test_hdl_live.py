@@ -16,6 +16,29 @@ endmodule
 """
 
 
+PULSE = chr(96) + """timescale 1ps/1fs
+module pulse(input trigger, output visible);
+reg delayed = 0;
+always @(posedge trigger) begin
+    delayed <= #2.375 1;
+    delayed <= #4.625 0;
+end
+assign visible = delayed;
+endmodule
+"""
+
+
+def canvas_pulse():
+    project = Project()
+    chip = block(project,"HDL",20,0,top="pulse",embedded={"pulse.v":PULSE},pins=[
+        dict(name="trigger",width=1,side="Left"), dict(name="visible",width=1,side="Right")])
+    source = block(project,"INPUT",0,0,initial="0")
+    connect(project,source.pins()[0],"trigger")
+    connect(project,chip.pins()[0],"trigger")
+    connect(project,chip.pins()[1],"output")
+    return project,source,chip
+
+
 def canvas_counter(*, scheduled=False):
     project = Project()
     pins = [dict(name=name,width=width,side="Left" if index<3 else "Right")
@@ -78,6 +101,33 @@ class LiveHDLTests(unittest.TestCase):
                 live.advance("5ns")
             self.assertFalse(proc.running)
             self.assertFalse(os.path.exists(directory))
+
+    def test_delayed_internal_pulse_captured_between_live_commands(self):
+        from circuitbench.digital import Design
+        from circuitbench.hdl import place_module, run_design
+        from circuitbench.vcd import Transition, picoseconds
+
+        design = Design()
+        design.input("trigger")
+        place_module(design,[],"pulse","U1",dict(trigger="trigger",visible="output"),
+                     embedded={"pulse.v":PULSE})
+        design.schedule("trigger",1,1)
+        batch = run_design(design,duration=10)
+        self.assertEqual(batch.returncode,0,batch.compile_log)
+        with LiveVerilog(design) as live:
+            pid = live.process_id
+            cursor,_ = live.trace_since()
+            self.assertEqual(live.transact(1,{"trigger":1})["output"],"0")
+            cursor,initial = live.trace_since(cursor)
+            self.assertFalse(any(item.signal=="U1.delayed" for item in initial))
+            self.assertEqual(live.transact(10)["output"],"0")
+            cursor,pulse = live.trace_since(cursor)
+            self.assertEqual([item for item in pulse if item.signal=="U1.delayed"],[
+                Transition(3375,"U1.delayed","1"), Transition(5625,"U1.delayed","0")])
+            points = [(picoseconds(item.time_fs),item.value) for item in pulse if item.signal=="output"]
+            self.assertEqual(points,[(at,value) for at,value in batch.vcd["output"] if at>1])
+            self.assertEqual(live.process_id,pid)
+            self.assertEqual(live.trace_since(cursor),(cursor,()))
 
     def test_scheduled_clock_matches_batch_observations(self):
         from circuitbench.digital_schematic import run_schematic

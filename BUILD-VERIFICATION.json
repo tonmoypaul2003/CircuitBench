@@ -11,13 +11,13 @@
   "design_variable_volts": 7.5,
   "noise_samples": 201,
   "status": "passed",
-  "source_tests_passed": 135,
-  "source_test_batches": "129 default tests passed; six optional HDL tests passed separately with MSYS2 Icarus 13.",
+  "source_tests_passed": 138,
+  "source_test_batches": "130 default tests passed; eight optional Icarus tests passed in a targeted 15-test run.",
   "digital_desktop_smoke": true,
   "alarm_clock_testbench": true,
   "numerical_baseline": "d36f965",
   "executable_path": "build/0.8.0-beta/CircuitBench.exe",
-  "executable_sha256": "029fc068e6637d779fd7660c9fc29312e426937a68149dadac344164b10b0f24",
+  "executable_sha256": "f8d3f08787f2008b27c4af2abe80865d1d962a028f95ee16d2a068a2ac2d28d5",
   "main_canvas_digital_gui": true,
   "main_canvas_hdl": true,
   "editable_child_canvas": true,
@@ -25,5 +25,11 @@
   "embedded_hdl": true,
   "live_hdl_counter": true,
   "live_hdl_batch_agreement": true,
-  "live_hdl_process_cleanup": true
+  "live_hdl_process_cleanup": true,
+  "live_hdl_internal_trace": true,
+  "live_hdl_trace_times_fs": [
+    3375,
+    5625
+  ],
+  "live_hdl_waveform_gui": true
 }

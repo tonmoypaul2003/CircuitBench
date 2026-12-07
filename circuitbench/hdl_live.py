@@ -18,6 +18,7 @@ from uuid import uuid4
 
 from . import hdl
 from .digital import bits, time_ps
+from .vcd import VCDReader
 
 
 @dataclass(frozen=True)
@@ -27,10 +28,13 @@ class Capabilities:
     scheduled_stimulus: bool
     event_step: str
     observation: str
+    live_trace: bool = False
+    trace_resolution_fs: int | None = None
 
 
 CAPABILITIES = Capabilities("icarus-pipe", True, True, "stimulus timestamp",
-                            "settled snapshots at command boundaries")
+                            "settled snapshots and digital VCD transitions through the current boundary",
+                            live_trace=True,trace_resolution_fs=1)
 
 
 def _wrapper(design, token):
@@ -54,11 +58,12 @@ def _wrapper(design, token):
     sources = hdl.emit_instances(design,names,lines)
     lines.extend(("integer cb_command, cb_index, cb_read;",
                   "reg [63:0] cb_delta;", "reg [255:0] cb_value;",
-                  "task cb_snapshot; begin",
+                  "task cb_snapshot; begin $dumpflush;",
                   f'$write("{token}");'))
     lines.extend(f'$write(" %b", {signal});' for signal in names.values())
     lines.extend(('$display(""); $fflush(); end endtask',
-                  "initial begin", *initial, "#1; cb_snapshot;",
+                  'initial begin $dumpfile("live.vcd"); $dumpvars(0, cb_live);',
+                  *initial, "#1; cb_snapshot;",
                   "forever begin",
                   'cb_read = $fscanf(32\'h80000000, "%d %d %b", cb_command, cb_delta, cb_value);',
                   "if (cb_read != 3) $finish;",
@@ -85,11 +90,23 @@ class LiveVerilog:
         self.timeout = timeout
         self.values = {}
         self._widths = dict(design.nets)
+        root_aliases = {f"cb_live.cb_net{i}": name for i,name in enumerate(design.nets)}
+        instance_prefixes = tuple(f"cb_live.{block['instance']}." for block in design.hdl_blocks)
+
+        def trace_name(path):
+            if path in root_aliases:
+                return root_aliases[path]
+            if path.startswith(instance_prefixes):
+                return path.removeprefix("cb_live.")
+            return None
+
+        self._trace = VCDReader(trace_name)
         self._inputs = {name:i for i,name in enumerate(design.nets) if name in design.inputs}
         self._token = "CB_" + uuid4().hex
         self._messages = Queue(maxsize=4)
         self._logs = deque(maxlen=40)
         self._workspace = TemporaryDirectory(prefix="cb-live-")
+        self._trace_path = Path(self._workspace.name) / "live.vcd"
         self._process = None
         self._reader = None
         try:
@@ -116,6 +133,7 @@ class LiveVerilog:
             self._reader = Thread(target=self._read,name="CircuitBench HDL output",daemon=True)
             self._reader.start()
             self.values = self._snapshot()
+            self._trace.read(self._trace_path)
         except (OSError, ValueError, subprocess.TimeoutExpired) as error:
             self.close()
             raise ValueError(f"Could not start live Icarus simulation: {error}") from error
@@ -172,11 +190,19 @@ class LiveVerilog:
             self._process.stdin.write(commands)
             self._process.stdin.flush()
             self.values = self._snapshot()
+            self._trace.read(self._trace_path)
             self.time = at
         except (OSError,ValueError) as error:
             self.close()
             raise ValueError(f"Live Icarus transaction failed: {error}") from error
         return dict(self.values)
+
+    def trace_since(self, cursor=0):
+        """Return (next cursor, transitions) at integer femtosecond timestamps."""
+        end = len(self._trace.transitions)
+        if type(cursor) is not int or not 0<=cursor<=end:
+            raise ValueError("Invalid live waveform cursor.")
+        return end,tuple(self._trace.transitions[cursor:end])
 
     def close(self):
         process = self._process

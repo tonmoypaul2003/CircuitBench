@@ -89,6 +89,12 @@ class DigitalSession:
             self.simulator.transact(target,pending)
         return self.values
 
+    def trace_since(self, cursor=0):
+        """Return new live HDL transitions, including internal IC signals, in femtoseconds."""
+        if not self.capabilities.live_trace:
+            raise ValueError("Internal HDL traces require the live Icarus backend.")
+        return self.simulator.trace_since(cursor)
+
     def close(self):
         if isinstance(self.simulator,LiveVerilog):
             self.simulator.close()

@@ -1464,3 +1464,15 @@ entries for substantive historical mistakes.
   saved CWB demo, headless import, analog matrix d36f965 and packaged Windows
   smoke. Root and versioned executable hashes match.
   Delivery: local source commit and Windows binaries. No push or publication.
+
+2026-12-07 (Asia/Dhaka) | Desktop / CB-Engine v0.8 beta
+  Added incremental digital VCD observation from the persistent Icarus process
+  and time-aligned Live waveforms on the canvas. Exposed exact femtosecond
+  timestamps via the cursor-based Python API. No CWB migration.
+  Verified internal edges at 3375 and 5625 fs between live commands, exact
+  batch parity at the observed output and both GUI waveform tooltips.
+  130 default tests passed; eight optional Icarus tests passed separately.
+  Counter retention, cleanup, analog matrix d36f965 and packaged Windows smoke
+  passed. Root and versioned executable hashes match.
+  Delivery: local commit and rebuild only. Roadmap retains outstanding items
+  and documents that the original specification is not fully reconciled.

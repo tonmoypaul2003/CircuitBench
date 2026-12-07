@@ -13,6 +13,7 @@ from PyQt6.QtWidgets import (
 from circuitbench import digital, hdl
 from circuitbench.digital_schematic import NAMES, SHAPED, run_schematic
 from circuitbench.model import Project, connectivity
+from circuitbench.vcd import picoseconds
 
 
 def draw(canvas, painter, part, selected):
@@ -281,38 +282,72 @@ def run(editor, *, show=True):
 
 
 def waveforms(editor):
-    traces = getattr(editor,"digital_traces",{})
-    if not traces:
+    if not getattr(editor,"digital_traces",{}):
         editor.statusBar().showMessage("Run the digital circuit first.",4000)
         return
-    dialog = QDialog(editor)
-    dialog.setWindowTitle("Digital waveforms")
-    dialog.resize(1000,560)
-    layout = QVBoxLayout(dialog)
-    scene = QGraphicsScene(dialog)
-    layout.addWidget(QGraphicsView(scene))
-    duration = max(1,editor.digital_shown_until)
-    scene.addText(f"0 to {duration:,} ps").setPos(160,0)
+    dialog = getattr(editor,"digital_waveform_dialog",None)
+    if dialog is None:
+        from PyQt6.QtCore import Qt
+        dialog = QDialog(editor)
+        dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        dialog.setWindowTitle("Digital waveforms")
+        dialog.resize(1000,560)
+        layout = QVBoxLayout(dialog)
+        editor.digital_waveform_scene = QGraphicsScene(dialog)
+        editor.digital_waveform_filter = QLineEdit(placeholderText="Filter by net, instance or signal")
+        editor.digital_waveform_filter.textChanged.connect(lambda _: update_waveforms(editor))
+        layout.addWidget(editor.digital_waveform_filter)
+        layout.addWidget(QGraphicsView(editor.digital_waveform_scene))
+
+        def closed(_):
+            editor.digital_waveform_dialog = None
+            editor.digital_waveform_scene = None
+
+        dialog.finished.connect(closed)
+        editor.digital_waveform_dialog = dialog
+    update_waveforms(editor)
+    dialog.show()
+    dialog.raise_()
+
+
+def update_waveforms(editor):
+    scene = getattr(editor,"digital_waveform_scene",None)
+    if scene is None:
+        return
     from PyQt6.QtGui import QColor
+    scene.clear()
+    duration = max(1,editor.digital_shown_until)
+    left,width = 240,720
+    axis_pen = QPen(QColor("#8292a8"),1)
+    for tick in range(7):
+        at = duration*tick/6
+        x = left+width*tick/6
+        scene.addLine(x,22,x,27,axis_pen)
+        scene.addText(f"{at:,.3f}".rstrip("0").rstrip(".")+" ps").setPos(x-12,0)
+    scene.addLine(left,22,left+width,22,axis_pen)
     colors = {"1":"#14805e","0":"#64748b","x":"#c34538","z":"#8158b8"}
-    for row,(name,events) in enumerate(traces.items()):
-        y = row*48+32
-        scene.addText(name).setPos(0,y)
+    query = editor.digital_waveform_filter.text().strip().casefold()
+    visible = ((name,events) for name,events in editor.digital_traces.items()
+               if query in name.casefold())
+    for row,(name,events) in enumerate(visible):
+        y = row*48+34
+        label = scene.addText(name)
+        label.setPos(0,y)
+        label.setToolTip(name)
         cursor = None
         for at,value in [*events, (duration,None)]:
-            x = 160+760*at/duration
+            x = left+width*at/duration
             height = y + (4 if value=="1" else 29 if value=="0" else 15)
             if cursor:
-                last_x,last_height,color,last_value = cursor
-                scene.addLine(last_x,last_height,x,last_height,QPen(QColor(color),2))
-                if value is not None:
-                    scene.addLine(x,last_height,x,height,QPen(QColor(color)))
+                last_x,last_height,color,last_value,last_time = cursor
+                segment = scene.addLine(last_x,last_height,x,last_height,QPen(QColor(color),2))
+                segment.setToolTip(f"{name} = {last_value} from {last_time} ps")
+                if value is not None and height!=last_height:
+                    edge = scene.addLine(x,last_height,x,height,QPen(QColor(color)))
+                    edge.setToolTip(f"{name} → {value} at {at} ps")
                 if last_value is not None and len(last_value)>1 and x-last_x>35:
                     scene.addText(last_value).setPos(last_x,y+14)
-            cursor = (x,height,colors.get(value,"#3d629f"),value)
-    dialog.show()
-    from PyQt6.QtCore import Qt
-    dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+            cursor = (x,height,colors.get(value,"#3d629f"),value,at)
 
 
 def present_state(editor, revision, values, at):
@@ -373,13 +408,21 @@ def interactive(editor, duration):
     results_timer = QTimer(controls)
     results_timer.setInterval(30)
     buttons = []
+    trace_cursor = 0
 
     def render():
+        nonlocal trace_cursor
         if editor.project.dump()!=session.snapshot:
             controls.close()
             return
         time.setText(f"{session.time:,} ps / {session.limit:,} ps")
         present_state(editor,session.snapshot,session.values,session.time)
+        if session.capabilities.live_trace:
+            trace_cursor,changes = session.trace_since(trace_cursor)
+            editor.digital_shown_until = max([session.time, *(picoseconds(event.time_fs) for event in changes)])
+            for event in changes:
+                editor.digital_traces.setdefault(event.signal,[]).append((picoseconds(event.time_fs),event.value))
+            update_waveforms(editor)
         if session.time>=session.limit:
             timer.stop()
 
@@ -389,6 +432,12 @@ def interactive(editor, duration):
         editor.canvas_digital_session = value
         capability = session.capabilities
         backend_label.setText(f"{capability.backend} · Step by {capability.event_step}")
+        backend_label.setToolTip(capability.observation)
+        if capability.live_trace:
+            editor.digital_traces = {}
+            trace_button = QPushButton("Live waveforms")
+            trace_button.clicked.connect(lambda: waveforms(editor))
+            row.addWidget(trace_button)
         for button in buttons:
             button.setEnabled(True)
         render()

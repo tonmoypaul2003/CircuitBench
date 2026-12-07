@@ -17,7 +17,7 @@ This repository tracks the Proteus and Qucs-S architecture requests against v0.8
 | Editable schematic SubCircuit | model.py, subcircuit_designer.py, studies.py | Place empty instance, double-click editor using Canvas, map typed stable ports, embedded CWB import, library export, linked/missing-file tracking, convert selection, reusable shared definitions and independent copy. Verify saved edits and connected-port safety. |
 | Hierarchy | Embedded source models and SPICE compiler | Recursively elaborate digital, analog and eventually mixed/HDL, keep independent instance state and hierarchical signal paths. Add navigation tree, tabs/breadcrumbs, internal probing, parameters, recursion/resource limits and stable pin geometry. Test multiple nested instances and connected pin rename/reposition/deletion/width changes. |
 | HDL SubCircuit-IC | hdl.py, digital_canvas.py | Existing ANSI literal-width import, Icarus batch and live whole-schematic execution. Register a separate library kind and editor with embedded HDL by default, syntax, lines and indent, compile/testbench/logs, import/export and package metadata. Elaborate parameters/non-ANSI/macros using actual HDL tooling. Verify project portability and compiled bus widths. |
-| HDL interactive runtime | Persistent whole-schematic Icarus process and batch VCD | Live single-solver input transactions and settled snapshots implemented. Track VPI callbacks, complete event capture, synchronized independent kernels, stronger settling diagnostics, live ALU/buses, and Verilator/GHDL adapters with export/testbench/assertion tooling. |
+| HDL interactive runtime | Persistent whole-schematic Icarus process and batch VCD | Live single-solver input transactions and settled snapshots implemented. Live incremental VCD covers digital graph and HDL internals; track simulator phase observation, synchronized independent kernels, stronger settling diagnostics, live ALU/buses, and Verilator/GHDL adapters with export/testbench/assertion tooling. |
 | Mixed-signal | Existing ngspice XSPICE gates | Domain/compiler bridge insertion, configurable ADC/DAC/threshold/supply families, Schmitt triggers, level shifters, voltage diagnostics. Verify analog–digital–analog round trip and synchronized traces. Track native cross-solver coordinator after XSPICE. |
 | Analog analyses and lifecycle | ngspice, analysis.py, simulation.py | Preserve OP, DC/AC, transient, noise, transfer, poles/zeros, sensitivity, distortion, Fourier/FFT, temperature and parameter sweeps. Verify convergence controls, initial state, tolerances, timestep, model libraries, expansion, caching, diagnostics, pause/stop capabilities. |
 | Instruments and communication | Waveform tools, analog sources | Engine acquisition and GUI controls for oscilloscope/triggers, logic analyzer, function/arbitrary/pattern generators, multimeter, frequency counter, Bode/spectrum/wattmeter, virtual terminal and UART/SPI/I2C models and decoders. Validate against known stimulus. |
@@ -47,7 +47,8 @@ Advance each item only with its acceptance evidence. Put the next unverified act
 - [x] Exercise native Run/Pause/Step/Stop and a live input change in the GUI regression test.
 - [ ] Extend the native session with timed testbenches, clock-step, breakpoints, and worker-owned playback. Persist stable instance identifiers and add Make Independent before expanding the port editing UI.
 - [x] Run a persistent compiled counter on the main canvas. Icarus keeps one process across two rising edges, checks enable and async reset, and exits on Stop. Scheduled live observations agree with batch timing at the sampled timestamps.
-- [ ] Implement HDL internal event observation and full time-aligned trace capture. Start by testing a delayed internal transition between two observed commands and integrating a VPI read-only callback or equivalent instrumentation. Independent kernel and mixed-signal synchronization remain separate work.
+- [x] Observe a delayed internal HDL pulse between two live commands. Flush and read Icarus's own VCD stream incrementally; record exact femtosecond timestamps for root nets and instance-qualified digital signals. Verify both edges in the main-canvas waveform viewer and compare the visible output against batch.
+- [ ] Expose trace export and triggering across native, HDL and mixed-signal sessions. Verify aligned analog/logic/bus data through a shared instrument and results interface. Independent solver synchronization remains separate work.
 - [ ] Complete linked imports, selection-to-subcircuit conversion, indexed project navigation, analogue/digital bridges, and the remaining catalog, results and verification items above.
 
 Evidence lives in tests/test_hierarchy.py, tests/test_digital_schematic.py and the main-canvas GUI tests. The supplied architecture excerpt has a truncated middle section. The shared page did not expose its full text through browsing, so this checklist maps the visible specification and cannot certify coverage of omitted text.
@@ -58,4 +59,18 @@ Evidence lives in tests/test_hierarchy.py, tests/test_digital_schematic.py and t
 - Engine API: DigitalSession.capabilities reports the backend, live input support, event-step semantics and observation scope. DigitalSession.set_inputs stages a simultaneous drive group. DigitalSession.close or its context manager stops and joins the runtime.
 - Runtime: compile the connected schematic once with Icarus, using emitted Verilog for its native logic and direct HDL instances. A generated controller receives drive/advance/stop commands over pipes. Drives commit at integer picoseconds and the controller samples 1 fs later. Manual drives advance 1 ps; Step uses the next scheduled stimulus timestamp. The user can pause at observation boundaries.
 - Verification: tests/test_hdl_live.py checks process affinity, counter/state retention, enable, reset, atomic drive groups, scheduled clock agreement, clean context exit and cleanup after an unexpected HDL finish. The GUI regression checks real Icarus through canvas toggles and Stop. Existing HDL batch tests remain in place.
-- Scope: The controller uses one Icarus scheduler. It does not stream every internal HDL event, synchronize two independent solvers, or mix analog/SPICE into the live graph. Batch timing still provides full VCD traces.
+- Scope: The controller uses one Icarus scheduler. It exposes digital VCD transitions through each completed command, including intermediate times and HDL internals. Scope is limited to dumpable digital signals and Icarus's VCD observations. It does not expose simulator regions, real-valued signals, independent solver synchronization, or analog/SPICE co-simulation.
+
+## Live trace checkpoint
+
+The persistent Icarus process itself produces the trace. A flush precedes each
+successful state frame, and the engine reads only newly appended bytes. The
+API reports integer femtoseconds. The desktop draws all observed signals on a
+shared picosecond axis using the trace timestamps rather than the polling time.
+No batch replay is used for live capture.
+
+The acceptance fixture drives a pulse at 1 ps and reads again at 10 ps.
+Both snapshots are low, but U1.delayed rises at 3.375 ps and falls at 5.625 ps.
+The observed output agrees with batch at both edges. The GUI test inspects
+those timestamps in the open waveform view. The initial architecture handoff
+remains incomplete and does not establish global scope coverage.

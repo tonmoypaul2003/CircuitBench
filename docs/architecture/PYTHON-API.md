@@ -74,3 +74,27 @@ manual drive; a native session settles at its current time. With Icarus,
 step_event advances to the next scheduled stimulus timestamp, and values
 contains the latest settled snapshot. In both cases advance accepts an
 elapsed time. Call close explicitly when using a session outside a with block.
+
+
+### Read live digital transitions
+
+DigitalSession.trace_since(cursor=0) returns the next cursor and an immutable
+sequence of transitions. Keep the returned cursor to avoid reading earlier
+events again. Every transition carries time_fs as an integer and includes
+its signal name and four-state value. Canvas nets use schematic names.
+Digital internals use instance-qualified names, such as U1.delayed.
+
+```python
+with DigitalSession(project, duration="100ns") as session:
+    cursor, initial = session.trace_since()
+    session.set_input("DL1", 1)
+    session.advance("20ns")
+    cursor, updates = session.trace_since(cursor)
+    for event in updates:
+        print(event.time_fs, event.signal, event.value)
+```
+
+Check session.capabilities.live_trace before calling this method. The live
+Icarus backend exposes transitions from time zero through the latest completed
+command. It observes digital Icarus VCD signals. Real values, event declarations,
+and simulator scheduling phases are outside this API.
