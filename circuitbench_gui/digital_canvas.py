@@ -397,7 +397,9 @@ def waveforms(editor):
         return
     page = getattr(editor,"digital_waveform_page",None)
     if page is None or editor.plot_pages.indexOf(page)<0:
-        from PyQt6.QtWidgets import QHBoxLayout,QPushButton,QWidget
+        from PyQt6.QtCore import Qt
+        from PyQt6.QtWidgets import QComboBox,QHBoxLayout,QLabel,QPushButton,QSlider,QWidget
+        from .digital_lanes import SignalLaneView
         page = QWidget()
         page.title = "Digital waveforms"
         page.revision = editor.project.dump(include_label_styles=False)
@@ -410,12 +412,38 @@ def waveforms(editor):
         analyze = QPushButton("Open plot tools")
         analyze.setToolTip("Use the standard plot tools on numerical logic levels and buses. X and Z appear as gaps.")
         analyze.clicked.connect(lambda: open_numeric_plot(editor))
+        page.radix = QComboBox()
+        page.radix.setAccessibleName("Bus radix")
+        for label,base in RADIX_NAMES.items():
+            page.radix.addItem(label,base)
+        page.radix.setCurrentText("Hexadecimal")
+        page.radix.currentIndexChanged.connect(lambda _: update_waveforms(editor))
+        toolbar.addWidget(page.radix)
+        page.zoom = 1
+        page.position = QSlider(Qt.Orientation.Horizontal)
+        page.position.setAccessibleName("Pan digital time axis")
+        page.position.setRange(0,1000)
+        page.position.setEnabled(False)
+        page.position.valueChanged.connect(lambda _: update_waveforms(editor))
+
+        def zoom(factor):
+            page.zoom = min(256,max(1,page.zoom*factor)) if factor else 1
+            page.position.setEnabled(page.zoom>1)
+            update_waveforms(editor)
+
+        for name,factor in (("Fit",0),("Zoom −",.5),("Zoom +",2)):
+            button = QPushButton(name)
+            button.clicked.connect(lambda _, multiplier=factor: zoom(multiplier))
+            toolbar.addWidget(button)
         toolbar.addWidget(analyze)
         layout.addLayout(toolbar)
-        view = QGraphicsView(editor.digital_waveform_scene)
-        from PyQt6.QtCore import Qt
-        view.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
-        layout.addWidget(view)
+        page.lane_view = SignalLaneView(editor.digital_waveform_scene,editor,lambda: update_waveforms(editor))
+        layout.addWidget(page.lane_view,1)
+        footer = QHBoxLayout()
+        page.readout = QLabel()
+        footer.addWidget(page.readout,1)
+        footer.addWidget(page.position,1)
+        layout.addLayout(footer)
         editor.digital_waveform_page = page
         editor.plot_pages.addTab(page,page.title)
 
@@ -462,44 +490,16 @@ def open_numeric_plot(editor):
 
 
 def update_waveforms(editor):
-    scene = getattr(editor,"digital_waveform_scene",None)
-    if scene is None:
+    page = getattr(editor,"digital_waveform_page",None)
+    if page is None or editor.plot_pages.indexOf(page)<0:
         return
-    from PyQt6.QtGui import QColor
-    scene.clear()
-    duration = max(1,editor.digital_shown_until)
-    left,width = 240,720
-    axis_pen = QPen(QColor("#8292a8"),1)
-    for tick in range(7):
-        at = duration*tick/6
-        x = left+width*tick/6
-        scene.addLine(x,22,x,27,axis_pen)
-        scene.addText(f"{at:,.3f}".rstrip("0").rstrip(".")+" ps").setPos(x-12,0)
-    scene.addLine(left,22,left+width,22,axis_pen)
-    colors = {"1":"#14805e","0":"#64748b","x":"#c34538","z":"#8158b8"}
-    query = editor.digital_waveform_filter.text().strip().casefold()
-    visible = ((name,events) for name,events in editor.digital_traces.items()
-               if query in name.casefold())
-    for row,(name,events) in enumerate(visible):
-        y = row*48+34
-        label = scene.addText(name)
-        label.setPos(0,y)
-        label.setToolTip(name)
-        cursor = None
-        for at,value in [*events, (duration,None)]:
-            x = left+width*at/duration
-            height = y + (4 if value=="1" else 29 if value=="0" else 15)
-            if cursor:
-                last_x,last_height,color,last_value,last_time = cursor
-                segment = scene.addLine(last_x,last_height,x,last_height,QPen(QColor(color),2))
-                segment.setToolTip(f"{name} = {last_value} from {last_time} ps")
-                if value is not None and height!=last_height:
-                    edge = scene.addLine(x,last_height,x,height,QPen(QColor(color)))
-                    edge.setToolTip(f"{name} → {value} at {at} ps")
-                if last_value is not None and x-last_x>22:
-                    label = scene.addText(last_value.upper())
-                    label.setPos(last_x+2,y+23 if last_value=="1" else y+5)
-            cursor = (x,height,colors.get(value,"#3d629f"),value,at)
+    from .digital_lanes import time_text
+    cursor = page.lane_view.draw(getattr(editor,"digital_traces",{}),
+                                 editor.digital_waveform_filter.text().strip().casefold(),
+                                 editor.digital_shown_until,radix=page.radix.currentData(),
+                                 zoom=page.zoom,position=page.position.value())
+    page.readout.setText(f"Cursor {time_text(cursor)}" if cursor is not None
+                         else "Click a lane to inspect values · Right-click to clear")
 
 
 def present_state(editor, revision, values, at):

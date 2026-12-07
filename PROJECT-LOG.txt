@@ -1502,3 +1502,12 @@ entries for substantive historical mistakes.
   d36f965 and package smoke including bundled Icarus and document tabs passed.
   Root and versioned executable hashes match.
   Delivery: local source commit and binaries. No push or publication.
+
+2026-12-07 (Asia/Dhaka) | Desktop v0.8 beta
+  Redesigned digital waveform lanes with aligned time and event rulers,
+  expandable buses, radix selection, and a shared cursor. Matches the
+  Simulation window themes and leaves project formats unchanged.
+  Verification: 154 source tests passed across default and Icarus runs.
+  Light and dark views checked. Clean Windows build and packaged smoke
+  passed, with identical root and versioned executable hashes.
+  Delivery: local Windows binaries and source checkpoint.

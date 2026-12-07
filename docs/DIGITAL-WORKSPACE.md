@@ -14,7 +14,7 @@ The categorized library follows the [Qucs-S digital simulation workflow](https:/
 
 ## Digital readings and simulation plots
 
-Digital waveforms open in the existing **CircuitBench Simulation** window. The state view labels each interval with 0, 1, X, Z or its bus value. Filter the signal list, then choose **Open plot tools** for the standard subplot, cursor, axis, expression and export controls. In the numerical plot, X and Z are gaps. Use the state view for exact wide-bus values.
+Digital waveforms open in the existing **CircuitBench Simulation** window. The state view labels each interval with 0, 1, X, Z or its bus value. Filter the signal list, then choose **Open plot tools** for the standard subplot, cursor, axis, expression and export controls. In the numerical plot, X and Z are gaps. Use the state view for exact wide-bus values. In the state view, use the shared **Time** ruler for physical time and **Events** for transition indices. Click a bus label to expand or collapse its bits. The base selector changes bus labels and the value column. Click the graph to inspect all visible values at one time, or right-click to clear the cursor. Fit resets the time range. Zoom and the pan slider let you inspect denser intervals.
 
 Open **Digital properties** in the Inspector to change symbol size or the input base. Symbol size changes leave the electrical pins on their existing grid points. **Show schematic readings** controls value labels. A **Seven-segment display** observes a four-bit bus and shows hexadecimal 0–F.
 

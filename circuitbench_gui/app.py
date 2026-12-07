@@ -732,6 +732,7 @@ class Editor(QMainWindow):
         QApplication.instance().setProperty("circuitbenchDark", self.dark_theme)
         accent = self.theme_settings.value("accent_color","",type=str)
         apply_desktop_theme(self,self.dark_theme,accent)
+        digital_canvas.update_waveforms(self)
         if self.selected is not None:
             self.inspector_symbol.setPixmap(self.canvas.symbol_thumbnail(self.selected))
         self.canvas.update()

@@ -21,6 +21,29 @@ except ModuleNotFoundError as error:
 
 @unittest.skipUnless(QApplication, "Install PyQt6 to run GUI tests")
 class GuiTests(unittest.TestCase):
+    def test_digital_waveform_lanes_expand_buses_and_inspect_values(self):
+        from circuitbench_gui import digital_canvas
+
+        editor = self.window
+        editor.digital_traces = {"clock":[(0,"0"),(5000,"1")],
+                                 "data":[(0,"1010"),(5000,"0011")]}
+        editor.digital_shown_until = 10000
+        digital_canvas.waveforms(editor)
+        page = editor.digital_waveform_page
+        view = page.lane_view
+        QTest.qWait(20)
+        labels = lambda: {item.text() for item in editor.digital_waveform_scene.items() if hasattr(item,"text")}
+        self.assertTrue({"A","3","Time","Events"} <= labels())
+        bus = view.mapFromScene(QPointF(20,view.header+view.pitch*1.5))
+        QTest.mouseClick(view.viewport(),Qt.MouseButton.LeftButton,pos=bus)
+        self.assertTrue({"data[3]","data[0]"} <= labels())
+        sample = view.mapFromScene(QPointF(view.gutter+view.chart_width*.25,view.header+10))
+        QTest.mouseClick(view.viewport(),Qt.MouseButton.LeftButton,pos=sample)
+        self.assertIn("Cursor",page.readout.text())
+        page.radix.setCurrentText("Decimal")
+        self.assertIn("10",labels())
+        editor.plot_window.close()
+
     def test_digital_waveform_uses_simulation_window_and_plot_tools(self):
         from circuitbench_gui import digital_canvas
         from circuitbench_gui.plotting import PlotReportPage
