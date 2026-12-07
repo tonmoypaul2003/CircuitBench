@@ -259,7 +259,11 @@ class Canvas(QWidget):
                 painter.scale(1/self.cell,1/self.cell)
                 painter.setPen(self.ink("#0f766e"))
                 seen = set()
-                for (x,y),net in connectivity(project).items():
+                nodes = connectivity(project)
+                if any(part.kind == "DL" for part in project.parts):
+                    from circuitbench.digital_schematic import digital_net_names
+                    nodes = digital_net_names(project, nodes)
+                for (x,y),net in nodes.items():
                     if net not in seen:
                         painter.drawText(QPointF(x*self.cell+4,y*self.cell-5),net)
                         seen.add(net)

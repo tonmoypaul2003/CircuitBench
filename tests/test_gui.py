@@ -76,7 +76,9 @@ class GuiTests(unittest.TestCase):
         QTest.mouseClick(view.viewport(),Qt.MouseButton.LeftButton,pos=bus)
         self.assertTrue({"data[3]","data[0]"} <= labels())
         sample = view.mapFromScene(QPointF(view.gutter+view.chart_width*.25,view.header+10))
+        cursor_item = view.cursor_line
         QTest.mouseClick(view.viewport(),Qt.MouseButton.LeftButton,pos=sample)
+        self.assertIs(view.cursor_line, cursor_item)
         self.assertIn("Cursor",page.readout.text())
         page.radix.setCurrentText("Decimal")
         self.assertIn("10",labels())
@@ -121,6 +123,32 @@ class GuiTests(unittest.TestCase):
         self.assertEqual(result["expected"][-1],["7ns","y","4",16])
         self.assertEqual(saved["expected"][-1],["7ns","y","5",16])
 
+    def test_import_verilog_from_canvas_testbench_dialog(self):
+        from PyQt6.QtWidgets import QDialog, QDialogButtonBox, QPushButton, QTabWidget
+        from unittest.mock import patch
+        from circuitbench_gui.digital_testbench import configure
+        from tests.test_digital_testbench import inverter_bench
+
+        source = "module my_bench; initial $finish; endmodule"
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "bench.sv"
+            path.write_text(source, encoding="utf-8")
+
+            def edit(dialog):
+                tabs = dialog.findChild(QTabWidget)
+                tabs.setCurrentIndex(2)
+                chooser = next(button for button in dialog.findChildren(QPushButton)
+                               if button.text() == "Import Verilog…")
+                chooser.click()
+                dialog.findChild(QDialogButtonBox).button(QDialogButtonBox.StandardButton.Save).click()
+                return dialog.result()
+
+            with patch.object(QDialog, "exec", edit), patch(
+                    "circuitbench_gui.digital_testbench.QFileDialog.getOpenFileName",
+                    return_value=(str(path), "")):
+                result = configure(self.window, inverter_bench(), "20ns", {})
+        self.assertEqual(result, {"verilog_source": source, "verilog_top": "my_bench"})
+
     def test_main_canvas_testbench_result_opens_its_captured_waveforms(self):
         from PyQt6.QtWidgets import QDialog, QPushButton, QTableWidget
         from unittest.mock import patch
@@ -137,7 +165,7 @@ class GuiTests(unittest.TestCase):
             backend.setCurrentIndex(backend.findData("digital"))
             mode.setCurrentIndex(mode.findData("testbench"))
             self.assertTrue(next(button for button in dialog.findChildren(QPushButton)
-                                 if button.text()=="Edit timed testbench…").isEnabled())
+                                 if button.text()=="Edit testbench…").isEnabled())
             return QDialog.DialogCode.Accepted
 
         with patch.object(QDialog,"exec",choose_testbench):

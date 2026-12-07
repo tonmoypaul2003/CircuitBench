@@ -473,3 +473,43 @@ def _run_design(design, *, duration="100ns", iverilog=None, vvp=None, timeout=20
         result.vcd = {name: result.vcd.get(f"cb_schematic.{signal}", [])
                       for name,signal in names.items()}
     return result
+
+
+def run_schematic_testbench(design, source, top, *, duration):
+    """Compile an authored bench against a generated schematic DUT."""
+    duration = time_ps(duration)
+    with TemporaryDirectory(prefix="cb-schematic-bench-") as directory:
+        workspace = Path(directory)
+        design = materialize_design(design, workspace)
+        names = {name: f"cb_net{i}" for i, name in enumerate(design.nets)}
+        ports = [
+            f"{'input' if name in design.inputs else 'output'} wire [{width-1}:0] \\{name} "
+            for name, width in design.nets.items() if name != "0"
+        ]
+        lines = ["`timescale 1ps/1ps", "module cb_schematic(" + ", ".join(ports) + ");"]
+        for name, width in design.nets.items():
+            signal = names[name]
+            lines.append(f"wire [{width-1}:0] {signal};")
+            if name == "0":
+                lines.append(f"assign {signal} = {width}'b0;")
+            elif name in design.inputs:
+                lines.append(f"assign {signal} = \\{name} ;")
+            else:
+                lines.append(f"assign \\{name} = {signal};")
+        for index, gate in enumerate(design.gates):
+            lines.extend(_emit_gate(gate, names, design.nets, index))
+        sources = emit_instances(design, names, lines)
+        lines.extend(('initial begin $dumpfile("waves.vcd"); $dumpvars; end',
+                      f'initial #{duration+1} $fatal(1, "Testbench exceeded the configured duration");',
+                      "endmodule"))
+        dut = workspace / "schematic.v"
+        dut.write_text("\n".join(lines) + "\n", encoding="ascii")
+        bench = workspace / "testbench.sv"
+        bench.write_text(source, encoding="utf-8")
+        result = run([dut, *sources], top, testbench=bench)
+    traces = {}
+    for name, signal in names.items():
+        matches = [events for path, events in result.vcd.items() if path.endswith("." + signal)]
+        if len(matches) == 1:
+            traces[name] = matches[0]
+    return result, traces

@@ -161,3 +161,44 @@ def arrange_parts(project, indices, mode):
             part = draft.parts[index]
             transform_part(draft, part, x, y, part.rotation)
     return draft
+
+
+def rename_net(project, point, name):
+    """Rename an existing net using the project's electrical label representation."""
+    import re
+    from .digital_schematic import digital_net_names
+    from .model import Part, connectivity, marker_node, normalized_label
+
+    name = normalized_label(name.strip())
+    if not re.fullmatch(r"[a-z_][a-z0-9_+-]*", name, re.ASCII):
+        raise ValueError("Use a letter or underscore followed by letters, digits, _, + or -.")
+    nodes = connectivity(project)
+    net = marker_node(point, project, nodes)
+    if net == "0":
+        raise ValueError("Ground must keep its name.")
+    digital = digital_net_names(project, nodes)
+    aliases = {net, marker_node(point, project, digital)}
+    if any(value == name and nodes[pin] != net for pin, value in digital.items()) or (
+            name in nodes.values() and name != net):
+        raise ValueError(f"{name!r} already names a different net.")
+    labels = [part for part in project.parts if part.kind == "N" and nodes[part.pins()[0]] == net]
+    if labels:
+        for part in labels:
+            part.value = name
+    else:
+        used = {part.ref.casefold() for part in project.parts}
+        index = 1
+        while f"n{index}" in used:
+            index += 1
+        project.parts.append(Part(f"N{index}", "N", *point, name))
+    if project.subcircuit_design:
+        for port in project.subcircuit_design["ports"]:
+            if port["net"] == net:
+                port["net"] = name
+    bench = project.analysis_plan.get("digital", {}).get("testbench", {})
+    for key in ("stimuli", "expected"):
+        if key in bench:
+            bench[key] = [[at, name if signal in aliases else signal, value, *base]
+                          for at, signal, value, *base in bench[key]]
+    if net in project.node_display_names:
+        project.node_display_names[name] = project.node_display_names.pop(net)

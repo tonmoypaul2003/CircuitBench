@@ -43,6 +43,8 @@ class SignalLaneView(QGraphicsView):
         self.refresh = refresh
         self.expanded = set()
         self.cursor = None
+        self.cursor_line = None
+        self.cursor_changed = lambda _: None
         self.visible_names = []
         self.range = (0,1)
         self.chart_width = 700
@@ -70,17 +72,35 @@ class SignalLaneView(QGraphicsView):
             elif self.gutter<=point.x()<=self.gutter+self.chart_width:
                 start,stop = self.range
                 self.cursor = start+(point.x()-self.gutter)/self.chart_width*(stop-start)
-                self.refresh()
+                self.update_cursor()
                 return
         elif event.button()==Qt.MouseButton.RightButton and self.cursor is not None:
             self.cursor = None
-            self.refresh()
+            self.update_cursor()
             return
         super().mousePressEvent(event)
+
+    def update_cursor(self):
+        start, stop = self.range
+        cursor = self.cursor if self.cursor is not None and start <= self.cursor <= stop else None
+        if self.cursor_line is not None:
+            self.cursor_line.setVisible(cursor is not None)
+            if cursor is not None:
+                self.cursor_line.setX(self.gutter + (cursor-start)*self.chart_width/(stop-start))
+            selection = stop if cursor is None else cursor
+            for events, item in self.value_items:
+                sample = bisect_right(events, selection, key=lambda event: event[0])-1
+                state = format_bits(events[sample][1], self.radix).upper() if sample >= 0 else "—"
+                item.setText(self.metrics.elidedText(state, Qt.TextElideMode.ElideRight, 52))
+                item.setToolTip(state)
+        self.cursor_changed(cursor)
+        return cursor
 
     def draw(self, traces, query, duration, *, radix, zoom, position):
         scene = self.scene()
         scene.clear()
+        self.value_items = []
+        self.radix = radix
         palette = desktop_colors(bool(QApplication.instance().property("circuitbenchDark")))
         ink,muted = QColor(palette["ink"]),QColor(palette["mute"])
         grid = QColor(palette["line"])
@@ -103,6 +123,7 @@ class SignalLaneView(QGraphicsView):
         scene.setSceneRect(0,0,right+8,bottom+12)
         font = QFont(QApplication.font())
         font.setPointSize(9)
+        self.metrics = QFontMetrics(font)
 
         def label(text,x,y,color=ink,tip=None):
             item = scene.addSimpleText(text,font)
@@ -144,7 +165,6 @@ class SignalLaneView(QGraphicsView):
                 scene.addLine(x,43,x,header,grid_pen)
                 last = x
 
-        cursor = self.cursor if self.cursor is not None and start<=self.cursor<=stop else None
         for row,(name,events,bits,parent) in enumerate(lanes):
             y = header+row*height
             prefix = "▾ " if bits>1 and name in self.expanded else "▸ " if bits>1 else ""
@@ -157,10 +177,7 @@ class SignalLaneView(QGraphicsView):
             if not events:
                 label("—",157,y+7,muted)
                 continue
-            selection = stop if cursor is None else cursor
-            sample = bisect_right(events,selection,key=lambda event:event[0])-1
-            state = format_bits(events[sample][1],radix).upper() if sample>=0 else "—"
-            label(QFontMetrics(font).elidedText(state,Qt.TextElideMode.ElideRight,52),157,y+7,muted,state)
+            self.value_items.append((events, label("—",157,y+7,muted)))
             color = QColor(palette[Waveform.trace_palette[row%len(Waveform.trace_palette)]])
             i = max(0,bisect_right(events,start,key=lambda event:event[0])-1)
             end = bisect_right(events,stop,key=lambda event:event[0])
@@ -203,8 +220,6 @@ class SignalLaneView(QGraphicsView):
                         label(value.upper(),x+4,y+1,muted,tip)
         if not lanes:
             label("No matching signals",left+16,header+8,muted)
-        if cursor is not None:
-            x = xpos(cursor)
-            line = scene.addLine(x,0,x,bottom,QPen(QColor(palette["highlight"]),1.5))
-            line.setZValue(2)
-        return cursor
+        self.cursor_line = scene.addLine(0,0,0,bottom,QPen(QColor(palette["highlight"]),1.5))
+        self.cursor_line.setZValue(2)
+        return self.update_cursor()

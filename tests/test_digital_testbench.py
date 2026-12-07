@@ -73,3 +73,47 @@ class DigitalTestbenchTests(unittest.TestCase):
                                expected=[(4,"output",0)])
         self.assertFalse(failed.passed)
         self.assertEqual(failed.checks[0].observed,"1")
+
+    @unittest.skipUnless(have_icarus(), "Icarus Verilog missing")
+    def test_imported_verilog_drives_the_canvas_and_reports_assertions(self):
+        project = inverter_bench()
+        code = """`timescale 1ns/1ps
+module bench;
+reg [3:0] data;
+wire [3:0] result;
+cb_schematic dut(.a(data), .y(result));
+initial begin
+    data = 4'ha;
+    #3;
+    if (result !== 4'h5) $fatal(1, "wrong output");
+    $finish;
+end
+endmodule
+"""
+        config = project.analysis_plan["digital"]
+        config["testbench"] = {"verilog_source": code, "verilog_top": "bench"}
+        report = run_testbench(Project.load(project.dump()))
+        self.assertTrue(report.passed, report.log)
+        self.assertEqual(report.traces["y"][-1], (2000, "0101"))
+        config["testbench"]["verilog_source"] = code.replace("4'h5", "4'h4")
+        failed = run_testbench(project)
+        self.assertFalse(failed.passed)
+        self.assertIn("wrong output", failed.log)
+
+    def test_default_pin_names_and_electrical_rename(self):
+        from circuitbench.commands import rename_net
+        from circuitbench.digital_schematic import digital_net_names
+        from circuitbench.model import connectivity
+
+        project = Project()
+        left = block(project, "DFF", 0, 0)
+        right = block(project, "DFF", 10, 0)
+        nodes = digital_net_names(project)
+        self.assertEqual([nodes[part.pins()[0]] for part in (left, right)], ["d1", "d2"])
+        self.assertEqual([nodes[part.pins()[1]] for part in (left, right)], ["clk1", "clk2"])
+        with self.assertRaisesRegex(ValueError, "different net"):
+            rename_net(project, left.pins()[0], "d2")
+        rename_net(project, left.pins()[0], "data")
+        project = Project.load(project.dump())
+        self.assertEqual(connectivity(project)[project.parts[0].pins()[0]], "data")
+        self.assertEqual(digital_net_names(project)[project.parts[1].pins()[0]], "d2")

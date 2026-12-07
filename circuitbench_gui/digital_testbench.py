@@ -3,11 +3,11 @@
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (
     QComboBox, QDialog, QDialogButtonBox, QHBoxLayout, QHeaderView, QLabel, QPushButton,
-    QTabWidget, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget,
+    QFileDialog, QLineEdit, QPlainTextEdit, QTabWidget, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget,
 )
 
 from circuitbench.digital_schematic import compile_design
-from circuitbench.digital_testbench import prepare
+from circuitbench.digital_testbench import prepare_saved
 
 
 class VectorTable(QWidget):
@@ -87,6 +87,30 @@ def configure(parent, project, duration, saved):
     expected = VectorTable("Expected",design.nets,saved.get("expected",[]))
     tabs.addTab(stimulus,"Timed stimuli")
     tabs.addTab(expected,"Expected outputs")
+    verilog = QWidget()
+    code_layout = QVBoxLayout(verilog)
+    interface = QLabel("Instantiate cb_schematic. Drive its inputs, then use $fatal for a failing assertion or $finish to complete.")
+    interface.setWordWrap(True)
+    code_layout.addWidget(interface)
+    code_layout.addWidget(QLabel("Inputs: " + ", ".join(
+        f"{name} [{design.nets[name]} bit]" for name in design.inputs if name != "0")))
+    code_layout.addWidget(QLabel("Outputs: " + ", ".join(
+        f"{name} [{width} bit]" for name, width in design.nets.items() if name not in design.inputs)))
+    code_row = QHBoxLayout()
+    top = QLineEdit(saved.get("verilog_top", ""))
+    top.setPlaceholderText("Testbench top module")
+    top.setAccessibleName("Testbench top module")
+    source = QPlainTextEdit(saved.get("verilog_source", ""))
+    source.setPlaceholderText("Import a .v or .sv file, or paste the testbench source.")
+    source.setAccessibleName("Verilog testbench source")
+    import_button = QPushButton("Import Verilog…")
+    code_row.addWidget(top, 1)
+    code_row.addWidget(import_button)
+    code_layout.addLayout(code_row)
+    code_layout.addWidget(source)
+    tabs.addTab(verilog, "Verilog testbench")
+    if "verilog_source" in saved:
+        tabs.setCurrentWidget(verilog)
     layout.addWidget(tabs)
     message = QLabel()
     message.setWordWrap(True)
@@ -95,11 +119,38 @@ def configure(parent, project, duration, saved):
     layout.addWidget(buttons)
     result = None
 
+    def import_verilog():
+        from pathlib import Path
+        from circuitbench.hdl import modules
+
+        filename, _ = QFileDialog.getOpenFileName(dialog, "Import Verilog testbench", "",
+                                                 "Verilog (*.v *.sv);;All files (*)")
+        if not filename:
+            return
+        try:
+            path = Path(filename)
+            if path.stat().st_size > 1_000_000:
+                raise ValueError("Import a Verilog testbench up to 1 MB.")
+            content = path.read_text(encoding="utf-8-sig")
+            candidates = modules(path)
+        except (OSError, ValueError) as error:
+            message.setText(str(error))
+            return
+        source.setPlainText(content)
+        if len(candidates) == 1:
+            top.setText(candidates[0])
+        message.clear()
+
+    import_button.clicked.connect(import_verilog)
+
     def save():
         nonlocal result
-        draft = dict(stimuli=stimulus.rows(),expected=expected.rows())
+        if tabs.currentWidget() is verilog:
+            draft = dict(verilog_source=source.toPlainText(), verilog_top=top.text().strip())
+        else:
+            draft = dict(stimuli=stimulus.rows(), expected=expected.rows())
         try:
-            prepare(project,duration=duration,**draft)
+            prepare_saved(project, duration=duration, saved=draft)
         except (ValueError,OSError) as error:
             message.setText(str(error))
             return
@@ -116,7 +167,8 @@ def publish(editor, report, show_waveforms):
     """Show all assertions and allow inspection of the exact run's traces."""
     editor.show_output_tab("Results")
     passed = sum(check.passed for check in report.checks)
-    summary = f"Digital testbench · {'PASS' if report.passed else 'FAIL'} · {passed}/{len(report.checks)} checks · {report.backend}"
+    detail = f"{passed}/{len(report.checks)} checks" if report.checks else f"exit status {report.exit_status}"
+    summary = f"Digital testbench · {'PASS' if report.passed else 'FAIL'} · {detail} · {report.backend}"
     editor.results_log.appendPlainText(summary)
     editor.results_log.appendPlainText("\n".join(
         f"{check.time_ps} ps  {check.signal}  expected {check.expected}  observed {check.observed}  "
@@ -138,11 +190,17 @@ def publish(editor, report, show_waveforms):
         for col,value in enumerate((check.time_ps,check.signal,check.expected,check.observed,
                                     "PASS" if check.passed else "FAIL")):
             table.setItem(index,col,QTableWidgetItem(str(value)))
-    layout.addWidget(table)
+    if report.checks:
+        layout.addWidget(table)
+    else:
+        output = QPlainTextEdit(report.log)
+        output.setReadOnly(True)
+        layout.addWidget(output)
     row = QHBoxLayout()
     layout.addLayout(row)
     waveform = QPushButton("Open waveforms")
     waveform.clicked.connect(show_waveforms)
+    waveform.setEnabled(bool(report.traces))
     row.addWidget(waveform)
     row.addStretch()
     close = QPushButton("Close")

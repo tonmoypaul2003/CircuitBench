@@ -51,12 +51,52 @@ def pinout(kind, options):
     return [*labels,"Q"], [] if kind in SHAPED else ["Left"]*len(labels)+["Right"]
 
 
+def digital_net_names(project, nodes=None):
+    """Name unlabeled nets by their most informative digital pin."""
+    from collections import Counter
+    import re
+
+    nodes = connectivity(project) if nodes is None else nodes
+    explicit = {nodes[part.pins()[0]] for part in project.parts if part.kind in "GN"}
+    if project.subcircuit_design:
+        explicit.update(port["net"] for port in project.subcircuit_design["ports"])
+    candidates = {}
+    for part in project.parts:
+        if part.kind != "DL":
+            continue
+        for point, pin in zip(part.pins(), part.port_names):
+            name = "clk" if part.value == "CLOCK" else pin.lower()
+            if not re.fullmatch(r"[a-z_][a-z0-9_]*", name, re.ASCII):
+                continue
+            priority = 2 if name == "clk" else 0 if name in ("in", "out") else 1
+            net = nodes[point]
+            if net not in candidates or priority > candidates[net][0]:
+                candidates[net] = priority, name
+    counts = Counter(name for _, name in candidates.values())
+    indices = Counter()
+    used = set(nodes.values())
+    renamed = {}
+    ordered_nets = dict.fromkeys(nodes[point] for point in sorted(nodes))
+    for net in (name for name in ordered_nets if name in candidates):
+        _, base = candidates[net]
+        indices[base] += 1
+        if net in explicit:
+            continue
+        name = f"{base}{indices[base]}" if counts[base] > 1 else base
+        while name in used:
+            indices[base] += 1
+            name = f"{base}{indices[base]}"
+        renamed[net] = name
+        used.add(name)
+    return {point: renamed.get(net, net) for point, net in nodes.items()}
+
+
 def compile_design(project, *, duration="100ns", _ports=(), _depth=0):
     from .hierarchy import Port, child_project
     if _depth>8:
         raise ValueError("Subcircuits can be nested up to eight levels.")
     design = digital.Design("Schematic")
-    nodes = connectivity(project)
+    nodes = digital_net_names(project)
     parts = [part for part in project.parts if part.kind=="DL"]
     instances = [part for part in project.parts if part.kind=="X" and
                  "source" in project.subcircuits[part.value]]

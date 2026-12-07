@@ -112,3 +112,45 @@ hold Ctrl to resize around the center. Press Esc to cancel a drag. CircuitBench
 reroutes attached wires when possible and rejects a resize that would change
 the circuit's connectivity. Undo and redo include both the new dimensions and
 the wire changes. Each block saves its own dimensions with the project.
+
+### Name nets on the canvas
+
+Right-click a wire, junction, or pin and choose **Rename net** to set its electrical
+name. Existing labels on that net update together. If you pick a name already in
+use on another net, CircuitBench keeps the two nets separate and asks for a
+different name. Unlabeled digital nets use pin names, with numbered variants
+such as `d1`, `d2`, `clk1`, and `clk2` when the same pin role occurs on
+multiple nets. Add an explicit name for signals you want to reference across
+schematic changes.
+
+### Run an imported Verilog testbench
+
+Go to **Analysis Setup → Digital Logic → Testbench → Edit testbench →
+Verilog testbench**. Import a self-contained `.v` or `.sv` file or paste its
+source. Enter the testbench module name and instantiate the generated
+`cb_schematic` DUT with the ports listed in the editor. The bench controls its
+inputs in place of canvas input sources. Use `$fatal` for a failed check and
+`$finish` to end the run within the configured duration.
+
+For a schematic with a four-bit input net `a` and its inverted four-bit output
+`y` delayed by 2 ns, use this bench:
+
+~~~verilog
+`timescale 1ns/1ps
+module inverter_bench;
+    reg [3:0] data;
+    wire [3:0] inverted;
+    cb_schematic dut(.a(data), .y(inverted));
+    initial begin
+        data = 4'hA;
+        #3;
+        if (inverted !== 4'h5) $fatal(1, "Unexpected inverter output");
+        $finish;
+    end
+endmodule
+~~~
+
+CircuitBench saves the bench source with the project and runs it through
+Icarus Verilog. Results show its exit status and simulator output. Open
+**Waveforms** to inspect the captured schematic nets. Timed vector tables
+remain available in the other two tabs.

@@ -38,7 +38,7 @@ def setup(editor):
     form.addRow("Digital mode",digital_mode)
     form.addRow("Digital duration",duration)
     saved_testbench = config.get("testbench",{})
-    testbench_button = QPushButton("Edit timed testbench…")
+    testbench_button = QPushButton("Edit testbench…")
     form.addRow("Testbench",testbench_button)
 
     def update_testbench_button():
@@ -141,9 +141,8 @@ def setup(editor):
             if saved_testbench:
                 draft.analysis_plan["digital"]["testbench"] = saved_testbench
             if digital_mode.currentData()=="testbench" and backend.currentData()!="analog":
-                from circuitbench.digital_testbench import prepare
-                prepare(draft,duration=duration.text().strip(), stimuli=saved_testbench.get("stimuli",[]),
-                        expected=saved_testbench.get("expected",[]))
+                from circuitbench.digital_testbench import prepare_saved
+                prepare_saved(draft, duration=duration.text().strip(), saved=saved_testbench)
             if sweep.isChecked() and not v:
                 raise ValueError("Enter explicit sweep values or a range with start, end and point count.")
             if sweep.isChecked() and len(v)>64:

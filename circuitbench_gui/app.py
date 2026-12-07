@@ -1622,6 +1622,7 @@ class Editor(QMainWindow):
             if simulated:
                 action("Reveal waveform trace", lambda: self.reveal_net_trace(net, show=True))
             if net != "0":
+                action("Rename net…", lambda: self.rename_schematic_net(point, net))
                 action("Edit node display name…", lambda: self.edit_net_display_name(net))
             if simulated:
                 action("Add voltage marker", lambda: self.add_marker(point, "V"))
@@ -1989,6 +1990,25 @@ class Editor(QMainWindow):
         net,pin = item.data(Qt.ItemDataRole.UserRole)
         if pin is None:
             self.edit_net_display_name(net)
+
+    def rename_schematic_net(self, point, net):
+        from circuitbench.commands import rename_net
+        from circuitbench.digital_schematic import digital_net_names
+
+        nodes = digital_net_names(self.project)
+        current = marker_node(point, self.project, nodes) if nodes else net
+        name, accepted = QInputDialog.getText(self, "Rename net", "Electrical net name", text=current)
+        if not accepted or not name.strip():
+            return
+        snapshot = self.project.dump()
+        try:
+            rename_net(self.project, point, name)
+        except ValueError as error:
+            self.error(str(error))
+            return
+        self.undo_stack.append(snapshot)
+        self.redo_stack.clear()
+        self.refresh()
 
     def edit_net_display_name(self, net):
         if net == "0":

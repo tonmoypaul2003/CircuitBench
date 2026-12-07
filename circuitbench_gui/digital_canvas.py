@@ -12,7 +12,7 @@ from PyQt6.QtWidgets import (
 
 from circuitbench import digital, hdl
 from circuitbench.digital_schematic import NAMES, SHAPED, run_schematic
-from circuitbench.model import Project, connectivity
+from circuitbench.model import Project
 from circuitbench.vcd import picoseconds
 
 
@@ -441,6 +441,10 @@ def waveforms(editor):
         layout.addWidget(page.lane_view,1)
         footer = QHBoxLayout()
         page.readout = QLabel()
+        from .digital_lanes import time_text
+        page.lane_view.cursor_changed = lambda cursor: page.readout.setText(
+            f"Cursor {time_text(cursor)}" if cursor is not None
+            else "Click a lane to inspect values · Right-click to clear")
         footer.addWidget(page.readout,1)
         footer.addWidget(page.position,1)
         layout.addLayout(footer)
@@ -493,18 +497,16 @@ def update_waveforms(editor):
     page = getattr(editor,"digital_waveform_page",None)
     if page is None or editor.plot_pages.indexOf(page)<0:
         return
-    from .digital_lanes import time_text
-    cursor = page.lane_view.draw(getattr(editor,"digital_traces",{}),
-                                 editor.digital_waveform_filter.text().strip().casefold(),
-                                 editor.digital_shown_until,radix=page.radix.currentData(),
-                                 zoom=page.zoom,position=page.position.value())
-    page.readout.setText(f"Cursor {time_text(cursor)}" if cursor is not None
-                         else "Click a lane to inspect values · Right-click to clear")
+    page.lane_view.draw(getattr(editor,"digital_traces",{}),
+                        editor.digital_waveform_filter.text().strip().casefold(),
+                        editor.digital_shown_until,radix=page.radix.currentData(),
+                        zoom=page.zoom,position=page.position.value())
 
 
 def present_state(editor, revision, values, at):
     editor.digital_revision = revision
-    editor.digital_nodes = connectivity(editor.project)
+    from circuitbench.digital_schematic import digital_net_names
+    editor.digital_nodes = digital_net_names(editor.project)
     editor.digital_values = values
     editor.canvas.update()
     editor.statusBar().showMessage(f"Digital simulation · {at:,} ps")

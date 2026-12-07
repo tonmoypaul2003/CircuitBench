@@ -1527,3 +1527,14 @@ entries for substantive historical mistakes.
 
 2026-12-07 (Asia/Dhaka) | Desktop v0.8 beta delivery
   SubCircuit resize source checkpoint a814405 pushed to GitHub main.
+
+2026-12-07 (Asia/Dhaka) | Desktop / CB-Engine v0.8 beta
+  Added canvas electrical net renaming and numbered pin-based digital net
+  defaults. Existing explicit labels take precedence and timed benches can
+  still resolve legacy automatic names. Cursor updates reuse the plot items.
+  Analysis Setup now imports a self-contained Verilog bench for the generated
+  schematic DUT and reports simulator status and captured waveforms.
+  Verification: all 158 tests passed with isolated settings and Icarus.
+  Canvas rename and undo checked; numerical matrix matched d36f965.
+  Windows package smoke passed and both local executable hashes match.
+  Delivery: local binaries and source prepared for GitHub.
