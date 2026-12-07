@@ -1488,3 +1488,17 @@ entries for substantive historical mistakes.
   analog matrix d36f965 and packaged Windows smoke passed. Root and versioned
   executable hashes match. Roadmap records next edge-triggered assertions.
   Delivery: local source commit and rebuilt binaries. No push or publication.
+
+2026-12-07 (Asia/Dhaka) | Desktop / CB-Engine v0.8 beta
+  Completed shared schematic and Verilog document tabs with a menu above the
+  strip, owner-aware Save/Run and unsaved-close prompts. Fixed empty SubCircuit
+  painting, Verilog import for non-ANSI and integer-parameter port declarations,
+  digital shape/readings controls and connected digital rotation routing. Added
+  the seven-segment bus display, optional reset default and a DFF example.
+  Digital waveforms share the Simulation window and can open the standard
+  plotting tools. Exact digital states remain available in the state view.
+  The local executable includes Icarus 13 and its licenses. No CWB migration.
+  Verification: 143 default tests, ten optional Icarus checks, analog matrix
+  d36f965 and package smoke including bundled Icarus and document tabs passed.
+  Root and versioned executable hashes match.
+  Delivery: local source commit and binaries. No push or publication.

@@ -15,7 +15,7 @@ GROUPS = {
     },
     "Digital · I/O": {
         "INPUT":"Logic toggle / bus input", "CLOCK":"Clock generator",
-        "STIMULUS":"Timed logic input", "PROBE":"Logic probe",
+        "STIMULUS":"Timed logic input", "PROBE":"Logic probe", "DISPLAY7":"Seven-segment display",
     },
     "Digital · Arithmetic and buses": {
         "MUX":"Multiplexer", "ADD":"Adder", "SUB":"Subtractor", "MUL":"Multiplier",
@@ -45,8 +45,8 @@ def pinout(kind, options):
     if kind == "HDL":
         pins = options["pins"]
         return [pin["name"] for pin in pins], [pin["side"] for pin in pins]
-    if kind in ("INPUT","CLOCK","STIMULUS","PROBE"):
-        return (["IN"],["Left"]) if kind=="PROBE" else (["OUT"],["Right"])
+    if kind in ("INPUT","CLOCK","STIMULUS","PROBE","DISPLAY7"):
+        return (["IN"],["Left"]) if kind in ("PROBE","DISPLAY7") else (["OUT"],["Right"])
     labels = ROLES.get(kind, tuple("AB"[:digital.GATES[kind]]))
     return [*labels,"Q"], [] if kind in SHAPED else ["Left"]*len(labels)+["Right"]
 
@@ -85,6 +85,8 @@ def compile_design(project, *, duration="100ns", _ports=(), _depth=0):
         elif kind in digital.IC_LIBRARY:
             for net in nets:
                 require(net,1)
+        elif kind == "DISPLAY7":
+            require(nets[0],4)
         elif kind == "PROBE":
             continue
         elif kind == "CLOCK":
@@ -122,6 +124,16 @@ def compile_design(project, *, duration="100ns", _ports=(), _depth=0):
             design.input(net,width,0)
         else:
             design.signal(net,width)
+    uses = {}
+    for part in project.parts:
+        for pin in part.pins():
+            net = nodes[pin]
+            uses[net] = uses.get(net,0)+1
+    for part in parts:
+        if part.value in ("DFF","TFF","JKFF","SRFF","COUNTER"):
+            reset = wires[part.ref][-2]
+            if uses[reset]==1 and not any(reset==nodes[wire[0]] for wire in project.wires):
+                design.inputs[reset] = "0"
     for part in parts:
         kind,options = part.value,part.digital
         nets = wires[part.ref]
@@ -151,7 +163,7 @@ def compile_design(project, *, duration="100ns", _ports=(), _depth=0):
             assigned = dict(zip(map(int,part.port_names),nets))
             for section in sections:
                 design.gate(gate,[assigned[number] for number in section[:-1]],assigned[section[-1]])
-        elif kind!="PROBE":
+        elif kind not in ("PROBE","DISPLAY7"):
             design.gate(kind,nets[:-1],nets[-1],widths[nets[-1]],
                         delay=options.get("delay","0ps"),offset=options.get("offset",0))
     for instance,nested,binding in children:

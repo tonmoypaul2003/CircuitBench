@@ -1,4 +1,4 @@
-param([string]$Python = "python")
+param([string]$Python = "python", [string]$IcarusRoot = $env:CB_ICARUS_ROOT)
 
 $ErrorActionPreference = 'Stop'
 $project = $PSScriptRoot
@@ -28,6 +28,20 @@ try {
         '--add-data', "$(Join-Path $project 'handwritten/web_canvas.html');handwritten",
         (Join-Path $project 'app.py')
     )
+    if (-not $IcarusRoot) {
+        $candidate = Join-Path $work 'icarus-runtime'
+        if (Test-Path -LiteralPath $candidate) { $IcarusRoot = $candidate }
+    }
+    if ($IcarusRoot) {
+        $IcarusRoot = (Resolve-Path -LiteralPath $IcarusRoot).Path
+        foreach ($expected in 'bin/iverilog.exe', 'bin/vvp.exe', 'lib/ivl/ivl.exe', 'lib/ivl/vvp.tgt') {
+            if (-not (Test-Path -LiteralPath (Join-Path $IcarusRoot $expected) -PathType Leaf)) {
+                throw "Icarus runtime is missing $expected."
+            }
+        }
+        $arguments = @($arguments[0..($arguments.Length-2)]) +
+            @('--add-data', "$IcarusRoot;runtime/iverilog", $arguments[-1])
+    }
     & $Python @arguments
     if ($LASTEXITCODE -ne 0) {
         throw "PyInstaller failed with exit code $LASTEXITCODE."

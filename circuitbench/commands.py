@@ -92,30 +92,51 @@ def remove_selection(project, *, parts=(), wires=(), junctions=(), markers=()):
 
 
 def transform_part(project, part, x, y, rotation):
-    """Move or rotate a part while preserving the partition of connected terminals."""
+    """Move or rotate a part, rerouting exclusive terminal leads first."""
     from .model import connectivity, on_wire
 
     original = part.x, part.y, part.rotation
-    wire_count = len(project.wires)
-    old_nodes = connectivity(project)
+    original_wires = list(project.wires)
     terminals = [item for item in project.parts if item.kind != "N"]
+    old_nodes = connectivity(project)
     before = [old_nodes[pin] for item in terminals for pin in item.pins()]
     previous = part.pins()
+    fixed = {pin for item in project.parts if item is not part for pin in item.pins()}
+    fixed.update(project.junctions)
+    fixed.update(tuple(point) for marker in project.markers if marker["kind"]!="I"
+                 for point in marker["points"])
+    endpoints = {point for wire in original_wires for point in wire}
     part.x, part.y, part.rotation = x, y, rotation
-    try:
-        for old, new in zip(previous, part.pins()):
-            if old != new and any(on_wire(old, wire) for wire in project.wires):
-                add_wire(project, old, new)
+    for reroute,vertical in ((True,False),(True,True),(False,False),(False,True)):
+        project.wires[:] = original_wires
+        removed,added = set(),[]
+        for old,new in zip(previous,part.pins()):
+            if old==new:
+                continue
+            incident = [(index,wire) for index,wire in enumerate(original_wires) if on_wire(old,wire)]
+            start = old
+            if not incident and old not in fixed:
+                continue
+            if reroute and len(incident)==1 and old not in fixed:
+                index,wire = incident[0]
+                if old in wire and index not in removed:
+                    far = wire[1] if old==wire[0] else wire[0]
+                    if not any(on_wire(anchor,wire) for anchor in
+                               (fixed|endpoints|set(previous))-{old,far}):
+                        start = far
+                        removed.add(index)
+            bend = (start[0],new[1]) if vertical else (new[0],start[1])
+            added.extend((a,b) for a,b in ((start,bend),(bend,new)) if a!=b)
+        project.wires[:] = [wire for index,wire in enumerate(original_wires) if index not in removed]+added
         new_nodes = connectivity(project)
         after = [new_nodes[pin] for item in terminals for pin in item.pins()]
-        pairs = set(zip(before, after))
-        if (len(pairs) != len(set(before)) or len(pairs) != len(set(after))
-                or any((a == "0") != (b == "0") for a, b in pairs)):
-            raise ValueError("This move would change electrical connectivity. Edit the wires first.")
-    except (KeyError, ValueError):
-        part.x, part.y, part.rotation = original
-        del project.wires[wire_count:]
-        raise
+        pairs = set(zip(before,after))
+        if (len(pairs)==len(set(before))==len(set(after))
+                and all((a=="0")== (b=="0") for a,b in pairs)):
+            return
+    part.x, part.y, part.rotation = original
+    project.wires[:] = original_wires
+    raise ValueError("This move would change electrical connectivity. Edit the wires first.")
 
 
 def arrange_parts(project, indices, mode):

@@ -119,6 +119,30 @@ def verify(application, window, report):
             if metadata["mode"] != "NOISE":
                 raise RuntimeError("Missing typed noise result metadata")
             result.update(design_variable_volts=7.5, noise_samples=len(noise.rows))
+        workspace = getattr(window,"workspace",None)
+        if workspace is not None:
+            first = workspace.tabs.currentWidget()
+            code = workspace.new_code()
+            if workspace.tabs.currentWidget() is not code or workspace.tabs.count()!=2:
+                raise RuntimeError("Packaged workspace could not open a code tab")
+            if not workspace.close_tab(workspace.tabs.indexOf(code)):
+                raise RuntimeError("Packaged workspace could not close the code tab")
+            if workspace.tabs.currentWidget() is not first:
+                raise RuntimeError("Packaged workspace did not restore the schematic tab")
+            result["workspace_tabs"] = True
+        if (payload / "iverilog" / "bin" / "iverilog.exe").is_file():
+            from circuitbench.hdl import compiler_tools, run
+            compiler,_ = compiler_tools()
+            if not Path(compiler).samefile(payload / "iverilog" / "bin" / "iverilog.exe"):
+                raise RuntimeError("Packaged Icarus discovery used a different compiler")
+            with tempfile.TemporaryDirectory() as temporary:
+                source = Path(temporary) / "probe.v"
+                source.write_text('module probe; initial begin $display("bundled Icarus"); $finish; end endmodule',
+                                  encoding="ascii")
+                check = run([source],"probe")
+                if check.returncode or "bundled Icarus" not in check.run_log:
+                    raise RuntimeError(check.compile_log+check.run_log)
+            result["bundled_icarus"] = True
         result["status"] = "passed"
     except Exception:
         result.update(status="failed", traceback=traceback.format_exc())

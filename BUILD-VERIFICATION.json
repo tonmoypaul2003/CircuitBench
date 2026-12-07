@@ -11,13 +11,13 @@
   "design_variable_volts": 7.5,
   "noise_samples": 201,
   "status": "passed",
-  "source_tests_passed": 143,
-  "source_test_batches": "134 default tests passed; nine optional Icarus tests passed in a targeted 18-test run.",
+  "source_tests_passed": 153,
+  "source_test_batches": "143 default tests passed; ten optional Icarus tests passed in a targeted 27-test run.",
   "digital_desktop_smoke": true,
   "alarm_clock_testbench": true,
   "numerical_baseline": "d36f965",
   "executable_path": "build/0.8.0-beta/CircuitBench.exe",
-  "executable_sha256": "384efbf7c73a67152b5f97227bc64b4c37c90579768761c84bb53017ad293730",
+  "executable_sha256": "9e4fb94d3b13016aa97bb8d7d64f7daa64cc0977c2f61f082faf98e7a93f7ed9",
   "main_canvas_digital_gui": true,
   "main_canvas_hdl": true,
   "editable_child_canvas": true,
@@ -34,5 +34,9 @@
   "live_hdl_waveform_gui": true,
   "digital_testbench_save_reopen": true,
   "digital_testbench_native_and_hdl": true,
-  "digital_testbench_result_waveform": true
+  "digital_testbench_result_waveform": true,
+  "workspace_tabs": true,
+  "bundled_icarus": true,
+  "digital_shared_simulation_window": true,
+  "empty_subcircuit_canvas": true
 }

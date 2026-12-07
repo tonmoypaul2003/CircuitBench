@@ -82,7 +82,7 @@ def check_for_updates(editor, current):
         if cancelled or staged is None:
             return
         editor.pending_update = executable, staged, release
-        if not editor.close():
+        if not getattr(editor,"workspace",editor).close():
             editor.pending_update = None
             staged.unlink(missing_ok=True)
     except (OSError, ValueError) as error:

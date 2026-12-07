@@ -12,6 +12,16 @@ The main CircuitBench schematic supports digital parts and Verilog subcircuits. 
 
 The categorized library follows the [Qucs-S digital simulation workflow](https://qucs-s-help.readthedocs.io/en/latest/overview/simulation-types/digital.html). Native digital placement uses CircuitBench's schematic tools. The earlier .cbd tool is available under **Digital → Standalone digital workspace** for existing designs and separate HDL testbench runs.
 
+## Digital readings and simulation plots
+
+Digital waveforms open in the existing **CircuitBench Simulation** window. The state view labels each interval with 0, 1, X, Z or its bus value. Filter the signal list, then choose **Open plot tools** for the standard subplot, cursor, axis, expression and export controls. In the numerical plot, X and Z are gaps. Use the state view for exact wide-bus values.
+
+Open **Digital properties** in the Inspector to change symbol size or the input base. Symbol size changes leave the electrical pins on their existing grid points. **Show schematic readings** controls value labels. A **Seven-segment display** observes a four-bit bus and shows hexadecimal 0–F.
+
+An unused reset terminal on a clocked block defaults LOW. A reset with a wire attached requires a driver. In the [D-flip-flop example](../examples/digital/dff-clocked.cwb), Q samples D at 5, 15 and 25 ns.
+
+The Windows package can include Icarus. It uses the embedded runtime automatically when available. The Python APIs launch Icarus for compilation and execution and still accept explicit tool paths. The import picker reads ANSI and non-ANSI ports and simple integer default expressions in bus widths. Advanced preprocessed or elaborated interfaces still require a wrapper.
+
 ## Analysis Setup and editable hierarchy
 
 Use **Analysis Setup → Simulation domain** to select automatic detection, Digital Logic, or Analog / XSPICE. Digital Logic offers Timing, Truth table, Interactive, and Testbench modes. Set the digital duration in the same dialog. Native interactive controls keep sequential state across input changes. Run / Resume advances time, Pause freezes it, Step event advances one pending timestamp, and Stop closes the session. Double-click a logic input on the canvas to change it.

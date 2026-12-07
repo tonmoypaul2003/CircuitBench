@@ -1,5 +1,13 @@
 # CircuitBench user guide
 
+
+## Workspace tabs
+
+Use the **+** beside the document strip to create a schematic or Verilog source, or open existing files. **File → New** and **Open** also open tabs. Switching tabs keeps each schematic's viewport, edit history, and results, and each code tab's text and cursor. Use the close button or **Ctrl+W**. A modified document offers **Save**, **Discard**, or **Cancel**.
+
+**Save** in a schematic tab saves that schematic. Save in a standalone Verilog tab writes that source file. Its **Run** button saves and runs the active source with Icarus. Double-clicking a placed HDL IC opens its source in the same strip. Save in that embedded editor applies the changes to the owning schematic, which must also be saved to store them on disk. **Run** applies the source and runs its owning schematic. Closing a schematic also checks its open IC source tabs for unsaved edits.
+
+
 **Desktop v0.8 beta** adds the [Digital workspace and Verilog guide](docs/DIGITAL-WORKSPACE.md).
 
 **Desktop source guide · v0.7.2 beta**

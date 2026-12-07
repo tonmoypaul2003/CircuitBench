@@ -16,7 +16,88 @@ from circuitbench.model import Project, connectivity
 from circuitbench.vcd import picoseconds
 
 
+RADIX_NAMES = {"Binary":2,"Octal":8,"Decimal":10,"Hexadecimal":16}
+SEGMENTS = ("abcdef","bc","abdeg","abcdg","bcfg","acdfg","acdefg",
+            "abc","abcdefg","abcdfg","abcefg","cdefg","adef","bcdeg","adefg","aefg")
+
+
+def reading(editor, part):
+    if not editor.bias_action.isChecked() or not part.pins():
+        return None
+    if part.value in ("INPUT","PROBE","DISPLAY7","CLOCK","STIMULUS"):
+        pin = part.pins()[0]
+    elif part.value in SHAPED or part.value in digital.GATES:
+        pin = part.pins()[-1]
+    else:
+        return None
+    value = getattr(editor,"digital_values",{}).get(getattr(editor,"digital_nodes",{}).get(pin))
+    if value is None and part.value=="INPUT":
+        value = digital.bits(part.digital.get("initial","0"),part.digital.get("width",1),
+                             part.digital.get("radix",2))
+    return digital.format_bits(value,part.digital.get("radix",2)).upper() if value is not None else None
+
+
+def draw_display(canvas, painter, part, selected):
+    from PyQt6.QtCore import Qt
+    ink = canvas.ink("#d46127" if selected else "#173d37")
+    painter.setPen(QPen(ink,.09))
+    painter.drawRect(QRectF(-1.03,-1.48,2.06,2.96))
+    painter.drawLine(QPointF(-3,0),QPointF(-1.03,0))
+    pin = part.pins()[0]
+    logic = (getattr(canvas.editor,"digital_values",{}).get(
+        getattr(canvas.editor,"digital_nodes",{}).get(pin)) if canvas.editor.bias_action.isChecked() else None)
+    active = SEGMENTS[int(logic,2)] if logic and set(logic)<=set("01") and len(logic)==4 else ""
+    segments = [(-.5,-1,.49,-1),(.55,-.92,.55,-.08),(.55,.08,.55,.92),
+                (-.5,1,.49,1),(-.55,.08,-.55,.92),(-.55,-.92,-.55,-.08),(-.5,0,.49,0)]
+    for name,(x,y,a,b) in zip("abcdefg",segments):
+        color = canvas.ink("#ce3121" if name in active else "#a0aeb0")
+        pen = QPen(color,.16)
+        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+        painter.setPen(pen)
+        painter.drawLine(QPointF(x,y),QPointF(a,b))
+
+
 def draw(canvas, painter, part, selected):
+    if part.value not in ("INPUT","CLOCK","STIMULUS","PROBE","HDL"):
+        scale = part.digital.get("size",85)/100
+        painter.save()
+        painter.scale(scale,scale)
+        _draw(canvas,painter,part,selected)
+        painter.restore()
+        painter.setPen(QPen(canvas.ink("#d46127" if selected else "#173d37"),.09))
+        for point in part.pins():
+            # The symbol preview and rotated canvas use local, unrotated coordinates.
+            x,y = point[0]-part.x,point[1]-part.y
+            for _ in range(part.rotation%4):
+                x,y = y,-x
+            painter.drawLine(QPointF(x,y),QPointF(x*scale,y*scale))
+        return
+    _draw(canvas,painter,part,selected)
+
+
+def _draw(canvas, painter, part, selected):
+    if part.value=="DISPLAY7":
+        draw_display(canvas,painter,part,selected)
+        return
+    if part.value in ("INPUT","CLOCK","STIMULUS","PROBE"):
+        ink = canvas.ink("#d46127" if selected else "#173d37")
+        painter.setPen(QPen(ink,.09))
+        size = part.digital.get("size",70)/100
+        painter.drawRoundedRect(QRectF(-1.32*size,-.86*size,2.64*size,1.72*size),.18,.18)
+        direction = -1 if part.value=="PROBE" else 1
+        painter.drawLine(QPointF(direction*1.32*size,0),QPointF(direction*3,0))
+        if part.value in ("CLOCK","STIMULUS"):
+            points = [(-.95,.39),(-.55,.39),(-.55,-.39),(0,-.39),(0,.39),(.5,.39),(.5,-.39),(.96,-.39)]
+            for a,b in zip(points,points[1:]):
+                painter.drawLine(QPointF(a[0]*size,a[1]*size),QPointF(b[0]*size,b[1]*size))
+        elif part.value=="INPUT":
+            painter.drawLine(QPointF(-.66*size,.29*size),QPointF(.58*size,-.34*size))
+            painter.drawEllipse(QPointF(-.7*size,.31*size),.12,.12)
+            painter.drawEllipse(QPointF(.71*size,.31*size),.12,.12)
+        else:
+            painter.drawEllipse(QPointF(0,0),.49*size,.49*size)
+            painter.drawEllipse(QPointF(0,0),.11,.11)
+        return
     if part.value not in SHAPED:
         canvas.draw_subcircuit(painter,part,selected)
         return
@@ -135,11 +216,19 @@ def edit_part(editor, part):
         layout.addRow(label,control)
 
     kind = part.value
-    if kind not in ("CLOCK","PROBE"):
+    if kind not in ("CLOCK","PROBE","DISPLAY7"):
         field("width","Bus width",1)
     if kind in ("INPUT","STIMULUS"):
         field("initial","Initial value","0")
-        field("radix","Base (2, 8, 10 or 16)",2)
+        from PyQt6.QtWidgets import QComboBox
+        radix = QComboBox()
+        for label,base in RADIX_NAMES.items():
+            radix.addItem(label,base)
+        radix.setCurrentIndex(max(0,radix.findData(options.get("radix",2))))
+        layout.addRow("Base",radix)
+    else:
+        radix = None
+    field("size","Symbol size (%)",70 if kind in ("INPUT","CLOCK","STIMULUS","PROBE") else 85)
     if kind=="CLOCK":
         field("period","Period","10ns")
         field("duty","Duty cycle (0 to 1)",.5)
@@ -163,13 +252,17 @@ def edit_part(editor, part):
         return
     try:
         draft = {key: edit.text().strip() for key,edit in fields.items()}
-        for key in ("width","radix","out_width","offset"):
+        if radix is not None:
+            draft["radix"] = radix.currentData()
+        for key in ("width","size","out_width","offset"):
             if key in draft:
                 draft[key] = int(draft[key])
-        width, radix = draft.get("width",1),draft.get("radix",2)
-        digital.bits(0,width,radix)
+        if "size" in draft and not 40<=draft["size"]<=100:
+            raise ValueError("Choose a symbol size between 40 and 100 percent.")
+        width,base = draft.get("width",1),draft.get("radix",2)
+        digital.bits(0,width,base)
         if "initial" in draft:
-            digital.bits(draft["initial"],width,radix)
+            digital.bits(draft["initial"],width,base)
         if "delay" in draft:
             digital.time_ps(draft["delay"])
         if "period" in draft:
@@ -184,7 +277,7 @@ def edit_part(editor, part):
                 if line.strip():
                     at,value = map(str.strip,line.split(","))
                     digital.time_ps(at)
-                    digital.bits(value,width,radix)
+                    digital.bits(value,width,base)
                     draft["transitions"].append([at,value])
         editor.checkpoint()
         part.digital = draft
@@ -302,29 +395,70 @@ def waveforms(editor):
     if not getattr(editor,"digital_traces",{}):
         editor.statusBar().showMessage("Run the digital circuit first.",4000)
         return
-    dialog = getattr(editor,"digital_waveform_dialog",None)
-    if dialog is None:
-        from PyQt6.QtCore import Qt
-        dialog = QDialog(editor)
-        dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
-        dialog.setWindowTitle("Digital waveforms")
-        dialog.resize(1000,560)
-        layout = QVBoxLayout(dialog)
-        editor.digital_waveform_scene = QGraphicsScene(dialog)
+    page = getattr(editor,"digital_waveform_page",None)
+    if page is None or editor.plot_pages.indexOf(page)<0:
+        from PyQt6.QtWidgets import QHBoxLayout,QPushButton,QWidget
+        page = QWidget()
+        page.title = "Digital waveforms"
+        page.revision = editor.project.dump(include_label_styles=False)
+        layout = QVBoxLayout(page)
+        editor.digital_waveform_scene = QGraphicsScene(page)
         editor.digital_waveform_filter = QLineEdit(placeholderText="Filter by net, instance or signal")
         editor.digital_waveform_filter.textChanged.connect(lambda _: update_waveforms(editor))
-        layout.addWidget(editor.digital_waveform_filter)
-        layout.addWidget(QGraphicsView(editor.digital_waveform_scene))
+        toolbar = QHBoxLayout()
+        toolbar.addWidget(editor.digital_waveform_filter,1)
+        analyze = QPushButton("Open plot tools")
+        analyze.setToolTip("Use the standard plot tools on numerical logic levels and buses. X and Z appear as gaps.")
+        analyze.clicked.connect(lambda: open_numeric_plot(editor))
+        toolbar.addWidget(analyze)
+        layout.addLayout(toolbar)
+        view = QGraphicsView(editor.digital_waveform_scene)
+        from PyQt6.QtCore import Qt
+        view.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
+        layout.addWidget(view)
+        editor.digital_waveform_page = page
+        editor.plot_pages.addTab(page,page.title)
 
-        def closed(_):
-            editor.digital_waveform_dialog = None
-            editor.digital_waveform_scene = None
+        def closed():
+            if getattr(editor,"digital_waveform_page",None) is page:
+                editor.digital_waveform_page = None
+                editor.digital_waveform_scene = None
+                editor.digital_waveform_dialog = None
 
-        dialog.finished.connect(closed)
-        editor.digital_waveform_dialog = dialog
+        page.destroyed.connect(closed)
+    editor.plot_pages.setCurrentWidget(page)
+    editor.digital_waveform_dialog = editor.plot_window
     update_waveforms(editor)
-    dialog.show()
-    dialog.raise_()
+    editor.open_plots()
+
+
+def open_numeric_plot(editor):
+    from circuitbench.waveforms import Plot
+    import math
+
+    query = editor.digital_waveform_filter.text().strip().casefold()
+    traces = {name:events for name,events in editor.digital_traces.items() if query in name.casefold()}
+    if not traces:
+        editor.statusBar().showMessage("No matching digital signals.",4000)
+        return
+    changes = {}
+    end = editor.digital_shown_until
+    for index,events in enumerate(traces.values()):
+        for at,value in events:
+            if at<=end:
+                changes.setdefault(at,{})[index] = int(value,2) if set(value)<=set("01") else math.nan
+    if max(1,len(changes))*len(traces)>2_000_000:
+        editor.error("Filter to fewer signals before opening the numerical plot.")
+        return
+    state = [math.nan]*len(traces)
+    rows = []
+    for at in sorted(set(changes)|{0,end}):
+        for index,value in changes.get(at,{}).items():
+            state[index] = value
+        rows.append([at*1e-12,*state])
+    plot = Plot("Digital · plot tools",["time",*traces],["time",*(["logic"]*len(traces))],rows)
+    editor.add_plot_page(plot,editor.project.dump(include_label_styles=False))
+    editor.open_plots()
 
 
 def update_waveforms(editor):
@@ -362,8 +496,9 @@ def update_waveforms(editor):
                 if value is not None and height!=last_height:
                     edge = scene.addLine(x,last_height,x,height,QPen(QColor(color)))
                     edge.setToolTip(f"{name} → {value} at {at} ps")
-                if last_value is not None and len(last_value)>1 and x-last_x>35:
-                    scene.addText(last_value).setPos(last_x,y+14)
+                if last_value is not None and x-last_x>22:
+                    label = scene.addText(last_value.upper())
+                    label.setPos(last_x+2,y+23 if last_value=="1" else y+5)
             cursor = (x,height,colors.get(value,"#3d629f"),value,at)
 
 
@@ -552,15 +687,42 @@ def interactive(editor, duration):
         results_timer.start()
 
 
-def edit_hdl(editor, part):
+def hdl_sources(options):
+    return options.get("embedded") or {
+        Path(file).name: Path(file).read_text(encoding="utf-8-sig") for file in options["sources"]
+    }
+
+
+def apply_hdl_sources(editor, part, content):
     from tempfile import TemporaryDirectory
+
+    options = part.digital
+    with TemporaryDirectory(prefix="cb-ic-edit-") as directory:
+        paths = hdl.write_embedded(content,Path(directory))
+        path = next((item for item in paths if options["top"] in hdl.modules(item)),None)
+        if path is None:
+            raise ValueError("The configured top module was removed.")
+        interface = {pin.name:(pin.width,pin.direction) for pin in hdl.ports(path,options["top"])}
+    expected = {pin["name"]:(pin["width"],pin.get("direction",interface.get(pin["name"],(0,None))[1]))
+                for pin in options["pins"]}
+    if interface!=expected:
+        raise ValueError("The port names, widths or directions changed. Reimport the IC to place the new interface.")
+    editor.checkpoint()
+    part.digital = {key:value for key,value in options.items() if key!="sources"}
+    part.digital["embedded"] = content
+    editor.refresh()
+
+
+def edit_hdl(editor, part):
     from PyQt6.QtWidgets import QLabel, QTabWidget
 
     options = part.digital
     try:
-        sources = options.get("embedded") or {
-            Path(file).name: Path(file).read_text(encoding="utf-8-sig") for file in options["sources"]
-        }
+        workspace = getattr(editor,"workspace",None)
+        if workspace is not None:
+            workspace.edit_hdl(editor,part)
+            return
+        sources = hdl_sources(options)
     except OSError as error:
         editor.error(str(error))
         return
@@ -584,23 +746,10 @@ def edit_hdl(editor, part):
     def save():
         content = {file: widget.toPlainText() for file,widget in editors.items()}
         try:
-            with TemporaryDirectory(prefix="cb-ic-edit-") as directory:
-                paths = hdl.write_embedded(content,Path(directory))
-                path = next((item for item in paths if options["top"] in hdl.modules(item)),None)
-                if path is None:
-                    raise ValueError("The configured top module was removed.")
-                interface = {pin.name:(pin.width,pin.direction) for pin in hdl.ports(path,options["top"])}
-            expected = {pin["name"]:(pin["width"],pin.get("direction",interface.get(pin["name"],(0,None))[1]))
-                        for pin in options["pins"]}
-            if interface!=expected:
-                raise ValueError("The port names, widths or directions changed. Reimport the IC to place the new interface.")
+            apply_hdl_sources(editor,part,content)
         except (OSError,ValueError) as error:
             message.setText(str(error))
             return
-        editor.checkpoint()
-        part.digital = {key:value for key,value in options.items() if key!="sources"}
-        part.digital["embedded"] = content
-        editor.refresh()
         dialog.accept()
 
     buttons.accepted.connect(save)

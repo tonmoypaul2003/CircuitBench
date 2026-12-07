@@ -84,3 +84,11 @@ remains incomplete and does not establish global scope coverage.
 - [ ] Add assertion windows, edge-based check timing and larger cross-backend suites. Next, define an edge-triggered expectation on a switching signal, and prove it against both backend traces using the shared report API. The standalone Verilog testbench path remains separate and intact.
 
 This checkpoint covers the supplied requirement for exact timed values on a digital sheet. It does not reconcile the omitted sections of the original architecture or close mixed-signal verification.
+
+## Shared document tabs checkpoint
+
+- [x] Use one workspace tab strip for multiple independent schematics, standalone Verilog files, and embedded IC source.
+- [x] Preserve state on tab switches and prompt on close. Route Save and Run to the active tab or its owning circuit. Preserve the existing child-schematic editor and simulation flows.
+- [ ] Add non-modal hierarchy tabs and a shared project navigation tree. Next, test opening a nested schematic tab and committing it against the same revision and connected-port protections used by the current editor. Track optional session restore separately.
+
+See [workspace implementation and evidence](WORKSPACE-TABS.md).

@@ -120,16 +120,16 @@ class LiveVerilog:
                        for item in ("-I",str(folder))]
             creation = getattr(subprocess,"CREATE_NO_WINDOW",0)
             compiled = subprocess.run(
-                [compiler,"-g2012","-s","cb_live","-o","live.vvp",*include,str(wrapper),*map(str,sources)],
+                [compiler,*hdl.compiler_base_args(compiler,workspace),"-g2012","-s","cb_live","-o","live.vvp",*include,str(wrapper),*map(str,sources)],
                 cwd=workspace,capture_output=True,text=True,errors="replace",
-                timeout=timeout,creationflags=creation)
+                timeout=timeout,creationflags=creation,env=hdl.compiler_environment(compiler))
             if compiled.returncode:
                 raise ValueError((compiled.stdout+compiled.stderr).strip() or
                                  f"Icarus compiler exited with status {compiled.returncode}.")
             self._process = subprocess.Popen(
                 [runtime,"live.vvp"],cwd=workspace,stdin=subprocess.PIPE,stdout=subprocess.PIPE,
                 stderr=subprocess.STDOUT,text=True,encoding="utf-8",errors="replace",bufsize=1,
-                creationflags=creation)
+                creationflags=creation,env=hdl.compiler_environment(compiler))
             self._reader = Thread(target=self._read,name="CircuitBench HDL output",daemon=True)
             self._reader.start()
             self.values = self._snapshot()

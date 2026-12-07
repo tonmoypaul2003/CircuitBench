@@ -21,6 +21,21 @@ except ModuleNotFoundError as error:
 
 @unittest.skipUnless(QApplication, "Install PyQt6 to run GUI tests")
 class GuiTests(unittest.TestCase):
+    def test_digital_waveform_uses_simulation_window_and_plot_tools(self):
+        from circuitbench_gui import digital_canvas
+        from circuitbench_gui.plotting import PlotReportPage
+
+        editor = self.window
+        editor.digital_traces = {"clk":[(0,"0"),(5000,"1")],"probe":[(0,"x"),(5000,"z")]}
+        editor.digital_shown_until = 10000
+        digital_canvas.waveforms(editor)
+        self.assertIs(editor.digital_waveform_dialog,editor.plot_window)
+        self.assertIs(editor.plot_pages.currentWidget(),editor.digital_waveform_page)
+        digital_canvas.open_numeric_plot(editor)
+        self.assertIsInstance(editor.plot_pages.currentWidget(),PlotReportPage)
+        self.assertIn("logic",editor.plot_pages.currentWidget().plot.units)
+        editor.plot_window.close()
+
     def test_saved_testbench_editor_keeps_radix_and_validates_rows(self):
         from PyQt6.QtWidgets import QDialog, QDialogButtonBox, QTabWidget
         from unittest.mock import patch

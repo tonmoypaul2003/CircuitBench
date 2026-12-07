@@ -1,4 +1,6 @@
 """Icarus Verilog integration and schematic-driven HDL stimuli."""
+import ast
+import operator
 from dataclasses import dataclass
 import os
 from pathlib import Path
@@ -32,51 +34,104 @@ def _source_text(path):
                   Path(path).read_text(encoding="utf-8-sig"), flags=re.S)
 
 
+_CONST_OPS = {ast.Add:operator.add,ast.Sub:operator.sub,ast.Mult:operator.mul,
+              ast.Div:lambda a,b: (abs(a)//abs(b))*(-1 if (a<0)!=(b<0) else 1),
+              ast.Mod:operator.mod,ast.LShift:operator.lshift,ast.RShift:operator.rshift}
+
+
+def _integer(text, parameters):
+    def literal(match):
+        _,base,value = match.groups()
+        return str(int(value.replace("_",""),{"b":2,"o":8,"d":10,"h":16}[base.lower()]))
+    text = re.sub(r"(\d*)'[sS]?([bodhBODH])([a-fA-F0-9_]+)",literal,text)
+    def visit(node):
+        if isinstance(node,ast.Constant) and type(node.value) is int:
+            return node.value
+        if isinstance(node,ast.Name) and node.id in parameters:
+            return parameters[node.id]
+        if isinstance(node,ast.UnaryOp) and isinstance(node.op,(ast.UAdd,ast.USub)):
+            return -visit(node.operand) if isinstance(node.op,ast.USub) else visit(node.operand)
+        if isinstance(node,ast.BinOp) and type(node.op) in _CONST_OPS:
+            a,b = visit(node.left),visit(node.right)
+            if max(abs(a),abs(b))>1_000_000 or isinstance(node.op,(ast.LShift,ast.RShift)) and not 0<=b<=30:
+                raise ValueError("Bus bound arithmetic is too large.")
+            return _CONST_OPS[type(node.op)](a,b)
+        raise ValueError("Use integer parameter defaults in port widths.")
+    try:
+        return visit(ast.parse(text.strip(),mode="eval").body)
+    except (SyntaxError,ArithmeticError,RecursionError) as error:
+        raise ValueError(f"Unsupported constant bus bound {text.strip()!r}.") from error
+
+
 def ports(path, top):
-    """Read an ANSI module interface with literal bus bounds."""
-    if not re.fullmatch(IDENT, top):
+    """Read ANSI or non-ANSI ports with constant integer bus bounds."""
+    if not re.fullmatch(IDENT,top):
         raise ValueError("Choose a valid Verilog top module name.")
     source = _source_text(path)
-    match = re.search(rf"\bmodule\s+{re.escape(top)}\b", source)
+    match = re.search(rf"\bmodule\s+{re.escape(top)}\b",source)
     if not match:
         raise ValueError(f"Module {top} was not found in the selected source.")
     header = source[match.end():].lstrip()
 
     def group(text):
         if not text.startswith("("):
-            raise ValueError("Expected an ANSI-style module port list.")
+            raise ValueError("Expected a module port list in parentheses.")
         depth = 0
         for index,char in enumerate(text):
-            depth += (char == "(") - (char == ")")
-            if depth == 0:
-                return text[1:index], text[index+1:].lstrip()
+            depth += (char=="(")-(char==")")
+            if depth==0:
+                return text[1:index],text[index+1:].lstrip()
         raise ValueError("Unterminated module declaration.")
 
+    parameters = {}
     if header.startswith("#"):
-        _, header = group(header[1:].lstrip())
-    declaration, _ = group(header)
+        defaults,header = group(header[1:].lstrip())
+        for entry in defaults.split(","):
+            declaration = re.fullmatch(r".*?\b("+IDENT+r")\s*=\s*(.+)",entry.strip(),flags=re.S)
+            if declaration:
+                try:
+                    parameters[declaration[1]] = _integer(declaration[2],parameters)
+                except ValueError:
+                    # Real and string defaults are valid if no port bound depends on them.
+                    continue
+    declaration,body = group(header)
     if not declaration.strip():
         return []
-    direction, bounds = None, (0,0)
-    result = []
-    for entry in declaration.split(","):
-        entry = entry.strip()
-        qualifier = re.match(r"^(input|output|inout)\b", entry)
-        if qualifier:
-            direction = qualifier[1]
-            entry = entry[qualifier.end():].strip()
-            entry = re.sub(r"^(?:(?:wire|reg|logic|signed|unsigned)\s+)*", "", entry)
-            bounds = (0,0)
-        bus = re.match(r"^\[\s*(\d+)\s*:\s*(\d+)\s*\]\s*", entry)
-        if bus:
-            bounds = tuple(map(int, bus.groups()))
-            entry = entry[bus.end():]
-        if not direction or not re.fullmatch(IDENT, entry):
-            raise ValueError("Chip generation requires ANSI ports with literal integer bus ranges.")
-        width = abs(bounds[0]-bounds[1])+1
-        bits(0,width)
-        result.append(Port(entry, direction, width, *bounds))
-    return result
+    body = re.split(r"\bendmodule\b",body,maxsplit=1)[0]
+    for name,value in re.findall(r"\b(?:parameter|localparam)\s+(?:integer\s+)?("+IDENT+r")\s*=\s*([^;]+);",body):
+        try:
+            parameters[name] = _integer(value,parameters)
+        except ValueError:
+            continue
+
+    def decode(entries):
+        direction,bounds = None,(0,0)
+        for entry in entries:
+            entry = entry.strip()
+            qualifier = re.match(r"^(input|output|inout)\b",entry)
+            if qualifier:
+                direction = qualifier[1]
+                entry = entry[qualifier.end():].strip()
+                entry = re.sub(r"^(?:(?:wire|reg|logic|signed|unsigned)\s+)*","",entry)
+                bounds = (0,0)
+            bus = re.match(r"^\[([^:\[\]]+):([^\[\]]+)\]\s*",entry)
+            if bus:
+                bounds = tuple(_integer(bound,parameters) for bound in bus.groups())
+                entry = entry[bus.end():].strip()
+            if not direction or not re.fullmatch(IDENT,entry):
+                raise ValueError(f"Unsupported Verilog port declaration {entry!r}.")
+            width = abs(bounds[0]-bounds[1])+1
+            bits(0,width)
+            yield Port(entry,direction,width,*bounds)
+
+    entries = [entry.strip() for entry in declaration.split(",")]
+    if all(re.fullmatch(IDENT,entry) for entry in entries):
+        declarations = re.findall(r"(?m)(?:^|;)\s*((?:input|output|inout)\b[^;]+)",body)
+        known = {port.name:port for line in declarations for port in decode(line.split(","))}
+        if any(entry not in known for entry in entries):
+            raise ValueError("A non-ANSI port is missing an input, output or inout declaration.")
+        return [known[entry] for entry in entries]
+    return list(decode(entries))
 
 
 @dataclass
@@ -95,6 +150,10 @@ def _tool(name, explicit=None, sibling=None):
         candidate = Path(sibling).with_name(name + Path(sibling).suffix)
         if candidate.is_file():
             return str(candidate)
+    bundled = Path(os.environ.get("CB_ICARUS_ROOT",
+        Path(__file__).resolve().parent.parent/"runtime"/"iverilog")) / "bin" / (name+".exe" if os.name=="nt" else name)
+    if bundled.is_file():
+        return str(bundled)
     tool = shutil.which(name)
     if not tool:
         raise ValueError(f"Install Icarus Verilog and put {name} on PATH, or set {name.upper()}.")
@@ -112,6 +171,24 @@ def compiler_tools(iverilog=None, vvp=None):
         if buffer.value and " " not in str(Path(buffer.value).parent):
             compiler = buffer.value
     return compiler, runtime
+
+
+def compiler_base_args(compiler, workspace):
+    """Use a local companion-tool path where Windows Icarus cannot quote its installation."""
+    if os.name!="nt" or " " not in str(Path(compiler).parent):
+        return []
+    library = Path(compiler).parent.parent / "lib" / "ivl"
+    if not (library / "ivl.exe").is_file():
+        return []
+    shutil.copytree(library,workspace / "cb_icarus_lib")
+    return ["-B",r".\cb_icarus_lib"]
+
+
+def compiler_environment(compiler):
+    """Expose compiler-side DLLs to companion tools in lib/ivl."""
+    environment = os.environ.copy()
+    environment["PATH"] = str(Path(compiler).parent)+os.pathsep+environment.get("PATH","")
+    return environment
 
 
 def read_vcd(path):
@@ -185,9 +262,10 @@ def run(sources, top, *, testbench=None, stimulus=None, duration="100ns",
             files.append(bench)
             top = "cb_stimulus"
         opts = dict(cwd=workspace, capture_output=True, text=True, errors="replace", timeout=timeout,
+                    env=compiler_environment(compiler),
                     creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0))
         includes = [item for path in dict.fromkeys(path.parent for path in files) for item in ("-I",str(path))]
-        compiled = subprocess.run([compiler,"-g2012","-s",top,"-o","run.vvp",*includes,*map(str,files)], **opts)
+        compiled = subprocess.run([compiler,*compiler_base_args(compiler,workspace),"-g2012","-s",top,"-o","run.vvp",*includes,*map(str,files)], **opts)
         log = compiled.stdout + compiled.stderr
         if compiled.returncode and os.name == "nt" and " " in str(Path(compiler).parent):
             log += "\nIf Icarus cannot launch a companion tool, install it in a path without spaces (e.g. C:/iverilog)."

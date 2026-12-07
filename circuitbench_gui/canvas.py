@@ -225,7 +225,7 @@ class Canvas(QWidget):
                 painter.drawText(QPointF(8, 38), engineering(powers[index], "W"))
             if part.kind != "G":
                 style = part.label_style
-                left = -max(self.cell*.9+5,(part.x-min(x for x,_ in part.pins()))*self.cell+5)
+                left = -max(self.cell*.9+5,(part.x-min((x for x,_ in part.pins()),default=part.x))*self.cell+5)
                 fields = []
                 if part.kind!="N" and style.get("name",True):
                     fields.append(("name",part.ref))
@@ -234,11 +234,16 @@ class Canvas(QWidget):
                         hidden = set(style["hidden_parameters"])
                         fields.extend((f"param:{key}", parameter_label(key,name,value))
                                       for key,name,value in part_parameters(project,part) if key not in hidden)
-                    else:
+                    elif part.kind!="DL":
                         fields.append(("value",part.value))
                 for line,(field,text) in enumerate(fields):
                     self.draw_label(painter,("part",index,field),(part.x,part.y),text,style,
                                     default_x=left,line=line)
+            if part.kind=="DL":
+                from .digital_canvas import reading
+                value = reading(self.editor,part)
+                if value is not None:
+                    painter.drawText(QPointF(0, max(1.1,self.cell*1.25)+12),value)
             painter.restore()
         if highlighted:
             painter.setPen(QPen(highlight_ink, .09))

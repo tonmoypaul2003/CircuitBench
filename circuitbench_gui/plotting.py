@@ -460,13 +460,18 @@ class Waveform(QWidget):
             painter.setPen(self.trace_pen(self.columns[index], background))
             path = QPainterPath()
             connected = False
+            stepped = self.plot.units[self.columns[index]]=="logic"
+            previous_y = None
             for x, y in zip(xs, values):
+                if stepped and connected and math.isfinite(x):
+                    path.lineTo(location(x,previous_y))
                 if not (math.isfinite(x) and math.isfinite(y)):
                     connected = False
                     continue
                 point = location(x, y)
                 (path.lineTo if connected else path.moveTo)(point)
                 connected = True
+                previous_y = y
                 if len(xs) == 1:
                     painter.drawEllipse(point, 3, 3)
             painter.drawPath(path)

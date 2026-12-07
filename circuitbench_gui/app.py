@@ -132,7 +132,7 @@ class Editor(QMainWindow):
         drawing_tools.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         self.addToolBar(Qt.ToolBarArea.LeftToolBarArea, drawing_tools)
         file_menu = self.menuBar().addMenu("&File")
-        tools.addAction(self.action(file_menu, "New", "Ctrl+N", lambda: self.replace(Project())))
+        tools.addAction(self.action(file_menu, "New", "Ctrl+N", self.new_document))
         tools.addAction(self.action(file_menu, "Open…", "Ctrl+O", self.open_project))
         tools.addAction(self.action(file_menu, "Save", "Ctrl+S", self.save))
         tools.addSeparator()
@@ -399,6 +399,10 @@ class Editor(QMainWindow):
         self.ref.returnPressed.connect(self.apply_part)
         form.addRow(self.inspector_symbol)
         form.addRow("Reference", self.ref)
+        self.digital_parameters = QPushButton("Digital properties…")
+        self.digital_parameters.clicked.connect(self.edit_selection)
+        self.digital_parameters.hide()
+        form.addRow(self.digital_parameters)
         form.addRow(self.value_caption, self.value)
         form.addRow(self.hint)
         self.inspector_validation = QLabel()
@@ -1496,6 +1500,7 @@ class Editor(QMainWindow):
         self.value_caption.setVisible(bool(part and part.kind != "G"))
         is_source = bool(part and part.kind in "VI")
         self.source_editor.setVisible(is_source)
+        self.digital_parameters.setVisible(bool(part and part.kind=="DL"))
         self.parameter_section.setVisible(part is not None)
         if self.source_form is not None:
             self.source_panel_layout.removeWidget(self.source_form)
@@ -1594,7 +1599,7 @@ class Editor(QMainWindow):
                 action("Open source schematic", lambda: inspect_selected(self))
             if part.kind != "G":
                 rotate = action("Rotate", self.rotate, "R")
-                rotate.setEnabled(not any(on_wire(pin, wire) for pin in part.pins() for wire in self.project.wires))
+                rotate.setEnabled(part.kind=="DL" or not any(on_wire(pin, wire) for pin in part.pins() for wire in self.project.wires))
             if simulated and part.kind not in ("G","N","Y","Z","DL") and point not in part.pins():
                 action("Place current marker", lambda: self.set_mode("Mark I"))
             if simulated and part.kind not in ("G","N","Y","Z","DL") and len(part.pins()) == 2:
@@ -1971,7 +1976,7 @@ class Editor(QMainWindow):
     def rotate(self):
         if self.selected and self.selected.kind != "G":
             part = self.selected
-            if any(on_wire(pin, wire) for pin in part.pins() for wire in self.project.wires):
+            if part.kind!="DL" and any(on_wire(pin, wire) for pin in part.pins() for wire in self.project.wires):
                 self.error("Remove the connected wires before rotating this part")
                 return
             try:
@@ -2111,10 +2116,20 @@ class Editor(QMainWindow):
         buttons.rejected.connect(dialog.reject)
         form.addRow(buttons)
         if dialog.exec():
-            if part and angle.currentIndex()!=part.rotation and any(on_wire(pin,wire) for pin in part.pins() for wire in self.project.wires):
+            if part and part.kind!="DL" and angle.currentIndex()!=part.rotation and any(on_wire(pin,wire) for pin in part.pins() for wire in self.project.wires):
                 self.error("Remove the connected wires before rotating this part")
                 return
-            self.checkpoint()
+            if part and part.kind=="DL" and angle.currentIndex()!=part.rotation:
+                previous = self.project.dump()
+                try:
+                    transform_part(self.project,part,part.x,part.y,angle.currentIndex())
+                except ValueError as error:
+                    self.error(str(error))
+                    return
+                self.undo_stack.append(previous)
+                self.redo_stack.clear()
+            else:
+                self.checkpoint()
             style.update(size=size.value(),**{k:v.isChecked() for k,v in flags.items()})
             if part:
                 if detail is not None:
@@ -2234,7 +2249,18 @@ class Editor(QMainWindow):
     def clear_handwriting_window(self):
         self.handwriting_window=None
 
+    def new_document(self):
+        workspace = getattr(self,"workspace",None)
+        if workspace is not None:
+            workspace.new_schematic()
+        else:
+            self.replace(Project())
+
     def open_project(self):
+        workspace = getattr(self,"workspace",None)
+        if workspace is not None:
+            workspace.choose_document()
+            return
         name, _ = QFileDialog.getOpenFileName(self, "Open schematic", filter="Workbench schematic (*.cwb)")
         if name:
             try:
@@ -2259,6 +2285,10 @@ class Editor(QMainWindow):
             path = Path(name)
             if not path.suffix:
                 path = path.with_suffix(".cwb")
+        workspace = getattr(self,"workspace",None)
+        if workspace is not None and workspace.find_path(path) not in (None,self):
+            self.error("This schematic is already open in another tab.")
+            return False
         try:
             self.project.save(path)
         except OSError as error:
@@ -3044,7 +3074,7 @@ class Editor(QMainWindow):
         if self.process is not None:
             self.error("Cancel the active simulation before closing")
             event.ignore()
-        elif not self.confirm_discard():
+        elif not getattr(self,"_workspace_close_approved",False) and not self.confirm_discard():
             event.ignore()
         else:
             controls = getattr(self,"digital_controls",None)
@@ -3076,10 +3106,11 @@ def main():
     font.setFamily("Segoe UI")
     application.setFont(font)
     application.setWindowIcon(QIcon(str(RUNTIME / "CircuitBench.ico")))
-    window = Editor()
+    from .workspace import Workspace
+    window = Workspace()
     window.show()
     if smoke_test:
         from .smoke_test import verify
 
-        return verify(application, window, Path(sys.argv[2]))
+        return verify(application, window.tabs.currentWidget(), Path(sys.argv[2]))
     return application.exec()
