@@ -103,3 +103,12 @@ Native primitives include Boolean gates, multiplexers, tri-state buffers, arithm
 - [Simulink subsystem ports](https://www.mathworks.com/help/simulink/ug/connect-subsystems.html)
 - [Icarus Verilog installation guide](https://steveicarus.github.io/iverilog/usage/installation.html)
 - [MSYS2 UCRT64 Icarus package](https://packages.msys2.org/packages/mingw-w64-ucrt-x86_64-iverilog)
+
+### Resize a SubCircuit
+
+Select a rectangular SubCircuit block, then drag a side or corner handle.
+Hold Shift on a corner to keep the proportions to the nearest grid step, or
+hold Ctrl to resize around the center. Press Esc to cancel a drag. CircuitBench
+reroutes attached wires when possible and rejects a resize that would change
+the circuit's connectivity. Undo and redo include both the new dimensions and
+the wire changes. Each block saves its own dimensions with the project.

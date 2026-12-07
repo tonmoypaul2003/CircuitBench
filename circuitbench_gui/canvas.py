@@ -7,7 +7,7 @@ from PyQt6.QtGui import QPolygonF, QColor, QFontMetrics, QPainter, QPen, QPixmap
 from PyQt6.QtWidgets import QApplication, QLineEdit, QWidget
 
 from circuitbench.commands import add_wire
-from circuitbench.model import schematic_bounds, MODELED_SYMBOLS, Part, COMPONENT_SYMBOLS as SYMBOLS, connectivity, on_wire, part_parameters, symbol_geometry
+from circuitbench.model import schematic_bounds, MODELED_SYMBOLS, Part, COMPONENT_SYMBOLS as SYMBOLS, connectivity, on_wire, part_parameters
 from .desktop_theme import desktop_colors
 from .device_symbols import draw_device
 from circuitbench.spice_library import MODEL_PORTS
@@ -271,6 +271,72 @@ class Canvas(QWidget):
             self.draw_placement(painter)
         if self.drag and self.drag[0] in ("box", "group"):
             self.draw_selection_preview(painter)
+        self.draw_resize_handles(painter)
+
+    def resizable_subcircuit(self):
+        part = getattr(self.editor, "selected", None)
+        if (part and self.editor.mode == "Select" and part.kind == "X"
+                and not part.opamp_symbol and len(self.editor.selected_parts) == 1):
+            return part
+        return None
+
+    @staticmethod
+    def resize_geometry(part):
+        width, height, _ = part.box_geometry()
+        minimum_width, minimum_height, _ = part.default_box_geometry()
+        if part.rotation % 2:
+            return height, width, minimum_height, minimum_width
+        return width, height, minimum_width, minimum_height
+
+    def resize_handles(self, part):
+        width, height, _, _ = self.resize_geometry(part)
+        for sx, sy in ((-1,-1), (0,-1), (1,-1), (-1,0), (1,0),
+                       (-1,1), (0,1), (1,1)):
+            yield sx, sy, QPointF(part.x + sx*width, part.y + sy*height)
+
+    def resize_handle_at(self, position):
+        part = self.resizable_subcircuit()
+        if part is not None:
+            location = (position-self.origin())/self.cell
+            for sx, sy, handle in self.resize_handles(part):
+                if (location-handle).manhattanLength() <= 8/self.cell:
+                    return sx, sy
+        return None
+
+    def resize_target(self, part, position, modifiers):
+        _, start, (sx, sy) = self.drag
+        width, height, min_width, min_height = self.resize_geometry(part)
+        delta = (position - start)/self.cell
+        centered = bool(modifiers & Qt.KeyboardModifier.ControlModifier)
+        divisor = 1 if centered else 2
+        dw, dh = sx*delta.x()/divisor, sy*delta.y()/divisor
+        if sx and sy and modifiers & Qt.KeyboardModifier.ShiftModifier:
+            factor = max((dw/width, dh/height), key=abs)
+            factor = max(factor, min_width/width - 1, min_height/height - 1)
+            dw, dh = factor*width, factor*height
+        new_width = max(min_width, width + round(dw))
+        new_height = max(min_height, height + round(dh))
+        x = part.x if centered else part.x + sx*(new_width-width)
+        y = part.y if centered else part.y + sy*(new_height-height)
+        return x, y, new_width, new_height
+
+    def draw_resize_handles(self, painter):
+        part = self.resizable_subcircuit()
+        if part is None:
+            return
+        painter.save()
+        color = self.ink("#157c72")
+        painter.setPen(QPen(color, 1/self.cell))
+        if self.drag and self.drag[0] == "resize":
+            x, y, width, height = self.resize_preview
+            painter.setPen(QPen(color, 1/self.cell, Qt.PenStyle.DashLine))
+            painter.drawRect(QRectF(x-width, y-height, 2*width, 2*height))
+        elif not self.drag:
+            radius = 3/self.cell
+            painter.setBrush(self.ink("#fcfdfc"))
+            for _, _, point in self.resize_handles(part):
+                painter.drawRect(QRectF(point.x()-radius, point.y()-radius, 2*radius, 2*radius))
+        painter.restore()
 
     def draw_selection_preview(self, painter):
         mode, start, _ = self.drag
@@ -610,7 +676,7 @@ class Canvas(QWidget):
             self.draw_opamp(painter, selected)
             return
         if part.port_sides:
-            width, height, ports = symbol_geometry(part.port_sides)
+            width, height, ports = part.box_geometry()
             color = self.ink("#d46127" if selected else "#173d37")
             painter.setPen(QPen(color, .09))
             painter.drawRect(QRectF(-width, -height, 2*width, 2*height))
@@ -626,16 +692,15 @@ class Canvas(QWidget):
                 painter.drawText(QPointF(*shifts[side]), name)
                 painter.restore()
             return
-        ports = part.box_offsets()
-        height = max((abs(y) for _, y in ports),default=1) + 1
+        half_width, height, ports = part.box_geometry()
         color = self.ink("#d46127" if selected else "#173d37")
         painter.setPen(QPen(color, .09))
-        painter.drawRect(QRectF(-2, -height, 4, 2*height))
+        painter.drawRect(QRectF(-half_width, -height, 2*half_width, 2*height))
         labels = part.port_names
         if part.value == "OP07" and labels == ["3", "2", "7", "4", "6"]:
             labels = ("IN+", "IN−", "V+", "V−", "OUT")
         for (x, y), name in zip(ports, labels):
-            edge = -2 if x < 0 else 2
+            edge = -half_width if x < 0 else half_width
             painter.drawLine(QPointF(x, y), QPointF(edge, y))
             painter.save()
             painter.translate(edge, y)
@@ -799,6 +864,13 @@ class Canvas(QWidget):
         if event.button() != Qt.MouseButton.LeftButton:
             return
         editor = self.editor
+        handle = self.resize_handle_at(pos)
+        if handle is not None:
+            part = self.resizable_subcircuit()
+            self.drag = ("resize", pos, handle)
+            self.resize_preview = self.resize_target(part, pos, modifiers)
+            self.update()
+            return
         if editor.mode == "Text":
             self.begin_annotation(point)
             return
@@ -860,7 +932,10 @@ class Canvas(QWidget):
         project = self.editor.project
         for index in reversed(range(len(project.parts))):
             part = project.parts[index]
-            if abs(point[0]-part.x) <= 1 and abs(point[1]-part.y) <= 1:
+            width = height = 1
+            if part.kind == "X" and not part.opamp_symbol:
+                width, height, _, _ = self.resize_geometry(part)
+            if abs(point[0]-part.x) <= width and abs(point[1]-part.y) <= height:
                 return {index}, set(), set()
         for index, junction in enumerate(project.junctions):
             if point == junction:
@@ -885,8 +960,22 @@ class Canvas(QWidget):
         self.pointer = self.grid(event.position())
         if self.drag and self.drag[0] == "pan":
             self.offset = self.drag[2] + event.position() - self.drag[1]
+        elif self.drag and self.drag[0] == "resize":
+            part = self.resizable_subcircuit()
+            if part is not None:
+                self.resize_preview = self.resize_target(part, event.position(), event.modifiers())
         elif self.drag and self.drag[0] == "group":
             self.group_offset = self.group_delta(event)
+        if not self.drag and self.editor.mode == "Select":
+            handle = self.resize_handle_at(event.position())
+            if handle:
+                sx, sy = handle
+                cursors = Qt.CursorShape
+                shape = ({0: cursors.SizeVerCursor, 1: cursors.SizeFDiagCursor,
+                          -1: cursors.SizeBDiagCursor}[sx*sy] if sy else cursors.SizeHorCursor)
+                self.setCursor(shape)
+            else:
+                self.unsetCursor()
         self.editor.coordinates.setText(f"X {self.pointer[0]}   Y {self.pointer[1]}")
         self.update()
 
@@ -1009,7 +1098,14 @@ class Canvas(QWidget):
         if self.drag and event.button() == Qt.MouseButton.LeftButton:
             mode, start, extend = self.drag
             end = self.grid(event.position())
-            if mode=="annotation":
+            if mode == "resize":
+                part = self.resizable_subcircuit()
+                if part is not None:
+                    x, y, width, height = self.resize_target(part, event.position(), event.modifiers())
+                    if (x, y, width, height) != (part.x, part.y, *self.resize_geometry(part)[:2]):
+                        size = (height, width) if part.rotation % 2 else (width, height)
+                        self.editor.transform_selected(x, y, part.rotation, box_size=size)
+            elif mode=="annotation":
                 if end!=start:
                     self.editor.checkpoint()
                     item = self.editor.project.annotations[self.annotation_index]

@@ -167,11 +167,33 @@ class Part:
     label_style: dict = field(default_factory=dict)
     digital: dict = field(default_factory=dict)
 
+    box_size: tuple[int, int] | None = None
+
+    def default_box_geometry(self):
+        if self.port_sides:
+            return symbol_geometry(self.port_sides)
+        ports = self.box_offsets()
+        return 2, max((abs(y) for _, y in ports), default=1) + 1, ports
+
+    def box_geometry(self):
+        width, height, ports = self.default_box_geometry()
+        if self.box_size is None:
+            return width, height, ports
+        new_width = max(width, self.box_size[0])
+        new_height = max(height, self.box_size[1])
+        return new_width, new_height, [
+            (x + (new_width-width)*(1 if x > 0 else -1) if abs(x)==width+1 else x,
+             y + (new_height-height)*(1 if y > 0 else -1) if abs(y)==height+1 else y)
+            for x, y in ports
+        ]
+
     def is_op07(self):
         return self.kind == "X" and self.value == "OP07" and self.port_names == ["3", "2", "7", "4", "6"]
 
     def pins(self):
-        if self.port_sides:
+        if self.kind == "X" and not self.opamp_symbol:
+            offsets = self.box_geometry()[2]
+        elif self.port_sides:
             offsets = symbol_geometry(self.port_sides)[2]
         elif self.opamp_symbol:
             offsets = ((-3, -1), (-3, 1), (0, -3), (0, 3), (3, 0))
@@ -281,7 +303,11 @@ def schematic_bounds(project):
     points.extend(project.junctions)
     for part in project.parts:
         points.extend(part.pins())
-        if part.port_sides:
+        if part.kind == "X" and not part.opamp_symbol:
+            half_width, half_height, _ = part.box_geometry()
+            if part.rotation % 2:
+                half_width, half_height = half_height, half_width
+        elif part.port_sides:
             half_width, half_height, _ = symbol_geometry(part.port_sides)
             if part.rotation % 2:
                 half_width, half_height = half_height, half_width
@@ -379,7 +405,7 @@ class Project:
                 if profile[key]==default:
                     profile.pop(key)
         for part in data["parts"]:
-            for option in ("opamp_symbol", "port_sides", "digital"):
+            for option in ("opamp_symbol", "port_sides", "digital", "box_size"):
                 if not part[option]:
                     del part[option]
         for part in data["parts"]:
@@ -423,6 +449,9 @@ class Project:
                        or type(p.rotation) is not int or not isinstance(p.value, str)
                        or type(p.legacy_pin_layout) is not bool
                        or type(p.opamp_symbol) is not bool or (p.opamp_symbol and not p.is_op07())
+                       or (p.box_size is not None and (
+                           p.kind != "X" or p.opamp_symbol or not isinstance(p.box_size, (list, tuple))
+                           or len(p.box_size) != 2 or any(type(size) is not int or size < 1 for size in p.box_size)))
                        or not valid_label_style(p.label_style)
                        or not isinstance(p.digital, dict)
                        or not isinstance(p.port_sides, list)

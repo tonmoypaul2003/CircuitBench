@@ -91,11 +91,11 @@ def remove_selection(project, *, parts=(), wires=(), junctions=(), markers=()):
                                 if index not in selected])
 
 
-def transform_part(project, part, x, y, rotation):
+def transform_part(project, part, x, y, rotation, *, box_size=None):
     """Move or rotate a part, rerouting exclusive terminal leads first."""
     from .model import connectivity, on_wire
 
-    original = part.x, part.y, part.rotation
+    original = part.x, part.y, part.rotation, part.box_size
     original_wires = list(project.wires)
     terminals = [item for item in project.parts if item.kind != "N"]
     old_nodes = connectivity(project)
@@ -107,6 +107,8 @@ def transform_part(project, part, x, y, rotation):
                  for point in marker["points"])
     endpoints = {point for wire in original_wires for point in wire}
     part.x, part.y, part.rotation = x, y, rotation
+    if box_size is not None:
+        part.box_size = box_size
     for reroute,vertical in ((True,False),(True,True),(False,False),(False,True)):
         project.wires[:] = original_wires
         removed,added = set(),[]
@@ -134,7 +136,7 @@ def transform_part(project, part, x, y, rotation):
         if (len(pairs)==len(set(before))==len(set(after))
                 and all((a=="0")== (b=="0") for a,b in pairs)):
             return
-    part.x, part.y, part.rotation = original
+    part.x, part.y, part.rotation, part.box_size = original
     project.wires[:] = original_wires
     raise ValueError("This move would change electrical connectivity. Edit the wires first.")
 

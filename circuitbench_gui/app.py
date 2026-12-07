@@ -1960,13 +1960,13 @@ class Editor(QMainWindow):
             self.selected_markers.clear()
             self.refresh()
 
-    def transform_selected(self, x, y, rotation):
+    def transform_selected(self, x, y, rotation, *, box_size=None):
         part = self.selected
         if not part:
             return
         snapshot = self.project.dump()
         try:
-            transform_part(self.project, part, x, y, rotation)
+            transform_part(self.project, part, x, y, rotation, box_size=box_size)
         except (KeyError, ValueError) as error:
             self.error(str(error))
             return
@@ -2196,7 +2196,7 @@ class Editor(QMainWindow):
         if not self.confirm_discard():
             return
         for part in project.parts:
-            if not part.is_op07() or part.opamp_symbol:
+            if not part.is_op07() or part.opamp_symbol or part.box_size is not None:
                 continue
             old_pins = part.pins()
             part.opamp_symbol = True

@@ -1514,3 +1514,13 @@ entries for substantive historical mistakes.
 2026-12-07 (Asia/Dhaka) | Desktop v0.8 beta delivery
   Source checkpoint 5123baa pushed to GitHub main. Windows build verified
   locally. No release asset was published.
+
+2026-12-07 (Asia/Dhaka) | Desktop v0.8 beta
+  Added grid-snapped side and corner resize handles for rectangular SubCircuit
+  symbols. Supports centered and proportional resizing, cancel, undo/redo and
+  connectivity-checked wire rerouting. Existing projects retain default sizes.
+  Resized projects store optional per-instance dimensions and need this build
+  or newer to reopen in CircuitBench.
+  Verification: 155 tests passed with isolated GUI settings and Icarus.
+  Analog matrix matched d36f965. Packaged smoke passed and both EXE hashes match.
+  Delivery: rebuilt Windows binaries kept local. Source prepared for GitHub.

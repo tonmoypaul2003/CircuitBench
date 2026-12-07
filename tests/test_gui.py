@@ -21,6 +21,44 @@ except ModuleNotFoundError as error:
 
 @unittest.skipUnless(QApplication, "Install PyQt6 to run GUI tests")
 class GuiTests(unittest.TestCase):
+    def test_connected_subcircuit_resize_snaps_and_preserves_wiring(self):
+        from circuitbench.model import Part, Project, connectivity
+
+        editor = self.window
+        project = editor.project
+        block = Part("X1", "X", 0, 0, "test", port_names=["IN", "OUT"])
+        source = Part("V1", "V", -12, 0, "1")
+        project.parts = [block, source]
+        project.subcircuits["test"] = {"ports": ["IN", "OUT"], "body": ["R1 IN OUT 1k"]}
+        project.wires = [(source.pins()[1], block.pins()[0])]
+        editor.refresh()
+        original = project.dump()
+        self.click(0, 0)
+        self.drag((2, 0), (6, 0))
+        self.assertEqual((block.x, block.y, block.box_size), (2, 0, (4, 1)))
+        self.assertEqual(block.pins()[0], (-3, 0))
+        self.drag((-2, 0), (-6, 0))
+        nodes = connectivity(project)
+        self.assertEqual(nodes[block.pins()[0]], nodes[source.pins()[1]])
+        self.assertEqual(Project.load(project.dump()).parts[0].pins(), block.pins())
+        editor.restore(editor.undo_stack, editor.redo_stack)
+        self.assertEqual(editor.project.parts[0].box_size, [4, 1])
+        editor.restore(editor.undo_stack, editor.redo_stack)
+        self.assertEqual(editor.project.dump(), original)
+        editor.restore(editor.redo_stack, editor.undo_stack)
+        self.assertEqual(editor.project.parts[0].box_size, [4, 1])
+        self.click(2, 0)
+        self.drag((6, 1), (10, 2), Qt.KeyboardModifier.ShiftModifier | Qt.KeyboardModifier.ControlModifier)
+        resized = editor.project.parts[0]
+        self.assertEqual((resized.x, resized.y, resized.box_size), (2, 0, (8, 2)))
+        checkpoint = editor.project.dump()
+        canvas = editor.canvas
+        QTest.mousePress(canvas, Qt.MouseButton.LeftButton, pos=self.pixel(10, 2))
+        QTest.mouseMove(canvas, self.pixel(12, 4))
+        QTest.keyClick(canvas, Qt.Key.Key_Escape)
+        QTest.mouseRelease(canvas, Qt.MouseButton.LeftButton, pos=self.pixel(12, 4))
+        self.assertEqual(editor.project.dump(), checkpoint)
+
     def test_digital_waveform_lanes_expand_buses_and_inspect_values(self):
         from circuitbench_gui import digital_canvas
 
