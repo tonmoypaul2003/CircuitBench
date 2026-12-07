@@ -20,7 +20,9 @@ Choose **Draw → Place empty SubCircuit** or select **Empty SubCircuit** in the
 
 Use **Import → Import CWB as editable SubCircuit** to embed an existing analog or digital project. If it has no port definition, map its external nets during import. The child editor can also export a reusable CWB. Digital hierarchy is evaluated recursively, and internal nets keep instance-qualified names.
 
-SubCircuit-IC timing still uses a finite Icarus run. Native Interactive mode requires a schematic without HDL blocks. Mixed native digital and analog components still require a compatible mixed-signal backend.
+**Interactive** also supports SubCircuit-ICs with Icarus installed. CircuitBench compiles the connected digital schematic once. Double-click a logic input to drive the running IC. Successive clock transitions preserve the compiled IC's state. Pause stops automatic time advancement, and Stop closes the simulator process. For HDL, Step advances to the next scheduled stimulus timestamp. The wire colors show settled states at command boundaries. Use **Timing** for a complete VCD capture. Mixed native digital and analog components still require a compatible mixed-signal backend.
+
+Open the [live counter demo](../examples/digital/live_counter.cwb) and press **Run**. Once Icarus is ready, toggle RESET low, turn EN on, and toggle CLK high, low, then high. The four-bit counter advances to 2 and the Q1 wire turns green. Stop closes the running process.
 
 ## Build and run a circuit
 

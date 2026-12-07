@@ -194,20 +194,24 @@ def edit_part(editor, part):
 
 def toggle(editor, part):
     session = getattr(editor,"canvas_digital_session",None)
+    if session is None and getattr(editor,"digital_controls",None) is not None:
+        editor.statusBar().showMessage("Wait for the interactive backend to initialize.",4000)
+        return
     if session is not None and editor.project.dump()==session.snapshot and part.value=="INPUT":
         try:
             net, = session.pin_nets[part.ref]
             value = session.values[net]
             radix = part.digital.get("radix",2)
             if len(value)==1:
-                session.set_input(part.ref,"0" if value=="1" else "1")
+                editor.apply_live_input(lambda: session.set_input(
+                    part.ref,"0" if session.values[net]=="1" else "1"))
+                return
             else:
                 choice, ok = QInputDialog.getText(editor,"Live bus input",f"Value (base {radix})",
                                                   text=digital.format_bits(value,radix))
                 if not ok:
                     return
-                session.set_input(part.ref,choice,radix=radix)
-            present_state(editor,session.snapshot,session.values,session.time)
+            editor.apply_live_input(lambda: session.set_input(part.ref,choice,radix=radix))
         except ValueError as error:
             editor.error(str(error))
         return
@@ -336,62 +340,150 @@ def truth_table(editor):
 
 
 def interactive(editor, duration):
+    from collections import deque
     from PyQt6.QtCore import Qt
     from PyQt6.QtWidgets import QLabel, QHBoxLayout, QPushButton
     from circuitbench import DigitalSession
+    from circuitbench.hierarchy import domains
 
     old = getattr(editor,"digital_controls",None)
     if old is not None:
         old.raise_()
         return
-    try:
-        session = DigitalSession(editor.project,duration=duration)
-    except ValueError as error:
-        editor.error(str(error))
-        return
-    editor.canvas_digital_session = session
+    snapshot = Project.load(editor.project.dump())
+    worker = ThreadPoolExecutor(max_workers=1) if "hdl" in domains(snapshot) else None
+    session = None
+    pending = None
+    input_updates = deque()
     controls = QDialog(editor)
     controls.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
     controls.setWindowTitle("Interactive digital simulation")
     editor.digital_controls = controls
+    editor.canvas_digital_session = None
     layout = QVBoxLayout(controls)
     layout.addWidget(QLabel("Double-click a logic input on the main canvas."))
+    backend_label = QLabel("Preparing interactive simulation…")
+    layout.addWidget(backend_label)
     time = QLabel()
     layout.addWidget(time)
     row = QHBoxLayout()
     layout.addLayout(row)
     timer = QTimer(controls)
     timer.setInterval(80)
+    results_timer = QTimer(controls)
+    results_timer.setInterval(30)
+    buttons = []
 
-    def update(step):
+    def render():
         if editor.project.dump()!=session.snapshot:
             controls.close()
             return
+        time.setText(f"{session.time:,} ps / {session.limit:,} ps")
+        present_state(editor,session.snapshot,session.values,session.time)
+        if session.time>=session.limit:
+            timer.stop()
+
+    def initialize(value):
+        nonlocal session
+        session = value
+        editor.canvas_digital_session = value
+        capability = session.capabilities
+        backend_label.setText(f"{capability.backend} · Step by {capability.event_step}")
+        for button in buttons:
+            button.setEnabled(True)
+        render()
+
+    def update(step, *, input_change=False):
+        nonlocal pending
+        if session is None:
+            return
+        if editor.project.dump()!=session.snapshot:
+            controls.close()
+            return
+        if pending is not None:
+            if input_change and len(input_updates)<64:
+                input_updates.append(step)
+            elif input_change:
+                time.setText("The live input queue is full. Pause playback before adding inputs.")
+            return
+        if worker is not None:
+            pending = worker.submit(step)
+            results_timer.start()
+            return
         try:
             step()
-            time.setText(f"{session.time:,} ps / {session.limit:,} ps")
-            present_state(editor,session.snapshot,session.values,session.time)
-            if session.time>=session.limit:
-                timer.stop()
+            render()
         except ValueError as error:
             timer.stop()
             time.setText(str(error))
+
+    def poll():
+        nonlocal pending
+        if pending is None or not pending.done():
+            return
+        future,pending = pending,None
+        results_timer.stop()
+        try:
+            result = future.result()
+            if session is None:
+                initialize(result)
+            else:
+                render()
+                if editor.digital_controls is controls and input_updates:
+                    update(input_updates.popleft(),input_change=True)
+        except ValueError as error:
+            timer.stop()
+            input_updates.clear()
+            backend_label.setText(str(error))
 
     for title,fn in (("Run / Resume",timer.start),("Pause",timer.stop),
                      ("Step event",lambda: update(session.step_event)),("Stop",controls.close)):
         action = QPushButton(title)
         action.clicked.connect(lambda _, run=fn: run())
         row.addWidget(action)
+        if title!="Stop":
+            action.setEnabled(False)
+            buttons.append(action)
 
-    timer.timeout.connect(lambda: update(lambda: session.advance(max(1,session.limit//100))))
+    def advance():
+        if session is not None:
+            update(lambda: session.advance(max(1,session.limit//100)))
+
+    timer.timeout.connect(advance)
+    results_timer.timeout.connect(poll)
+
     def finished(_):
         timer.stop()
+        results_timer.stop()
         editor.canvas_digital_session = None
         editor.digital_controls = None
+        editor.apply_live_input = None
+        if worker is not None:
+            def shutdown():
+                active = session
+                if active is None and pending is not None:
+                    try:
+                        active = pending.result()
+                    except ValueError:
+                        return
+                if active is not None:
+                    active.close()
+            worker.submit(shutdown)
+            worker.shutdown(wait=False)
+        elif session is not None:
+            session.close()
 
     controls.finished.connect(finished)
+    editor.apply_live_input = lambda change: update(change,input_change=True)
     controls.show()
-    update(lambda: None)
+    if worker is None:
+        try:
+            initialize(DigitalSession(snapshot,duration=duration))
+        except ValueError as error:
+            backend_label.setText(str(error))
+    else:
+        pending = worker.submit(DigitalSession,snapshot,duration=duration)
+        results_timer.start()
 
 
 def edit_hdl(editor, part):

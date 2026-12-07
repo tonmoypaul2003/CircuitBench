@@ -1374,6 +1374,9 @@ class Editor(QMainWindow):
         self.canvas.update()
 
     def refresh(self):
+        live_session = getattr(self,"canvas_digital_session",None)
+        if live_session is not None and self.project.dump()!=live_session.snapshot:
+            self.digital_controls.close()
         self.refresh_components()
         self.filter_library(self.search.text())
         if getattr(self,"digital_revision",None) and self.project.dump()!=self.digital_revision:
@@ -2188,6 +2191,9 @@ class Editor(QMainWindow):
             if any(pin in occupied or any(on_wire(pin, wire) for wire in project.wires)
                    for pin in set(old_pins) ^ set(part.pins())):
                 part.opamp_symbol = False
+        controls = getattr(self,"digital_controls",None)
+        if controls is not None:
+            controls.close()
         self.project, self.path = project, path
         self.session_path = None
         self.report_bias = None
@@ -3041,6 +3047,9 @@ class Editor(QMainWindow):
         elif not self.confirm_discard():
             event.ignore()
         else:
+            controls = getattr(self,"digital_controls",None)
+            if controls is not None:
+                controls.close()
             if self.pending_update is not None:
                 from .updater import launch_installer
 

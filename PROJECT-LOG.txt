@@ -1452,3 +1452,15 @@ entries for substantive historical mistakes.
   import, analog matrix d36f965 and packaged Windows smoke. Root and versioned
   binaries match. Interactive compiled HDL and mixed-signal routing remain open.
   Delivery: local commit and binaries, with no push or public release.
+
+2026-12-07 (Asia/Dhaka) | Desktop / CB-Engine v0.8 beta
+  Added a persistent Icarus backend for Interactive digital analysis. One
+  compiled process receives clock, reset and input transactions and returns
+  settled snapshots. Stop and unexpected HDL exit release process resources.
+  The saved counter demonstration uses existing CWB fields; no migration.
+  Full transition streaming and independent solver synchronization remain open.
+  Verification: 129 default tests plus six optional Icarus tests passed.
+  Verified main canvas counter, scheduled agreement with batch, exit cleanup,
+  saved CWB demo, headless import, analog matrix d36f965 and packaged Windows
+  smoke. Root and versioned executable hashes match.
+  Delivery: local source commit and Windows binaries. No push or publication.

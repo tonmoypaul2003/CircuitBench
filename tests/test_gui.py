@@ -21,6 +21,42 @@ except ModuleNotFoundError as error:
 
 @unittest.skipUnless(QApplication, "Install PyQt6 to run GUI tests")
 class GuiTests(unittest.TestCase):
+    def test_canvas_live_hdl_process_retains_counter_state(self):
+        from PyQt6.QtWidgets import QPushButton
+        from circuitbench_gui import digital_canvas
+        from tests.test_hdl_live import canvas_counter, have_icarus
+
+        if not have_icarus():
+            self.skipTest("Icarus Verilog missing")
+        editor = self.window
+        editor.project, refs = canvas_counter()
+        parts = {part.ref:part for part in editor.project.parts}
+
+        def wait_for(condition):
+            for _ in range(100):
+                if condition():
+                    return
+                QTest.qWait(30)
+            self.fail("Live HDL UI did not report the expected state")
+
+        digital_canvas.interactive(editor,"20ns")
+        controls = editor.digital_controls
+        try:
+            wait_for(lambda: editor.canvas_digital_session is not None)
+            simulation = editor.canvas_digital_session
+            process = simulation.simulator
+            self.assertEqual(editor.digital_values["count"],"0000")
+            for index,signal in enumerate(("reset","en","clk","clk","clk"),1):
+                digital_canvas.toggle(editor,parts[refs[signal]])
+                wait_for(lambda: simulation.time==index)
+            wait_for(lambda: editor.digital_values["count"]=="0010")
+            stop = next(button for button in controls.findChildren(QPushButton) if button.text()=="Stop")
+            stop.click()
+            wait_for(lambda: not process.running)
+        finally:
+            if editor.digital_controls is not None:
+                editor.digital_controls.close()
+
     def test_native_interactive_controls_preserve_state(self):
         from PyQt6.QtWidgets import QPushButton
         from circuitbench.model import Project

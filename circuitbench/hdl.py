@@ -101,6 +101,19 @@ def _tool(name, explicit=None, sibling=None):
     return tool
 
 
+def compiler_tools(iverilog=None, vvp=None):
+    compiler = _tool("iverilog", iverilog)
+    runtime = _tool("vvp", vvp, compiler)
+    if os.name == "nt" and " " in str(Path(compiler).parent):
+        # Windows Icarus 12 invokes its companion tools through an unquoted shell path.
+        import ctypes
+        buffer = ctypes.create_unicode_buffer(32768)
+        ctypes.windll.kernel32.GetShortPathNameW(compiler, buffer, len(buffer))
+        if buffer.value and " " not in str(Path(buffer.value).parent):
+            compiler = buffer.value
+    return compiler, runtime
+
+
 def read_vcd(path):
     """Read scalar and vector digital traces with hierarchical names."""
     names, traces, scope = {}, {}, []
@@ -156,15 +169,7 @@ def run(sources, top, *, testbench=None, stimulus=None, duration="100ns",
         raise ValueError("Choose at least one HDL source.")
     if Path(dump).name != dump or not re.fullmatch(r"[\w.-]+\.vcd",dump):
         raise ValueError("Use a plain VCD filename in the run directory.")
-    compiler = _tool("iverilog", iverilog)
-    runtime = _tool("vvp", vvp, compiler)
-    if os.name == "nt" and " " in str(Path(compiler).parent):
-        # Windows Icarus 12 invokes its companion tools through an unquoted shell path.
-        import ctypes
-        buffer = ctypes.create_unicode_buffer(32768)
-        ctypes.windll.kernel32.GetShortPathNameW(compiler, buffer, len(buffer))
-        if buffer.value and " " not in str(Path(buffer.value).parent):
-            compiler = buffer.value
+    compiler, runtime = compiler_tools(iverilog,vvp)
     with TemporaryDirectory(prefix="cb-hdl-") as directory:
         workspace = Path(directory)
         if testbench:
@@ -321,21 +326,40 @@ def write_embedded(sources, folder):
     return paths
 
 
-def run_design(design, *, duration="100ns", iverilog=None, vvp=None, timeout=20):
+def materialize_design(design, root):
     from copy import deepcopy
+
     design = deepcopy(design)
+    groups = {}
+    for block in design.hdl_blocks:
+        if "embedded" in block:
+            key = tuple(sorted(block["embedded"].items()))
+            if key not in groups:
+                folder = root / str(len(groups))
+                folder.mkdir()
+                groups[key] = write_embedded(block["embedded"],folder)
+            block["sources"] = groups[key]
+    return design
+
+
+def run_design(design, *, duration="100ns", iverilog=None, vvp=None, timeout=20):
     with TemporaryDirectory(prefix="cb-embedded-") as directory:
-        root = Path(directory)
-        embedded_groups = {}
-        for block in design.hdl_blocks:
-            if "embedded" in block:
-                key = tuple(sorted(block["embedded"].items()))
-                if key not in embedded_groups:
-                    folder = root / str(len(embedded_groups))
-                    folder.mkdir()
-                    embedded_groups[key] = write_embedded(block["embedded"],folder)
-                block["sources"] = embedded_groups[key]
-        return _run_design(design,duration=duration,iverilog=iverilog,vvp=vvp,timeout=timeout)
+        prepared = materialize_design(design,Path(directory))
+        return _run_design(prepared,duration=duration,iverilog=iverilog,vvp=vvp,timeout=timeout)
+
+
+def emit_instances(design,names,lines):
+    sources = []
+    for block in design.hdl_blocks:
+        sources.extend(block["sources"])
+        # Re-read the interface in case the source changed after placement.
+        candidate = type(design)("Port validation",nets=dict(design.nets))
+        place_module(candidate,block["sources"],block["top"],block["instance"],block["connections"])
+        if candidate.hdl_blocks[0]["pins"] != block["pins"]:
+            raise ValueError(f"{block['instance']} has a changed interface. Update its pin mapping.")
+        mappings = [f".{pin}({names[net]})" for pin,net in block["connections"].items()]
+        lines.append(f"{block['top']} {block['instance']}({', '.join(mappings)});")
+    return list(dict.fromkeys(sources))
 
 
 def _run_design(design, *, duration="100ns", iverilog=None, vvp=None, timeout=20):
@@ -359,16 +383,7 @@ def _run_design(design, *, duration="100ns", iverilog=None, vvp=None, timeout=20
             lines.append("end")
     for index,gate in enumerate(design.gates):
         lines.extend(_emit_gate(gate,names,design.nets,index))
-    sources = []
-    for block in design.hdl_blocks:
-        sources.extend(block["sources"])
-        # Re-read the interface in case the source changed after placement.
-        candidate = type(design)("Port validation",nets=dict(design.nets))
-        place_module(candidate,block["sources"],block["top"],block["instance"],block["connections"])
-        if candidate.hdl_blocks[0]["pins"] != block["pins"]:
-            raise ValueError(f"{block['instance']} has a changed interface. Update its pin mapping.")
-        mappings = [f".{pin}({names[net]})" for pin,net in block["connections"].items()]
-        lines.append(f"{block['top']} {block['instance']}({', '.join(mappings)});")
+    sources = emit_instances(design,names,lines)
     lines.extend((f'initial begin $dumpfile("waves.vcd"); $dumpvars(0, cb_schematic); #{duration+1} $finish; end',
                   "endmodule"))
     with TemporaryDirectory(prefix="cb-schematic-") as directory:

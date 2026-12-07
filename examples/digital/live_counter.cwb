@@ -1,0 +1,570 @@
+{
+  "version": 2,
+  "parts": [
+    {
+      "ref": "DL1",
+      "kind": "DL",
+      "x": 20,
+      "y": 0,
+      "value": "HDL",
+      "rotation": 0,
+      "port_names": [
+        "clk",
+        "reset",
+        "en",
+        "count"
+      ],
+      "legacy_pin_layout": false,
+      "port_sides": [
+        "Left",
+        "Left",
+        "Left",
+        "Right"
+      ],
+      "digital": {
+        "top": "counter",
+        "pins": [
+          {
+            "name": "clk",
+            "width": 1,
+            "side": "Left"
+          },
+          {
+            "name": "reset",
+            "width": 1,
+            "side": "Left"
+          },
+          {
+            "name": "en",
+            "width": 1,
+            "side": "Left"
+          },
+          {
+            "name": "count",
+            "width": 4,
+            "side": "Right"
+          }
+        ],
+        "embedded": {
+          "counter.v": "module counter(input clk, reset, en, output reg [3:0] count);\nalways @(posedge clk or posedge reset)\n  if (reset) count <= 0;\n  else if (en) count <= count + 1;\nendmodule\n"
+        }
+      }
+    },
+    {
+      "ref": "DL2",
+      "kind": "DL",
+      "x": 0,
+      "y": 0,
+      "value": "INPUT",
+      "rotation": 0,
+      "port_names": [
+        "OUT"
+      ],
+      "legacy_pin_layout": false,
+      "port_sides": [
+        "Right"
+      ],
+      "digital": {
+        "initial": "0"
+      }
+    },
+    {
+      "ref": "N2",
+      "kind": "N",
+      "x": 3,
+      "y": 0,
+      "value": "clk",
+      "rotation": 0,
+      "port_names": [],
+      "legacy_pin_layout": false
+    },
+    {
+      "ref": "DL3",
+      "kind": "DL",
+      "x": 0,
+      "y": 8,
+      "value": "INPUT",
+      "rotation": 0,
+      "port_names": [
+        "OUT"
+      ],
+      "legacy_pin_layout": false,
+      "port_sides": [
+        "Right"
+      ],
+      "digital": {
+        "initial": "1"
+      }
+    },
+    {
+      "ref": "N4",
+      "kind": "N",
+      "x": 3,
+      "y": 8,
+      "value": "reset",
+      "rotation": 0,
+      "port_names": [],
+      "legacy_pin_layout": false
+    },
+    {
+      "ref": "DL4",
+      "kind": "DL",
+      "x": 0,
+      "y": 16,
+      "value": "INPUT",
+      "rotation": 0,
+      "port_names": [
+        "OUT"
+      ],
+      "legacy_pin_layout": false,
+      "port_sides": [
+        "Right"
+      ],
+      "digital": {
+        "initial": "0"
+      }
+    },
+    {
+      "ref": "N6",
+      "kind": "N",
+      "x": 3,
+      "y": 16,
+      "value": "en",
+      "rotation": 0,
+      "port_names": [],
+      "legacy_pin_layout": false
+    },
+    {
+      "ref": "N7",
+      "kind": "N",
+      "x": 17,
+      "y": -2,
+      "value": "clk",
+      "rotation": 0,
+      "port_names": [],
+      "legacy_pin_layout": false
+    },
+    {
+      "ref": "N8",
+      "kind": "N",
+      "x": 17,
+      "y": 0,
+      "value": "reset",
+      "rotation": 0,
+      "port_names": [],
+      "legacy_pin_layout": false
+    },
+    {
+      "ref": "N9",
+      "kind": "N",
+      "x": 17,
+      "y": 2,
+      "value": "en",
+      "rotation": 0,
+      "port_names": [],
+      "legacy_pin_layout": false
+    },
+    {
+      "ref": "N10",
+      "kind": "N",
+      "x": 23,
+      "y": 0,
+      "value": "count",
+      "rotation": 0,
+      "port_names": [],
+      "legacy_pin_layout": false
+    },
+    {
+      "ref": "DL5",
+      "kind": "DL",
+      "x": 36,
+      "y": 0,
+      "value": "SLICE",
+      "rotation": 0,
+      "port_names": [
+        "A",
+        "Q"
+      ],
+      "legacy_pin_layout": false,
+      "port_sides": [
+        "Left",
+        "Right"
+      ],
+      "digital": {
+        "width": 4,
+        "out_width": 1,
+        "offset": 0
+      }
+    },
+    {
+      "ref": "DL6",
+      "kind": "DL",
+      "x": 48,
+      "y": 0,
+      "value": "PROBE",
+      "rotation": 0,
+      "port_names": [
+        "IN"
+      ],
+      "legacy_pin_layout": false,
+      "port_sides": [
+        "Left"
+      ]
+    },
+    {
+      "ref": "N13",
+      "kind": "N",
+      "x": 33,
+      "y": 0,
+      "value": "count",
+      "rotation": 0,
+      "port_names": [],
+      "legacy_pin_layout": false
+    },
+    {
+      "ref": "N14",
+      "kind": "N",
+      "x": 45,
+      "y": 0,
+      "value": "q0",
+      "rotation": 0,
+      "port_names": [],
+      "legacy_pin_layout": false
+    },
+    {
+      "ref": "DL7",
+      "kind": "DL",
+      "x": 36,
+      "y": 7,
+      "value": "SLICE",
+      "rotation": 0,
+      "port_names": [
+        "A",
+        "Q"
+      ],
+      "legacy_pin_layout": false,
+      "port_sides": [
+        "Left",
+        "Right"
+      ],
+      "digital": {
+        "width": 4,
+        "out_width": 1,
+        "offset": 1
+      }
+    },
+    {
+      "ref": "DL8",
+      "kind": "DL",
+      "x": 48,
+      "y": 7,
+      "value": "PROBE",
+      "rotation": 0,
+      "port_names": [
+        "IN"
+      ],
+      "legacy_pin_layout": false,
+      "port_sides": [
+        "Left"
+      ]
+    },
+    {
+      "ref": "N17",
+      "kind": "N",
+      "x": 33,
+      "y": 7,
+      "value": "count",
+      "rotation": 0,
+      "port_names": [],
+      "legacy_pin_layout": false
+    },
+    {
+      "ref": "N18",
+      "kind": "N",
+      "x": 45,
+      "y": 7,
+      "value": "q1",
+      "rotation": 0,
+      "port_names": [],
+      "legacy_pin_layout": false
+    },
+    {
+      "ref": "DL9",
+      "kind": "DL",
+      "x": 36,
+      "y": 14,
+      "value": "SLICE",
+      "rotation": 0,
+      "port_names": [
+        "A",
+        "Q"
+      ],
+      "legacy_pin_layout": false,
+      "port_sides": [
+        "Left",
+        "Right"
+      ],
+      "digital": {
+        "width": 4,
+        "out_width": 1,
+        "offset": 2
+      }
+    },
+    {
+      "ref": "DL10",
+      "kind": "DL",
+      "x": 48,
+      "y": 14,
+      "value": "PROBE",
+      "rotation": 0,
+      "port_names": [
+        "IN"
+      ],
+      "legacy_pin_layout": false,
+      "port_sides": [
+        "Left"
+      ]
+    },
+    {
+      "ref": "N21",
+      "kind": "N",
+      "x": 33,
+      "y": 14,
+      "value": "count",
+      "rotation": 0,
+      "port_names": [],
+      "legacy_pin_layout": false
+    },
+    {
+      "ref": "N22",
+      "kind": "N",
+      "x": 45,
+      "y": 14,
+      "value": "q2",
+      "rotation": 0,
+      "port_names": [],
+      "legacy_pin_layout": false
+    },
+    {
+      "ref": "DL11",
+      "kind": "DL",
+      "x": 36,
+      "y": 21,
+      "value": "SLICE",
+      "rotation": 0,
+      "port_names": [
+        "A",
+        "Q"
+      ],
+      "legacy_pin_layout": false,
+      "port_sides": [
+        "Left",
+        "Right"
+      ],
+      "digital": {
+        "width": 4,
+        "out_width": 1,
+        "offset": 3
+      }
+    },
+    {
+      "ref": "DL12",
+      "kind": "DL",
+      "x": 48,
+      "y": 21,
+      "value": "PROBE",
+      "rotation": 0,
+      "port_names": [
+        "IN"
+      ],
+      "legacy_pin_layout": false,
+      "port_sides": [
+        "Left"
+      ]
+    },
+    {
+      "ref": "N25",
+      "kind": "N",
+      "x": 33,
+      "y": 21,
+      "value": "count",
+      "rotation": 0,
+      "port_names": [],
+      "legacy_pin_layout": false
+    },
+    {
+      "ref": "N26",
+      "kind": "N",
+      "x": 45,
+      "y": 21,
+      "value": "q3",
+      "rotation": 0,
+      "port_names": [],
+      "legacy_pin_layout": false
+    }
+  ],
+  "wires": [
+    [
+      [
+        39,
+        0
+      ],
+      [
+        45,
+        0
+      ]
+    ],
+    [
+      [
+        39,
+        7
+      ],
+      [
+        45,
+        7
+      ]
+    ],
+    [
+      [
+        39,
+        14
+      ],
+      [
+        45,
+        14
+      ]
+    ],
+    [
+      [
+        39,
+        21
+      ],
+      [
+        45,
+        21
+      ]
+    ]
+  ],
+  "junctions": [],
+  "profiles": {
+    "Operating point": {
+      "mode": "OP",
+      "step": "10u",
+      "stop": "5m",
+      "start": "0",
+      "start_hz": "10",
+      "stop_hz": "100k",
+      "points": 50,
+      "sweep_source": "V1",
+      "sweep_start": "0",
+      "sweep_stop": "10",
+      "sweep_step": "1"
+    },
+    "AC sweep": {
+      "mode": "AC",
+      "step": "10u",
+      "stop": "5m",
+      "start": "0",
+      "start_hz": "10",
+      "stop_hz": "100k",
+      "points": 50,
+      "sweep_source": "V1",
+      "sweep_start": "0",
+      "sweep_stop": "10",
+      "sweep_step": "1"
+    },
+    "Transient": {
+      "mode": "TRAN",
+      "step": "10u",
+      "stop": "5m",
+      "start": "0",
+      "start_hz": "10",
+      "stop_hz": "100k",
+      "points": 50,
+      "sweep_source": "V1",
+      "sweep_start": "0",
+      "sweep_stop": "10",
+      "sweep_step": "1"
+    }
+  },
+  "active": "Operating point",
+  "diode_models": {
+    "DDEFAULT": [
+      "1e-14",
+      "1"
+    ]
+  },
+  "qucs_models": {},
+  "subcircuits": {},
+  "device_models": {
+    "GENERIC_NPN": {
+      "type": "NPN",
+      "parameters": {
+        "IS": "1e-14",
+        "BF": "100"
+      },
+      "flags": []
+    },
+    "GENERIC_PNP": {
+      "type": "PNP",
+      "parameters": {
+        "IS": "1e-14",
+        "BF": "100"
+      },
+      "flags": []
+    },
+    "GENERIC_NMOS": {
+      "type": "NMOS",
+      "parameters": {
+        "LEVEL": "1",
+        "VTO": "1",
+        "KP": "1m"
+      },
+      "flags": []
+    },
+    "GENERIC_PMOS": {
+      "type": "PMOS",
+      "parameters": {
+        "LEVEL": "1",
+        "VTO": "-1",
+        "KP": "1m"
+      },
+      "flags": []
+    },
+    "GENERIC_NJFET": {
+      "type": "NJF",
+      "parameters": {
+        "VTO": "-2",
+        "BETA": "1m"
+      },
+      "flags": []
+    },
+    "GENERIC_PJFET": {
+      "type": "PJF",
+      "parameters": {
+        "VTO": "2",
+        "BETA": "1m"
+      },
+      "flags": []
+    },
+    "GENERIC_SWITCH": {
+      "type": "SW",
+      "parameters": {
+        "VT": "1",
+        "VH": "0.1",
+        "RON": "1",
+        "ROFF": "1g"
+      },
+      "flags": []
+    }
+  },
+  "markers": [],
+  "analysis_plan": {
+    "digital": {
+      "backend": "digital",
+      "mode": "interactive",
+      "duration": "100ns"
+    },
+    "enabled": []
+  }
+}

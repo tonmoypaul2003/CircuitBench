@@ -50,3 +50,27 @@ Inject a backend when creating an EngineSession to test or extend process execut
 ## Shared schematic commands
 
 The desktop delegates wire drawing, junction placement, indexed deletion and connection-preserving transforms to circuitbench.commands. Python callers can use those services directly with a Project. add_wire(project, start, end) returns the inserted orthogonal segments. add_junction(project, point) returns whether a junction was inserted. remove_selection(project, *, parts=(), wires=(), junctions=(), markers=()) takes index collections and removes associated current markers and instance variables. transform_part(project, part, x, y, rotation) rolls back a move that would change connectivity. Desktop tools still own selection, undo checkpoints and refresh.
+
+
+## Live digital and HDL sessions
+
+Use DigitalSession with an existing CWB schematic. For a sheet containing a
+Verilog IC, Icarus is discovered the same way as for batch HDL.
+
+```python
+from circuitbench import DigitalSession, circuit
+
+project = circuit.load("clocked-ic.cwb")
+with DigitalSession(project, duration="100ns") as session:
+    print(session.capabilities)
+    session.set_inputs({"DL1": 0, "DL2": 1})
+    session.step_event()
+    print(session.time, session.values)
+```
+
+Adjust the input reference names to match the sheet. A multi-input update
+takes effect at one timestamp. Live Icarus advances by one picosecond on a
+manual drive; a native session settles at its current time. With Icarus,
+step_event advances to the next scheduled stimulus timestamp, and values
+contains the latest settled snapshot. In both cases advance accepts an
+elapsed time. Call close explicitly when using a session outside a with block.
