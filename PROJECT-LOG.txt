@@ -1511,3 +1511,6 @@ entries for substantive historical mistakes.
   Light and dark views checked. Clean Windows build and packaged smoke
   passed, with identical root and versioned executable hashes.
   Delivery: local Windows binaries and source checkpoint.
+2026-12-07 (Asia/Dhaka) | Desktop v0.8 beta delivery
+  Source checkpoint 5123baa pushed to GitHub main. Windows build verified
+  locally. No release asset was published.
