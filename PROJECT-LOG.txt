@@ -1609,3 +1609,13 @@ entries for substantive historical mistakes.
   Source f0338d5 pushed to main and tagged v0.8.1-beta. GitHub prerelease
   published with one CircuitBench.exe and a matching SHA-256 digest.
   Release: https://github.com/tonmoypaul2003/CircuitBench/releases/tag/v0.8.1-beta
+
+2026-12-11 (Asia/Dhaka) | Desktop release delivery
+  Marked v0.8.1-beta as GitHub Latest and verified the latest-release API
+  returns its single checksum-verified Windows executable. Published
+  v0.7.1-beta and v0.7.2-beta as prereleases with one executable each.
+  Defender found no threats in the two older binaries on the build host.
+  Both uploaded asset hashes match their recorded local builds.
+  https://github.com/tonmoypaul2003/CircuitBench/releases/latest
+  https://github.com/tonmoypaul2003/CircuitBench/releases/tag/v0.7.1-beta
+  https://github.com/tonmoypaul2003/CircuitBench/releases/tag/v0.7.2-beta
