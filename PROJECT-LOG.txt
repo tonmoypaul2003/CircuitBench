@@ -1604,3 +1604,8 @@ entries for substantive historical mistakes.
   including local recognition models and bundled Icarus. Root and
   versioned executable hashes match.
   Delivery: verified local build and release source checkpoint.
+
+2026-12-11 (Asia/Dhaka) | Desktop v0.8.1 beta delivery
+  Source f0338d5 pushed to main and tagged v0.8.1-beta. GitHub prerelease
+  published with one CircuitBench.exe and a matching SHA-256 digest.
+  Release: https://github.com/tonmoypaul2003/CircuitBench/releases/tag/v0.8.1-beta
