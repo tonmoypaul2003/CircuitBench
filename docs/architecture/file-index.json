@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "source_fingerprint": "98d9d85132cbe922929e92ec4779191b3ef56980b7e297860e9b2badba68cfd3",
+  "source_fingerprint": "2d2ec7923f0c9f3ab3efa8d2dbc363f04b264e272cf57e2729130aa7aa77af6c",
   "packages": {
     "circuitbench": "Headless API, electrical models, simulation and results",
     "circuitbench_gui": "Qt application, construction, rendering and presentation",
@@ -992,71 +992,72 @@
           "name": "read_vcd",
           "kind": "function",
           "line_start": 194,
-          "line_end": 234
+          "line_end": 198
         },
         {
           "name": "run",
           "kind": "function",
-          "line_start": 237,
-          "line_end": 277
+          "line_start": 201,
+          "line_end": 241
         },
         {
           "name": "_stimulus_bench",
           "kind": "function",
-          "line_start": 280,
-          "line_end": 309
+          "line_start": 244,
+          "line_end": 273
         },
         {
           "name": "place_module",
           "kind": "function",
-          "line_start": 313,
-          "line_end": 347
+          "line_start": 277,
+          "line_end": 311
         },
         {
           "name": "_emit_gate",
           "kind": "function",
-          "line_start": 350,
-          "line_end": 388
+          "line_start": 314,
+          "line_end": 352
         },
         {
           "name": "write_embedded",
           "kind": "function",
-          "line_start": 391,
-          "line_end": 404
+          "line_start": 355,
+          "line_end": 368
         },
         {
           "name": "materialize_design",
           "kind": "function",
-          "line_start": 407,
-          "line_end": 420
+          "line_start": 371,
+          "line_end": 384
         },
         {
           "name": "run_design",
           "kind": "function",
-          "line_start": 423,
-          "line_end": 426
+          "line_start": 387,
+          "line_end": 390
         },
         {
           "name": "emit_instances",
           "kind": "function",
-          "line_start": 429,
-          "line_end": 440
+          "line_start": 393,
+          "line_end": 404
         },
         {
           "name": "_run_design",
           "kind": "function",
-          "line_start": 443,
-          "line_end": 475
+          "line_start": 407,
+          "line_end": 439
         },
         {
           "name": "run_schematic_testbench",
           "kind": "function",
-          "line_start": 478,
-          "line_end": 515
+          "line_start": 442,
+          "line_end": 479
         }
       ],
       "imports": [
-        "circuitbench/digital.py"
+        "circuitbench/digital.py",
+        "circuitbench/vcd.py"
       ],
       "consumers": [
         "circuitbench/__init__.py",
@@ -1071,13 +1072,15 @@
         "tests/test_digital.py",
         "tests/test_digital_repairs.py",
         "tests/test_digital_schematic.py",
-        "tests/test_hdl_live.py"
+        "tests/test_hdl_live.py",
+        "tests/test_vcd.py"
       ],
       "tests": [
         "tests/test_digital.py",
         "tests/test_digital_repairs.py",
         "tests/test_digital_schematic.py",
-        "tests/test_hdl_live.py"
+        "tests/test_hdl_live.py",
+        "tests/test_vcd.py"
       ]
     },
     "circuitbench/hdl_live.py": {
@@ -2137,35 +2140,48 @@
           "name": "VCDReader",
           "kind": "class",
           "line_start": 18,
-          "line_end": 88
+          "line_end": 95
         },
         {
           "name": "VCDReader.__init__",
           "kind": "method",
           "line_start": 23,
-          "line_end": 34
+          "line_end": 36
         },
         {
           "name": "VCDReader.read",
           "kind": "method",
-          "line_start": 36,
-          "line_end": 44
+          "line_start": 38,
+          "line_end": 46
+        },
+        {
+          "name": "VCDReader._record",
+          "kind": "method",
+          "line_start": 48,
+          "line_end": 49
         },
         {
           "name": "VCDReader._consume",
           "kind": "method",
-          "line_start": 46,
-          "line_end": 68
+          "line_start": 51,
+          "line_end": 73
         },
         {
           "name": "VCDReader._directive",
           "kind": "method",
-          "line_start": 70,
-          "line_end": 88
+          "line_start": 75,
+          "line_end": 95
+        },
+        {
+          "name": "read_traces",
+          "kind": "function",
+          "line_start": 98,
+          "line_end": 109
         }
       ],
       "imports": [],
       "consumers": [
+        "circuitbench/hdl.py",
         "circuitbench/hdl_live.py",
         "circuitbench_gui/digital_canvas.py",
         "tests/test_hdl_live.py",
@@ -9157,9 +9173,22 @@
           "kind": "method",
           "line_start": 9,
           "line_end": 39
+        },
+        {
+          "name": "BatchVCDTests",
+          "kind": "class",
+          "line_start": 42,
+          "line_end": 66
+        },
+        {
+          "name": "BatchVCDTests.test_aliases_exact_times_event_and_empty_signal",
+          "kind": "method",
+          "line_start": 43,
+          "line_end": 66
         }
       ],
       "imports": [
+        "circuitbench/hdl.py",
         "circuitbench/vcd.py"
       ],
       "consumers": [],

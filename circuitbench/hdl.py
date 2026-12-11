@@ -192,46 +192,10 @@ def compiler_environment(compiler):
 
 
 def read_vcd(path):
-    """Read scalar and vector digital traces with hierarchical names."""
-    names, traces, scope = {}, {}, []
-    tick, at = 1, 0
-    header = True
-    pending = ""
-    with Path(path).open(encoding="ascii", errors="replace") as source:
-        for line in source:
-            line = line.strip()
-            if not line:
-                continue
-            if header:
-                pending += " " + line
-                if "$end" not in line:
-                    continue
-                fields = pending.split()
-                pending = ""
-                if fields[0] == "$scope":
-                    scope.append(fields[2])
-                elif fields[0] == "$upscope":
-                    scope.pop()
-                elif fields[0] == "$timescale":
-                    value = "".join(fields[1:-1])
-                    tick = 0.001 * int(value[:-2]) if value.endswith("fs") else time_ps(value)
-                elif fields[0] == "$var" and fields[1] not in ("real","realtime","string"):
-                    full = ".".join([*scope, fields[4].lstrip("\\")])
-                    traces[full] = []
-                    names.setdefault(fields[3], []).append((full,int(fields[2])))
-                elif fields[0] == "$enddefinitions":
-                    header = False
-                continue
-            if line.startswith("#"):
-                at = int(line[1:]) * tick
-            elif line[0] in "bB01xzXZ":
-                if line[0] in "bB":
-                    vector, label = line[1:].split()
-                else:
-                    vector, label = line[0], line[1:]
-                for name,width in names.get(label, ()):
-                    traces[name].append((at, bits(vector,width)))
-    return traces
+    """Read scalar and vector traces, preserving the batch API's picosecond units."""
+    from .vcd import read_traces
+
+    return read_traces(Path(path))
 
 
 def run(sources, top, *, testbench=None, stimulus=None, duration="100ns",

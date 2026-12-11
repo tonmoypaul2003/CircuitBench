@@ -1563,3 +1563,10 @@ entries for substantive historical mistakes.
   Baseline 158 tests passed with isolated Qt settings and Icarus; numerical
   matrix matched d36f965. Navigation check and query commands passed.
   No runtime or project format changes. Delivery: local phase checkpoint.
+
+2026-12-11 (Asia/Dhaka) | CB-Engine architecture
+  Shared the batch and live VCD parser while preserving picosecond results,
+  femtosecond streaming timestamps, aliases and batch event signals.
+  Reduced engine Python source by 15 lines. All 160 tests passed, including
+  real Icarus runs. Synthetic 100,000-transition output matched baseline.
+  Delivery: local source checkpoint. No package or executable change.
