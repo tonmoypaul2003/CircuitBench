@@ -8,6 +8,7 @@ import math
 from pathlib import Path
 import re
 from tempfile import NamedTemporaryFile
+from .connectivity import connectivity, marker_node, normalized_label, on_wire, port_groups, shared_port_pins
 from .plot_math import resolve_design, design_scalar
 from .qucs_library import PARAMETERS
 from .spice_library import MODEL_PORTS, model_statement, validate_subcircuit
@@ -578,81 +579,6 @@ class Project:
                 temp.unlink(missing_ok=True)
 
 
-def on_wire(point, wire):
-    (x, y), ((ax, ay), (bx, by)) = point, wire
-    return ((x-ax)*(by-ay) == (y-ay)*(bx-ax)
-            and min(ax, bx) <= x <= max(ax, bx) and min(ay, by) <= y <= max(ay, by))
-
-
-def port_groups(model):
-    """Return the physical pin indices for each distinct electrical port."""
-    groups = {}
-    for index, port in enumerate(model.get("source", {}).get("subcircuit_design", {}).get("ports", [])):
-        groups.setdefault(port["net"], []).append(index)
-    return list(groups.values())
-
-
-def shared_port_pins(project, part):
-    if part.kind != "X":
-        return set()
-    return {pin for group in port_groups(project.subcircuits.get(part.value, {}))
-            if len(group) > 1 for pin in group}
-
-
-def normalized_label(name):
-    return name.lower().replace("−", "-")
-
-
-def connectivity(project):
-    parent = {}
-
-    def find(point):
-        parent.setdefault(point, point)
-        while parent[point] != point:
-            parent[point] = parent[parent[point]]
-            point = parent[point]
-        return point
-
-    def join(a, b):
-        parent[find(b)] = find(a)
-
-    points = {point for part in project.parts for point in part.pins()}
-    points.update(point for wire in project.wires for point in wire)
-    points.update(project.junctions)
-    for point in sorted(points):
-        find(point)
-    for wire in project.wires:
-        for point in sorted(points):
-            if on_wire(point, wire):
-                join(wire[0], point)
-    for part in project.parts:
-        if part.kind != "X":
-            continue
-        pins = part.pins()
-        for group in port_groups(project.subcircuits.get(part.value, {})):
-            for index in group[1:]:
-                join(pins[group[0]], pins[index])
-    labels = {}
-    for part in project.parts:
-        if part.kind in "GN":
-            name = "0" if part.kind == "G" else normalized_label(part.value)
-            if not re.fullmatch(r"[a-z_][a-z0-9_+-]*|0", name, re.ASCII):
-                raise ValueError(f"{part.ref}: invalid net label {part.value!r}. Start with a letter or _, "
-                                 "then use letters, numbers, _, + or -.")
-            point = part.pins()[0]
-            join(labels.setdefault(name, point), point)
-    names = {}
-    for name in sorted(labels):
-        names.setdefault(find(labels[name]), name)
-    used = set(labels)
-    for index, root in enumerate(sorted({find(point) for point in points}), 1):
-        name = f"n{index}"
-        while name in used:
-            name += "_"
-        names.setdefault(root, name)
-    return {point: names[find(point)] for point in points}
-
-
 def source_tokens(value):
     return value.replace("(", " ").replace(")", " ").replace(",", " ").split()
 
@@ -842,16 +768,6 @@ def translate_selection(project, selected_parts, selected_wires, selected_juncti
             marker["points"] = [
                 list(shifted(p)) if tuple(p) in moving or any(on_wire(p, w) for w in moving_wires) else p
                 for p in marker["points"]]
-
-
-def marker_node(point, project, nodes):
-    point = tuple(point)
-    if point in nodes:
-        return nodes[point]
-    candidates = {nodes[wire[0]] for wire in project.wires if on_wire(point, wire)}
-    if len(candidates) == 1:
-        return candidates.pop()
-    raise ValueError(f"Marker at {point} needs an unambiguous wire or pin")
 
 
 def validate_design(project, *, check_nets=True):

@@ -93,7 +93,7 @@ def remove_selection(project, *, parts=(), wires=(), junctions=(), markers=()):
 
 def transform_part(project, part, x, y, rotation, *, box_size=None):
     """Move or rotate a part, rerouting exclusive terminal leads first."""
-    from .model import connectivity, on_wire
+    from .connectivity import connectivity, on_wire
 
     original = part.x, part.y, part.rotation, part.box_size
     original_wires = list(project.wires)
@@ -167,7 +167,8 @@ def rename_net(project, point, name):
     """Rename an existing net using the project's electrical label representation."""
     import re
     from .digital_schematic import digital_net_names
-    from .model import Part, connectivity, marker_node, normalized_label
+    from .connectivity import connectivity, marker_node, normalized_label
+    from .model import Part
 
     name = normalized_label(name.strip())
     if not re.fullmatch(r"[a-z_][a-z0-9_+-]*", name, re.ASCII):

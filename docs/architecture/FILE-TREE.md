@@ -19,6 +19,7 @@ capture dynamic calls. Feature ownership and associated tests are curated.
 - **device.symbols** — [circuitbench_gui/canvas.py](../../circuitbench_gui/canvas.py) · `Canvas.draw_symbol`
 - **digital.logic** — [circuitbench/digital_schematic.py](../../circuitbench/digital_schematic.py) · `compile_design`
 - **digital.testbench** — [circuitbench/digital_testbench.py](../../circuitbench/digital_testbench.py) · `run_testbench`
+- **electrical.connectivity** — [circuitbench/connectivity.py](../../circuitbench/connectivity.py) · `connectivity`
 - **handwriting.recognition** — [handwritten/vision.py](../../handwritten/vision.py) · `detect`
 - **hdl.compilation** — [circuitbench/hdl.py](../../circuitbench/hdl.py) · `run`
 - **project.serialization** — [circuitbench/model.py](../../circuitbench/model.py) · `Project.load`
@@ -50,6 +51,7 @@ Headless API, electrical models, simulation and results
 - [circuitbench/circuit.py](../../circuitbench/circuit.py) — Public circuit loading, storage and verification.
 - [circuitbench/commands.py](../../circuitbench/commands.py) — Shared component edits with validation before mutation.
 - [circuitbench/component.py](../../circuitbench/component.py) — Public component queries.
+- [circuitbench/connectivity.py](../../circuitbench/connectivity.py) — Electrical net extraction from a CircuitBench schematic document.
 - [circuitbench/digital.py](../../circuitbench/digital.py) — Pure Python digital circuits, timed stimulus and reusable chip interfaces.
 - [circuitbench/digital_schematic.py](../../circuitbench/digital_schematic.py) — Translate the main schematic's electrical connectivity to a digital design.
 - [circuitbench/digital_session.py](../../circuitbench/digital_session.py) — Persistent interactive simulation over a main-canvas schematic snapshot.

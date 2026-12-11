@@ -46,7 +46,11 @@ preserved and did not run for this work.
   behavior. The engine lost 15 physical lines. The 160-test suite passed.
   An identical 100,000-transition synthetic VCD took 0.114 s before and
   0.094 s after (minimum of three local runs). Broader cleanup remains open.
-- Phases 3–4. Separate an electrical snapshot from graphical state while
+- Phase 3 began with `connectivity.resolve_nets`, which accepts terminal
+  IDs, electrical links and labels. The schematic adapter supplies geometry
+  contacts and preserves the original naming order and legacy model imports.
+  All 161 tests passed and the numerical regression still matched d36f965.
+- Phases 3–4 remaining. Separate an electrical snapshot from graphical state while
   keeping Project.load/dump compatible. Then converge backend dispatch and
   lifecycle. Verify engine imports, connectivity, numerical parity and HDL.
 - Phases 5–7. Move graphical routing and interactions behind the editor's

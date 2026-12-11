@@ -58,6 +58,19 @@
       "tests/test_digital_testbench.py"
     ]
   },
+  "electrical.connectivity": {
+    "primary_file": "circuitbench/connectivity.py",
+    "primary_symbol": "connectivity",
+    "related_files": [
+      "circuitbench/model.py",
+      "circuitbench/digital_schematic.py"
+    ],
+    "tests": [
+      "tests/test_workbench.py",
+      "tests/test_digital_schematic.py",
+      "tests/test_hierarchy.py"
+    ]
+  },
   "handwriting.recognition": {
     "primary_file": "handwritten/vision.py",
     "primary_symbol": "detect",

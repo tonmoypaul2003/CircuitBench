@@ -1570,3 +1570,9 @@ entries for substantive historical mistakes.
   Reduced engine Python source by 15 lines. All 160 tests passed, including
   real Icarus runs. Synthetic 100,000-transition output matched baseline.
   Delivery: local source checkpoint. No package or executable change.
+
+2026-12-11 (Asia/Dhaka) | CB-Engine architecture
+  Extracted electrical net resolution by terminal IDs and separated the
+  schematic contact adapter. Legacy connectivity imports remain valid.
+  All 161 tests passed with Icarus; numerical matrix matched d36f965.
+  Delivery: local checkpoint. No project schema or binary changes.

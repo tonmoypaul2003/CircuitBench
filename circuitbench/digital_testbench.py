@@ -5,7 +5,7 @@ from dataclasses import dataclass
 
 from .digital import bits, time_ps
 from .digital_schematic import compile_design, digital_net_names, simulate_design
-from .model import connectivity
+from .connectivity import connectivity
 
 
 @dataclass(frozen=True)

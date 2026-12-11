@@ -1,6 +1,6 @@
 """Translate the main schematic's electrical connectivity to a digital design."""
 from . import digital, hdl
-from .model import connectivity
+from .connectivity import connectivity
 
 GROUPS = {
     "Digital · Gates": {

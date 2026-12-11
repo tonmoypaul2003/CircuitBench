@@ -152,3 +152,16 @@ assert not any(key.partition('.')[0] in ('PyQt6', 'circuitbench_gui', 'handwritt
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ElectricalConnectivityTests(unittest.TestCase):
+    def test_abstract_terminals_and_legacy_import(self):
+        from circuitbench.connectivity import connectivity, resolve_nets
+        from circuitbench.model import connectivity as legacy_connectivity
+
+        self.assertIs(connectivity, legacy_connectivity)
+        self.assertEqual(resolve_nets(
+            ["r1.a", "r1.b", "v1.a", "v1.b"],
+            [("r1.a", "v1.a")],
+            [("0", "r1.b"), ("0", "v1.b"), ("input", "v1.a")],
+        ), {"r1.a": "input", "r1.b": "0", "v1.a": "input", "v1.b": "0"})

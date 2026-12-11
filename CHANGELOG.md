@@ -7,6 +7,7 @@
 - Baseline at `ef13f4a` passed 158 tests and matched the analog numerical
   reference at absolute tolerance 1e-12 and relative tolerance 1e-9.
 - Consolidated batch and live VCD parsing. Existing trace APIs and time units remain compatible.
+- Separated electrical net resolution from schematic contact extraction. Existing imports and project files remain compatible.
 - [Refactoring status](docs/architecture/REFACTORING-REPORT.md) records the
   package versions, source metrics and outstanding milestones.
 
