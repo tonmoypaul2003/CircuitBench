@@ -11,13 +11,13 @@
   "design_variable_volts": 7.5,
   "noise_samples": 201,
   "status": "passed",
-  "source_tests_passed": 158,
-  "source_test_batches": "158 tests passed with isolated GUI settings and bundled Icarus.",
+  "source_tests_passed": 163,
+  "source_test_batches": "163 tests passed with isolated Qt settings and bundled Icarus.",
   "digital_desktop_smoke": true,
   "alarm_clock_testbench": true,
   "numerical_baseline": "d36f965",
-  "executable_path": "build/0.8.0-beta/CircuitBench.exe",
-  "executable_sha256": "4da6ed56fdbeb3990766871bfc5a48ea531b22fbde077a0d068e9d9bbfd2995b",
+  "executable_path": "build/0.8.1-beta/CircuitBench.exe",
+  "executable_sha256": "0f5ac9c2619b7adc76805881ee97f018a7f10adbcef2767fd892bca4053ed035",
   "main_canvas_digital_gui": true,
   "main_canvas_hdl": true,
   "editable_child_canvas": true,
@@ -48,5 +48,7 @@
   "simulation_output_on_demand": true,
   "notifications_main_window": true,
   "plot_toolbar_first_open": true,
-  "unified_digital_menu": true
+  "unified_digital_menu": true,
+  "electrical_snapshot": true,
+  "defender_scan": "No threats found on the Windows build host with real-time protection enabled."
 }

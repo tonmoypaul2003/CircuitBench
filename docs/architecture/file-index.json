@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "source_fingerprint": "d5a8ca35c84f9783190642935d323faa1350ea7a23e07d5652ddc43ec9b6a9db",
+  "source_fingerprint": "ab90ff28d8738d9f022cebc7ee98025792182ab33d4a05d7e48eb141799957b7",
   "packages": {
     "circuitbench": "Headless API, electrical models, simulation and results",
     "circuitbench_gui": "Qt application, construction, rendering and presentation",

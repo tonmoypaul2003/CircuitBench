@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "cb-gui"
-version = "0.8.0b0"
+version = "0.8.1b0"
 description = "CircuitBench desktop schematic and simulation interface"
 requires-python = ">=3.10"
 dependencies = ["cb-engine>=0.8.0b0,<0.9", "PyQt6==6.12.1"]

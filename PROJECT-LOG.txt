@@ -1595,3 +1595,12 @@ entries for substantive historical mistakes.
   All 163 tests passed with isolated Qt settings and Icarus; the numerical
   matrix matched d36f965 at atol=1e-12 and rtol=1e-9. Index check passed.
   Delivery: local source checkpoint only. No executable or release change.
+
+2026-12-11 (Asia/Dhaka) | Desktop v0.8.1 beta
+  Built the refactored desktop from exported source with matching package
+  versions. Original v0.8.0 beta binary was preserved. No CWB migration.
+  Verified 163 tests, numerical parity with d36f965, a Defender scan on
+  the build host with no threats detected, and packaged Windows smoke
+  including local recognition models and bundled Icarus. Root and
+  versioned executable hashes match.
+  Delivery: verified local build and release source checkpoint.

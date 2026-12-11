@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "cb-extensions"
-version = "0.8.0b0"
+version = "0.8.1b0"
 description = "Optional CircuitBench handwritten and image schematic tools"
 requires-python = ">=3.10"
 dependencies = [

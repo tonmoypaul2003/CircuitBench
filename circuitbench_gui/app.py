@@ -39,7 +39,7 @@ from circuitbench.simulation import discover_solver, prepare
 from .simulation_worker import SimulationWorker
 
 
-VERSION = "0.8.0-beta"
+VERSION = "0.8.1-beta"
 
 RUNTIME = Path(os.environ.get("CB_RUNTIME", Path(__file__).resolve().parent.parent / "runtime"))
 BUNDLED_SOLVER = RUNTIME / "ngspice" / "bin" / "ngspice_con.exe"

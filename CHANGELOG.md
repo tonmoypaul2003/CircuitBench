@@ -1,6 +1,6 @@
 # CircuitBench releases
 
-## Unreleased — 2026-12-11
+## v0.8.1 beta — 2026-12-11
 
 - Established the file tree, qualified symbol index, feature ownership map,
   and local freshness check. These development tools add no runtime requirements.
