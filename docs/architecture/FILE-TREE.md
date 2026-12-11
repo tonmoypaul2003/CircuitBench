@@ -207,4 +207,5 @@ Runnable examples
 
 Developer tools
 
+- [scripts/stage_android_qt.py](../../scripts/stage_android_qt.py) — Stage the shared CircuitBench workspace for Qt for Python on Android.
 - [scripts/update_file_index.py](../../scripts/update_file_index.py) — Generate and query the first-party CircuitBench source index.

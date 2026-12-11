@@ -1619,3 +1619,10 @@ entries for substantive historical mistakes.
   https://github.com/tonmoypaul2003/CircuitBench/releases/latest
   https://github.com/tonmoypaul2003/CircuitBench/releases/tag/v0.7.1-beta
   https://github.com/tonmoypaul2003/CircuitBench/releases/tag/v0.7.2-beta
+
+2026-12-12 (Asia/Dhaka) | Android packaging
+  Added Qt for Python source staging under build/android/qt-port and a
+  feature-parity checklist. Desktop runtime and .cwb handling were unchanged.
+  The staged PySide6 editor rendered offscreen on Windows and the ngspice
+  divider returned 5.0 V. Native Android deployment and device tests remain
+  pending. Delivery at verification: local source and staging output.

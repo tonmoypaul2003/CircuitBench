@@ -1,5 +1,9 @@
 # CircuitBench releases
 
+## Unreleased
+
+- Added a Qt for Python Android staging tool for the desktop workspace and shared engine. Android APK deployment and feature parity remain pending.
+
 ## v0.8.1 beta — 2026-12-11
 
 - Established the file tree, qualified symbol index, feature ownership map,

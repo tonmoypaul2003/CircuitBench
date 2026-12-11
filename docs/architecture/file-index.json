@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "source_fingerprint": "ab90ff28d8738d9f022cebc7ee98025792182ab33d4a05d7e48eb141799957b7",
+  "source_fingerprint": "57a5a6d6c797a3a54384e749ec15e1370c60fb32e2f129b7b80eec605ee6c4a7",
   "packages": {
     "circuitbench": "Headless API, electrical models, simulation and results",
     "circuitbench_gui": "Qt application, construction, rendering and presentation",
@@ -8080,6 +8080,34 @@
       "subsystem": "run",
       "responsibility": "run",
       "symbols": [],
+      "imports": [],
+      "consumers": [],
+      "tests": []
+    },
+    "scripts/stage_android_qt.py": {
+      "package": "scripts",
+      "subsystem": "stage_android_qt",
+      "responsibility": "Stage the shared CircuitBench workspace for Qt for Python on Android.",
+      "symbols": [
+        {
+          "name": "translate",
+          "kind": "function",
+          "line_start": 25,
+          "line_end": 31
+        },
+        {
+          "name": "stage",
+          "kind": "function",
+          "line_start": 34,
+          "line_end": 54
+        },
+        {
+          "name": "main",
+          "kind": "function",
+          "line_start": 57,
+          "line_end": 65
+        }
+      ],
       "imports": [],
       "consumers": [],
       "tests": []
