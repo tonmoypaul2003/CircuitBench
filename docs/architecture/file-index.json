@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "source_fingerprint": "57a5a6d6c797a3a54384e749ec15e1370c60fb32e2f129b7b80eec605ee6c4a7",
+  "source_fingerprint": "4584238e4b77282ff664f7379b4cb39a1f4cbfa969354f577a88c34342ed9a2d",
   "packages": {
     "circuitbench": "Headless API, electrical models, simulation and results",
     "circuitbench_gui": "Qt application, construction, rendering and presentation",
@@ -8080,6 +8080,22 @@
       "subsystem": "run",
       "responsibility": "run",
       "symbols": [],
+      "imports": [],
+      "consumers": [],
+      "tests": []
+    },
+    "scripts/build_android_qt_probe.py": {
+      "package": "scripts",
+      "subsystem": "build_android_qt_probe",
+      "responsibility": "Build a Qt Android packaging probe from a fresh CircuitBench staging tree.",
+      "symbols": [
+        {
+          "name": "main",
+          "kind": "function",
+          "line_start": 11,
+          "line_end": 43
+        }
+      ],
       "imports": [],
       "consumers": [],
       "tests": []

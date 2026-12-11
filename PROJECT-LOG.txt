@@ -1626,3 +1626,10 @@ entries for substantive historical mistakes.
   The staged PySide6 editor rendered offscreen on Windows and the ngspice
   divider returned 5.0 V. Native Android deployment and device tests remain
   pending. Delivery at verification: local source and staging output.
+
+2026-12-12 (Asia/Dhaka) | Android packaging
+  Added a Qt deployment probe wrapper for supported hosts. Verified the
+  Windows host guard and mocked dispatch with actual source staging.
+  WSL setup requires administrator elevation (DISM 740), and ADB listed
+  no targets. No Android APK or solver bundle was produced. Desktop
+  packaging and project format are unaffected. Delivery: source change.
