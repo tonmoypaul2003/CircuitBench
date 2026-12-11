@@ -1,5 +1,14 @@
 # CircuitBench releases
 
+## Unreleased — 2026-12-11
+
+- Established the file tree, qualified symbol index, feature ownership map,
+  and local freshness check. These development tools add no runtime requirements.
+- Baseline at `ef13f4a` passed 158 tests and matched the analog numerical
+  reference at absolute tolerance 1e-12 and relative tolerance 1e-9.
+- [Refactoring status](docs/architecture/REFACTORING-REPORT.md) records the
+  package versions, source metrics and outstanding milestones.
+
 ## v0.8 beta
 
 - Integrated native digital gates, flip-flops, logic ICs, clocks, and imported Verilog subcircuits into the main schematic canvas and component library.

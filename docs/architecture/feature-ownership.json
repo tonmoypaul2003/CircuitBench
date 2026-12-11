@@ -1,0 +1,143 @@
+{
+  "analysis.configuration": {
+    "primary_file": "circuitbench_gui/analysis_setup.py",
+    "primary_symbol": "setup",
+    "related_files": [
+      "circuitbench/analysis.py"
+    ],
+    "tests": [
+      "tests/test_gui.py"
+    ]
+  },
+  "canvas.interaction": {
+    "primary_file": "circuitbench_gui/canvas.py",
+    "primary_symbol": "Canvas.mousePressEvent",
+    "related_files": [],
+    "tests": [
+      "tests/test_gui.py"
+    ]
+  },
+  "device.parameters": {
+    "primary_file": "circuitbench/model.py",
+    "primary_symbol": "part_parameters",
+    "related_files": [
+      "circuitbench/commands.py"
+    ],
+    "tests": [
+      "tests/test_workbench.py"
+    ]
+  },
+  "device.symbols": {
+    "primary_file": "circuitbench_gui/canvas.py",
+    "primary_symbol": "Canvas.draw_symbol",
+    "related_files": [
+      "circuitbench_gui/device_symbols.py"
+    ],
+    "tests": [
+      "tests/test_gui.py"
+    ]
+  },
+  "digital.logic": {
+    "primary_file": "circuitbench/digital_schematic.py",
+    "primary_symbol": "compile_design",
+    "related_files": [
+      "circuitbench/digital.py"
+    ],
+    "tests": [
+      "tests/test_digital.py",
+      "tests/test_digital_schematic.py"
+    ]
+  },
+  "digital.testbench": {
+    "primary_file": "circuitbench/digital_testbench.py",
+    "primary_symbol": "run_testbench",
+    "related_files": [
+      "circuitbench_gui/digital_testbench.py"
+    ],
+    "tests": [
+      "tests/test_digital_testbench.py"
+    ]
+  },
+  "handwriting.recognition": {
+    "primary_file": "handwritten/vision.py",
+    "primary_symbol": "detect",
+    "related_files": [
+      "handwritten/drawing_window.py",
+      "handwritten/schematic_bridge.py"
+    ],
+    "tests": [
+      "tests/test_gui.py"
+    ]
+  },
+  "hdl.compilation": {
+    "primary_file": "circuitbench/hdl.py",
+    "primary_symbol": "run",
+    "related_files": [
+      "circuitbench/hdl_live.py"
+    ],
+    "tests": [
+      "tests/test_hdl_live.py"
+    ]
+  },
+  "project.serialization": {
+    "primary_file": "circuitbench/model.py",
+    "primary_symbol": "Project.load",
+    "related_files": [
+      "circuitbench/circuit.py"
+    ],
+    "tests": [
+      "tests/test_workbench.py"
+    ]
+  },
+  "simulation.cancellation": {
+    "primary_file": "circuitbench/simulation.py",
+    "primary_symbol": "execute_run",
+    "related_files": [
+      "circuitbench_gui/simulation_worker.py"
+    ],
+    "tests": [
+      "tests/test_engine.py"
+    ]
+  },
+  "simulation.ngspice": {
+    "primary_file": "circuitbench/simulation.py",
+    "primary_symbol": "NgspiceBackend",
+    "related_files": [
+      "circuitbench_gui/simulation_worker.py"
+    ],
+    "tests": [
+      "tests/test_engine.py",
+      "tests/regression/numerical_matrix.py"
+    ]
+  },
+  "subcircuit.hierarchy": {
+    "primary_file": "circuitbench/hierarchy.py",
+    "primary_symbol": "child_project",
+    "related_files": [
+      "circuitbench_gui/hierarchy_editor.py"
+    ],
+    "tests": [
+      "tests/test_hierarchy.py"
+    ]
+  },
+  "waveform.rendering": {
+    "primary_file": "circuitbench_gui/plotting.py",
+    "primary_symbol": "Waveform.paintEvent",
+    "related_files": [
+      "circuitbench_gui/digital_lanes.py"
+    ],
+    "tests": [
+      "tests/test_gui.py"
+    ]
+  },
+  "wire.routing": {
+    "primary_file": "circuitbench/commands.py",
+    "primary_symbol": "routed_move",
+    "related_files": [
+      "circuitbench_gui/canvas.py"
+    ],
+    "tests": [
+      "tests/test_gui.py"
+    ]
+  }
+}

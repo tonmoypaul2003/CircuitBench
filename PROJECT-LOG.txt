@@ -1556,3 +1556,10 @@ entries for substantive historical mistakes.
 
 2026-12-08 (Asia/Dhaka) | Desktop v0.8 beta delivery
   Simulation window and notification checkpoint 606f784 pushed to GitHub main.
+
+2026-12-11 (Asia/Dhaka) | Desktop / CB-Engine architecture
+  Recorded baseline ef13f4a and established source navigation, curated
+  feature ownership, a version log entry and automated freshness checks.
+  Baseline 158 tests passed with isolated Qt settings and Icarus; numerical
+  matrix matched d36f965. Navigation check and query commands passed.
+  No runtime or project format changes. Delivery: local phase checkpoint.
