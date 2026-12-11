@@ -1,6 +1,7 @@
 """Translate the main schematic's electrical connectivity to a digital design."""
 from . import digital, hdl
 from .connectivity import connectivity
+from .electrical import ElectricalDevice, ElectricalSnapshot, capture, digital_names
 
 GROUPS = {
     "Digital · Gates": {
@@ -53,60 +54,34 @@ def pinout(kind, options):
 
 def digital_net_names(project, nodes=None):
     """Name unlabeled nets by their most informative digital pin."""
-    from collections import Counter
-    import re
-
     nodes = connectivity(project) if nodes is None else nodes
     explicit = {nodes[part.pins()[0]] for part in project.parts if part.kind in "GN"}
     if project.subcircuit_design:
         explicit.update(port["net"] for port in project.subcircuit_design["ports"])
-    candidates = {}
-    for part in project.parts:
-        if part.kind != "DL":
-            continue
-        for point, pin in zip(part.pins(), part.port_names):
-            name = "clk" if part.value == "CLOCK" else pin.lower()
-            if not re.fullmatch(r"[a-z_][a-z0-9_]*", name, re.ASCII):
-                continue
-            priority = 2 if name == "clk" else 0 if name in ("in", "out") else 1
-            net = nodes[point]
-            if net not in candidates or priority > candidates[net][0]:
-                candidates[net] = priority, name
-    counts = Counter(name for _, name in candidates.values())
-    indices = Counter()
-    used = set(nodes.values())
-    renamed = {}
-    ordered_nets = dict.fromkeys(nodes[point] for point in sorted(nodes))
-    for net in (name for name in ordered_nets if name in candidates):
-        _, base = candidates[net]
-        indices[base] += 1
-        if net in explicit:
-            continue
-        name = f"{base}{indices[base]}" if counts[base] > 1 else base
-        while name in used:
-            indices[base] += 1
-            name = f"{base}{indices[base]}"
-        renamed[net] = name
-        used.add(name)
-    return {point: renamed.get(net, net) for point, net in nodes.items()}
+    devices = (ElectricalDevice(part.ref, part.kind, part.value, tuple(part.port_names),
+                                tuple(nodes[point] for point in part.pins()), {})
+               for part in project.parts if part.kind == "DL")
+    order = dict.fromkeys(nodes[point] for point in sorted(nodes))
+    names = digital_names(devices, order, explicit, order)
+    return {point: names[net] for point, net in nodes.items()}
 
 
 def compile_design(project, *, duration="100ns", _ports=(), _depth=0):
-    from .hierarchy import Port, child_project
     if _depth>8:
         raise ValueError("Subcircuits can be nested up to eight levels.")
+    circuit = project if isinstance(project, ElectricalSnapshot) else capture(project, depth=_depth)
     design = digital.Design("Schematic")
-    nodes = digital_net_names(project)
-    parts = [part for part in project.parts if part.kind=="DL"]
-    instances = [part for part in project.parts if part.kind=="X" and
-                 "source" in project.subcircuits[part.value]]
+    names = digital_names(circuit.devices, circuit.nets, circuit.explicit_nets, circuit.net_order)
+    parts = [part for part in circuit.devices if part.kind == "DL"]
+    instances = [part for part in circuit.devices if part.kind == "X" and
+                 "circuit" in circuit.definitions.get(part.value, {})]
     if not parts and not instances:
         raise ValueError("Place a digital component first.")
-    analog = [part.ref for part in project.parts if part.kind not in ("DL","N","G") and part not in instances]
+    analog = [part.ref for part in circuit.devices if part.kind != "DL" and part not in instances]
     if analog:
         raise ValueError("Digital simulation requires a digital-only schematic. Analog parts present: " +
                          ", ".join(analog))
-    wires = {part.ref: [nodes[point] for point in part.pins()] for part in parts}
+    wires = {part.ref: [names[net] for net in part.terminals] for part in parts}
     widths = {}
 
     def require(net, width):
@@ -142,12 +117,14 @@ def compile_design(project, *, duration="100ns", _ports=(), _depth=0):
             require(nets[-1],out)
     children = []
     for instance in instances:
-        child = child_project(project,instance)
-        ports = [Port.read(row) for row in child.subcircuit_design["ports"]]
+        child = circuit.definitions[instance.value]["circuit"]
+        ports = child.ports
+        if ports is None:
+            raise ValueError("Use Build reusable subcircuit to assign ports to this schematic.")
         nested,_ = compile_design(child,duration=duration,_ports=ports,_depth=_depth+1)
         binding = {}
-        for port,point in zip(ports,instance.pins()):
-            parent_net = nodes[point]
+        for port,net in zip(ports,instance.terminals):
+            parent_net = names[net]
             require(parent_net,nested.nets[port.net])
             binding[port.net] = parent_net
         children.append((instance,nested,binding))
@@ -164,16 +141,11 @@ def compile_design(project, *, duration="100ns", _ports=(), _depth=0):
             design.input(net,width,0)
         else:
             design.signal(net,width)
-    uses = {}
-    for part in project.parts:
-        for pin in part.pins():
-            net = nodes[pin]
-            uses[net] = uses.get(net,0)+1
     for part in parts:
-        if part.value in ("DFF","TFF","JKFF","SRFF","COUNTER"):
-            reset = wires[part.ref][-2]
-            if uses[reset]==1 and not any(reset==nodes[wire[0]] for wire in project.wires):
-                design.inputs[reset] = "0"
+        if part.value in ("DFF", "TFF", "JKFF", "SRFF", "COUNTER"):
+            reset = part.terminals[-2]
+            if circuit.pin_counts[reset] == 1 and reset not in circuit.wired_nets:
+                design.inputs[names[reset]] = "0"
     for part in parts:
         kind,options = part.value,part.digital
         nets = wires[part.ref]

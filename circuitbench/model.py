@@ -9,6 +9,7 @@ from pathlib import Path
 import re
 from tempfile import NamedTemporaryFile
 from .connectivity import connectivity, marker_node, normalized_label, on_wire, port_groups, shared_port_pins
+from .electrical import ElectricalSnapshot, capture
 from .plot_math import resolve_design, design_scalar
 from .qucs_library import PARAMETERS
 from .spice_library import MODEL_PORTS, model_statement, validate_subcircuit
@@ -823,19 +824,30 @@ def reusable_subcircuit(project):
 
 
 def emit_subcircuit(name, model, depth):
+    if "source" in model and depth <= 8:
+        project = Project.load(json.dumps(model["source"]))
+        model = {"circuit": capture(project, depth=depth)}
+    return _emit_electrical_subcircuit(name, model, depth)
+
+
+def _emit_electrical_subcircuit(name, model, depth):
     if depth > 8:
         raise ValueError("Subcircuits can be nested up to eight levels.")
-    if "source" in model:
-        project = Project.load(json.dumps(model["source"]))
-        if project.simulation_options:
+    if "circuit" in model:
+        circuit = model["circuit"]
+        if circuit.simulation_options:
             raise ValueError("Simulation options belong on the top-level schematic.")
-        ports = validate_design(project)["ports"]
-        if not ports:
+        if circuit.ports is None:
+            raise ValueError("Use Build reusable subcircuit to assign ports to this schematic.")
+        if not circuit.ports:
             raise ValueError(f"{name}: assign external ports before SPICE simulation.")
+        device_nets = {net for part in circuit.devices for net in part.terminals}
         port_map = {}
-        for port in ports:
-            port_map.setdefault(port["net"], f"cbp_{len(port_map)+1}")
-        elements, models, definitions, _ = compile_circuit(project, None, port_map, name, depth)
+        for port in circuit.ports:
+            if port.net not in device_nets:
+                raise ValueError(f"{port.name}: choose a net connected to a component and a valid side.")
+            port_map.setdefault(port.net, f"cbp_{len(port_map)+1}")
+        elements, models, definitions, _ = compile_circuit(circuit, None, port_map, name, depth)
         return [*definitions, " ".join([".subckt", name, *port_map.values()]), *elements, *models,
                 f".ends {name}"]
     parameters = model.get("parameters", {})
@@ -845,10 +857,11 @@ def emit_subcircuit(name, model, depth):
 
 
 def simulation_cards(project):
+    project = project if isinstance(project, ElectricalSnapshot) else capture(project)
     options = project.simulation_options
     if not isinstance(options,dict) or set(options)-{"temperature","ic","nodeset","couplings","reltol","abstol"}:
         raise ValueError("Unsupported simulation options")
-    nodes = set(connectivity(project).values())
+    nodes = project.nets
     variables = resolve_design(project.design_variables,number)
     cards = []
     if "temperature" in options:
@@ -870,7 +883,7 @@ def simulation_cards(project):
             if node=="0" or node not in nodes:
                 raise ValueError(f"Unknown or grounded {mode} node: {node}")
             cards.append(f".{mode} V({Profile.node(node)})={design_scalar(value,variables,number):.15g}")
-    inductors = {p.ref.upper() for p in project.parts if p.kind=="L"}
+    inductors = {p.ref.upper() for p in project.devices if p.kind=="L"}
     couplings = options.get("couplings",[])
     if not isinstance(couplings,list):
         raise ValueError("Couplings must be a list of [inductor, inductor, coefficient]")
@@ -911,24 +924,33 @@ def behavioral_value(value, variables, nodes, renamed):
 
 
 def netlist(project, measurements=None):
-    lines, models, definitions, refs = compile_circuit(project, measurements)
+    _require_analog(project.parts)
+    circuit = capture(project, include_markers=True)
+    lines, models, definitions, refs = compile_circuit(circuit, measurements)
     profile = project.profiles[project.active]
     directive = profile.directive()
     if profile.mode in ("DC","NOISE","TF") and profile.sweep_source.upper() not in refs:
         raise ValueError(f"Analysis source {profile.sweep_source} is missing from the schematic")
     if profile.mode in ("NOISE","PZ","SENS","TF","FOURIER"):
-        nodes = set(connectivity(project).values())
+        nodes = circuit.nets
         if profile.output_node.lower() not in nodes or (profile.mode=="PZ" and profile.input_node.lower() not in nodes):
             raise ValueError("Analysis needs existing named input/output nodes.")
-    return "\n".join(["CircuitBench", *lines, *models, *definitions, *simulation_cards(project), directive, ".end", ""])
+    return "\n".join(["CircuitBench", *lines, *models, *definitions, *simulation_cards(circuit), directive, ".end", ""])
+
+
+def _require_analog(parts):
+    if any(part.kind == "DL" for part in parts):
+        raise ValueError("Native digital parts use Digital simulation. Use the XSPICE gate models for SPICE circuits.")
 
 
 def compile_circuit(project, measurements, ports=None, scope="", depth=0):
-    if any(part.kind=="DL" for part in project.parts):
-        raise ValueError("Native digital parts use Digital simulation. Use the XSPICE gate models for SPICE circuits.")
-    nodes = connectivity(project)
-    devices = sorted((p for p in project.parts if p.kind not in "GN"), key=lambda p: p.ref.upper())
-    if not devices or (ports is None and "0" not in nodes.values()):
+    if not isinstance(project, ElectricalSnapshot):
+        _require_analog(project.parts)
+        project = capture(project, include_markers=ports is None, depth=depth)
+    _require_analog(project.devices)
+    nodes = project.nets
+    devices = sorted(project.devices, key=lambda part: part.ref.upper())
+    if not devices or (ports is None and "0" not in nodes):
         raise ValueError("Place electrical components and connect a ground reference")
     neighbors = {}
     refs, models, pin_counts = set(), set(), {}
@@ -940,7 +962,7 @@ def compile_circuit(project, measurements, ports=None, scope="", depth=0):
     names = {}
     if ports is not None:
         reserved = {value.lower() for value in ports.values()}
-        for i, node in enumerate(sorted(set(nodes.values()))):
+        for i, node in enumerate(sorted(nodes)):
             local = f"cbn_{i}"
             while local in reserved:
                 local += "_"
@@ -948,15 +970,17 @@ def compile_circuit(project, measurements, ports=None, scope="", depth=0):
     variables = resolve_design(project.design_variables,number)
     by_ref = {p.ref.upper(): p for p in devices}
     used_names = set(by_ref)
-    used_nodes = set(nodes.values())
+    used_nodes = set(nodes)
     sensors = {}
     reserved_model_names = set(project.device_models)|set(project.diode_models)|set(project.qucs_models)
     for index, marker in enumerate(project.markers if ports is None else (), 1):
         if marker["kind"] == "I":
             ref, pin = marker["ref"].upper(), marker["pin"]
-            if ref not in by_ref or not 0 <= pin < len(by_ref[ref].pins()):
+            if ref not in by_ref or not 0 <= pin < len(by_ref[ref].terminals):
                 raise ValueError(f"Current marker needs an existing pin on {ref}")
-            if pin in shared_port_pins(project, by_ref[ref]):
+            groups = (project.definitions.get(by_ref[ref].value, {}).get("pin_groups", ())
+                      if by_ref[ref].kind == "X" else ())
+            if any(len(group) > 1 and pin in group for group in groups):
                 raise ValueError(f"{ref}: use a current marker on an external component to measure a shared port")
             if (ref, pin) not in sensors:
                 tag = f"cwb{index}"
@@ -969,15 +993,17 @@ def compile_circuit(project, measurements, ports=None, scope="", depth=0):
             sensor, _ = sensors[ref, pin]
             if measurements is not None:
                 if marker.get("power"):
-                    pins = by_ref[ref].pins()
+                    pins = by_ref[ref].terminals
                     if len(pins)!=2:
                         raise ValueError("Power markers require a two-terminal component")
                     measurements.append((f"p({ref})", f"i({sensor.lower()})",
-                                         [f"v({nodes[p]})" for p in pins]))
+                                         [f"v({p})" for p in pins]))
                 else:
                     measurements.append((f"I({ref}:{pin+1})", f"i({sensor.lower()})", None))
         else:
-            nets = [marker_node(point, project, nodes) for point in marker["points"]]
+            if "error" in marker:
+                raise ValueError(marker["error"])
+            nets = marker["nets"]
             args = [f"v({node})" for node in nets]
             if measurements is not None:
                 measurements.append((" − ".join(args), args[0], args[1] if len(args) == 2 else None))
@@ -986,10 +1012,10 @@ def compile_circuit(project, measurements, ports=None, scope="", depth=0):
         if ref in refs or not re.fullmatch(part.kind + r"[A-Z0-9_]+", ref, re.ASCII):
             raise ValueError(f"Invalid or duplicate designator {part.ref}")
         refs.add(ref)
-        terminals = [nodes[pin] for pin in part.pins()]
+        terminals = list(part.terminals)
         pin_indices = list(range(len(terminals)))
         if part.kind == "X":
-            groups = port_groups(project.subcircuits.get(part.value, {}))
+            groups = project.definitions.get(part.value, {}).get("pin_groups", ())
             if groups:
                 pin_indices = [group[0] for group in groups]
                 terminals = [terminals[i] for i in pin_indices]
@@ -1018,7 +1044,7 @@ def compile_circuit(project, measurements, ports=None, scope="", depth=0):
             if part.kind=="U":
                 ref = "G"+ref
         elif part.kind=="B":
-            value = behavioral_value(value,variables,set(nodes.values()),names)
+            value = behavioral_value(value,variables,nodes,names)
         elif part.kind in "YZ":
             tokens = value.split()
             gate = tokens.pop(0).lower() if part.kind=="Y" and tokens else "inverter"
@@ -1053,20 +1079,22 @@ def compile_circuit(project, measurements, ports=None, scope="", depth=0):
         elif part.kind in "VI":
             value = source_value(value)
         elif part.kind == "X":
-            if value not in project.subcircuits or part.port_names != project.subcircuits[value]["ports"]:
+            if value not in project.definitions or part.port_names != project.definitions[value]["ports"]:
                 raise ValueError(f"{ref}: unknown subcircuit or mismatched port order")
-            model = project.subcircuits[value]
+            model = project.definitions[value]
             name = scoped_name(scope,value) if scope else value
             overrides = project.instance_variables.get(part.ref,{})
             pending = ""
             if overrides:
-                if "source" in model:
-                    source = Project.load(json.dumps(model["source"]))
+                if "circuit" in model:
+                    source = model["circuit"]
                     if overrides.keys()-source.design_variables.keys():
                         raise ValueError(f"{ref}: unknown embedded design variable")
-                    source.design_variables.update({k:f"{design_scalar(v,variables,number):.15g}" for k,v in overrides.items()})
+                    values = {**source.design_variables,
+                              **{key: f"{design_scalar(value, variables, number):.15g}"
+                                 for key, value in overrides.items()}}
                     name = scoped_name(scope or value,"instance/"+ref)
-                    model = {**model,"source":json.loads(source.dump())}
+                    model = {**model, "circuit": replace(source, design_variables=values)}
                 else:
                     if overrides.keys()-model.get("parameters",{}).keys():
                         raise ValueError(f"{ref}: unknown SPICE subcircuit parameter")
@@ -1108,7 +1136,7 @@ def compile_circuit(project, measurements, ports=None, scope="", depth=0):
             raise ValueError(f"{endpoints[0]}: dangling terminal on {node}")
     definitions = []
     for name in sorted(subcircuits):
-        definitions.extend(emit_subcircuit(name,subcircuits[name],depth+1))
+        definitions.extend(_emit_electrical_subcircuit(name,subcircuits[name],depth+1))
     return lines, sorted(models), definitions, refs
 
 

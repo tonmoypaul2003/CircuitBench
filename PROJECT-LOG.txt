@@ -1587,3 +1587,11 @@ entries for substantive historical mistakes.
   All 161 tests passed and the numerical matrix matched d36f965.
   Delivery: local source checkpoint and test wheels. Existing Windows
   executable preserved for review. No push or package publication.
+
+2026-12-11 (Asia/Dhaka) | CB-Engine architecture
+  Added detached electrical snapshots for SPICE and digital compilation,
+  including hierarchy, models, terminal bindings and measurement targets.
+  Existing Project APIs and CWB serialization remain compatible.
+  All 163 tests passed with isolated Qt settings and Icarus; the numerical
+  matrix matched d36f965 at atol=1e-12 and rtol=1e-9. Index check passed.
+  Delivery: local source checkpoint only. No executable or release change.

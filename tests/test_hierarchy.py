@@ -85,3 +85,34 @@ class HierarchyTests(unittest.TestCase):
         design,_ = compile_design(wrapper)
         self.assertEqual(len(design.gates),2)
         self.assertIn("XL.q1",design.nets)
+
+
+    def test_nested_digital_snapshot_compiles_without_loading_a_schematic(self):
+        from unittest.mock import patch
+        from circuitbench.electrical import capture
+
+        child = Project()
+        gate = block(child, "NOT", 0, 0, size=80)
+        connect(child, gate.pins()[0], "in")
+        connect(child, gate.pins()[1], "out")
+        child.subcircuit_design = {"name": "INVERTER", "ports": [
+            dict(name="A", net="in", side="Left", domain="digital"),
+            dict(name="Y", net="out", side="Right", domain="digital"),
+        ]}
+        parent = Project()
+        name = import_definition(parent, child)
+        instance = Part("X1", "X", 12, 0, name, port_names=["A", "Y"], port_sides=["Left", "Right"])
+        parent.parts.append(instance)
+        source = block(parent, "INPUT", 0, 0, initial="1")
+        connect(parent, source.pins()[0], "input")
+        connect(parent, instance.pins()[0], "input")
+        connect(parent, instance.pins()[1], "output")
+        loaded = Project.load(parent.dump())
+        snapshot = capture(loaded)
+        expected, wires = compile_design(loaded)
+        self.assertNotIn("size", snapshot.definitions[name]["circuit"].devices[0].digital)
+        loaded.subcircuits.clear()
+        with patch.object(Project, "load", side_effect=AssertionError("Compiler read schematic data")):
+            design, actual_wires = compile_design(snapshot)
+        self.assertEqual(design.dumps(), expected.dumps())
+        self.assertEqual(actual_wires, wires)

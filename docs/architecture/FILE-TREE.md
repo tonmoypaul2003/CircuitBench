@@ -20,6 +20,7 @@ capture dynamic calls. Feature ownership and associated tests are curated.
 - **digital.logic** — [circuitbench/digital_schematic.py](../../circuitbench/digital_schematic.py) · `compile_design`
 - **digital.testbench** — [circuitbench/digital_testbench.py](../../circuitbench/digital_testbench.py) · `run_testbench`
 - **electrical.connectivity** — [circuitbench/connectivity.py](../../circuitbench/connectivity.py) · `connectivity`
+- **electrical.snapshot** — [circuitbench/electrical.py](../../circuitbench/electrical.py) · `capture`
 - **handwriting.recognition** — [handwritten/vision.py](../../handwritten/vision.py) · `detect`
 - **hdl.compilation** — [circuitbench/hdl.py](../../circuitbench/hdl.py) · `run`
 - **project.serialization** — [circuitbench/model.py](../../circuitbench/model.py) · `Project.load`
@@ -56,6 +57,7 @@ Headless API, electrical models, simulation and results
 - [circuitbench/digital_schematic.py](../../circuitbench/digital_schematic.py) — Translate the main schematic's electrical connectivity to a digital design.
 - [circuitbench/digital_session.py](../../circuitbench/digital_session.py) — Persistent interactive simulation over a main-canvas schematic snapshot.
 - [circuitbench/digital_testbench.py](../../circuitbench/digital_testbench.py) — Timed testbenches for native and Verilog-based digital schematics.
+- [circuitbench/electrical.py](../../circuitbench/electrical.py) — Detached electrical inputs shared by the SPICE and digital compilers.
 - [circuitbench/hdl.py](../../circuitbench/hdl.py) — Icarus Verilog integration and schematic-driven HDL stimuli.
 - [circuitbench/hdl_live.py](../../circuitbench/hdl_live.py) — A persistent Icarus session for a connected digital schematic.
 - [circuitbench/hierarchy.py](../../circuitbench/hierarchy.py) — Shared typed interfaces for embedded schematic definitions.

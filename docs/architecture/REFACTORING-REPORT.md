@@ -75,10 +75,24 @@ The installed GUI launched without recognition. After installing the extension,
 the GUI opened the drawing window and both packaged support resources were present.
 The wheels use separately provisioned models and solver binaries.
 
-Next extract the coordinate-free electrical snapshot used by analog and digital
-compilers. Start with `model.compile_circuit` and
-`digital_schematic.compile_design`, using `connectivity.resolve_nets` and
-preserving .cwb fields and public imports. Run the full suite, numerical matrix
-and index freshness check. Backend lifecycle unification, graphical ownership,
-additional consolidation and equivalent visual captures remain open.
-The flagged Windows executable was neither rebuilt nor used for verification.
+### Electrical snapshot checkpoint
+
+Both compilers now receive a detached electrical snapshot through their
+existing Project entry points. The snapshot records named nets, terminal
+bindings, simulation parameters, models, recursive electrical subcircuits,
+and resolved analog measurement targets. It omits graphical positions,
+orientations, wire segments, symbol size and layout styling. The document
+adapter retains the historical ordering of automatically assigned net
+names. Saved .cwb files and public Project-based entry points are unchanged.
+
+Verified 163 tests with Icarus and isolated Qt settings. The numerical
+matrix matched d36f965 at absolute tolerance 1e-12 and relative tolerance
+1e-9. Added snapshots that compile after schematic edits and a nested
+digital case that forbids reading a schematic during compilation.
+
+Next compare the ngspice worker, digital batch and live session lifecycle
+paths before unifying execution. Start at `simulation.execute_run` and
+`digital_session.DigitalSession`. Keep existing cancellation, run logging
+and result persistence behavior. Graphical ownership and equivalent visual
+captures also remain open. The Windows release executable was not rebuilt
+or executed.

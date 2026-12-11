@@ -165,3 +165,24 @@ class ElectricalConnectivityTests(unittest.TestCase):
             [("r1.a", "v1.a")],
             [("0", "r1.b"), ("0", "v1.b"), ("input", "v1.a")],
         ), {"r1.a": "input", "r1.b": "0", "v1.a": "input", "v1.b": "0"})
+
+
+    def test_spice_snapshot_keeps_terminals_markers_and_values_after_document_edits(self):
+        from circuitbench.electrical import capture
+        from circuitbench.model import compile_circuit, example
+
+        document = example()
+        document.markers = [{"kind": "V", "points": [document.parts[1].pins()[1]]}]
+        original = document.dump()
+        snapshot = capture(document, include_markers=True)
+        self.assertEqual(document.dump(), original)
+        self.assertFalse(hasattr(snapshot.devices[0], "x"))
+        self.assertFalse(hasattr(snapshot, "wires"))
+        expected_measurements = []
+        expected = compile_circuit(document, expected_measurements)
+        document.parts[1].x += 20
+        document.parts[1].value = "5k"
+        document.markers.clear()
+        measurements = []
+        self.assertEqual(compile_circuit(snapshot, measurements), expected)
+        self.assertEqual(measurements, expected_measurements)
