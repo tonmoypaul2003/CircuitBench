@@ -10,7 +10,7 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe app.py
 ```
 
-Install `-e "packages/cb-gui[recognition]"` as well if you are working on handwriting recognition. The source desktop can use the bundled ngspice runtime. Set the NGSPICE environment variable to select another executable. For engine-only development, install the root package with `python -m pip install -e .` and see the [Python API guide](docs/architecture/PYTHON-API.md).
+For local handwriting development, add `-e packages/cb-extensions` to the install command. In installed distributions, `cb-gui[recognition]` brings in CB-Extensions. The extension retains the `handwritten` namespace and its separately provisioned model files. The source desktop can use the bundled ngspice runtime. Set the NGSPICE environment variable to select another executable. For engine-only development, install the root package with `python -m pip install -e .` and see the [Python API guide](docs/architecture/PYTHON-API.md).
 
 ## Run the checks
 

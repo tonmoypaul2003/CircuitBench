@@ -2230,7 +2230,13 @@ class Editor(QMainWindow):
             self.statusBar().showMessage("Wait for the current simulation to finish.", 5000)
             return
         if self.handwriting_window is None:
-            from handwritten.drawing_window import DrawingWindow
+            try:
+                from handwritten.drawing_window import DrawingWindow
+            except ModuleNotFoundError as error:
+                if error.name not in {"handwritten", "cv2", "onnxruntime", "segno"}:
+                    raise
+                self.error("Install cb-gui[recognition] to use the handwriting tools.")
+                return
             window=DrawingWindow(self,lambda:Editor(editorial_only=True))
             self.handwriting_window=window
             window.destroyed.connect(self.clear_handwriting_window)

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "source_fingerprint": "0ae8d4a6c2582e4c2a97f3b372915c64c23c1797a2017383c230ca003fc0fd2f",
+  "source_fingerprint": "c5567c0c8ffeddc0ded0c89e409aeaed60953fb39dbba816881780032b96146b",
   "packages": {
     "circuitbench": "Headless API, electrical models, simulation and results",
     "circuitbench_gui": "Qt application, construction, rendering and presentation",
@@ -2535,7 +2535,7 @@
           "name": "Editor",
           "kind": "class",
           "line_start": 83,
-          "line_end": 3093
+          "line_end": 3099
         },
         {
           "name": "Editor.__init__",
@@ -3033,313 +3033,313 @@
           "name": "Editor.open_handwritten",
           "kind": "method",
           "line_start": 2228,
-          "line_end": 2242
+          "line_end": 2248
         },
         {
           "name": "Editor.clear_handwriting_window",
           "kind": "method",
-          "line_start": 2244,
-          "line_end": 2245
+          "line_start": 2250,
+          "line_end": 2251
         },
         {
           "name": "Editor.new_document",
           "kind": "method",
-          "line_start": 2247,
-          "line_end": 2252
+          "line_start": 2253,
+          "line_end": 2258
         },
         {
           "name": "Editor.open_project",
           "kind": "method",
-          "line_start": 2254,
-          "line_end": 2264
+          "line_start": 2260,
+          "line_end": 2270
         },
         {
           "name": "Editor.load_ac_example",
           "kind": "method",
-          "line_start": 2266,
-          "line_end": 2272
+          "line_start": 2272,
+          "line_end": 2278
         },
         {
           "name": "Editor.save",
           "kind": "method",
-          "line_start": 2274,
-          "line_end": 2297
+          "line_start": 2280,
+          "line_end": 2303
         },
         {
           "name": "Editor.change_profile",
           "kind": "method",
-          "line_start": 2299,
-          "line_end": 2303
+          "line_start": 2305,
+          "line_end": 2309
         },
         {
           "name": "Editor.new_profile",
           "kind": "method",
-          "line_start": 2305,
-          "line_end": 2327
+          "line_start": 2311,
+          "line_end": 2333
         },
         {
           "name": "Editor.remove_profile",
           "kind": "method",
-          "line_start": 2329,
-          "line_end": 2335
+          "line_start": 2335,
+          "line_end": 2341
         },
         {
           "name": "Editor.edit_profile",
           "kind": "method",
-          "line_start": 2337,
-          "line_end": 2369
+          "line_start": 2343,
+          "line_end": 2375
         },
         {
           "name": "Editor.edit_model",
           "kind": "method",
-          "line_start": 2371,
-          "line_end": 2404
+          "line_start": 2377,
+          "line_end": 2410
         },
         {
           "name": "Editor.edit_selection",
           "kind": "method",
-          "line_start": 2406,
-          "line_end": 2418
+          "line_start": 2412,
+          "line_end": 2424
         },
         {
           "name": "Editor.install_notification_settings",
           "kind": "method",
-          "line_start": 2420,
-          "line_end": 2437
+          "line_start": 2426,
+          "line_end": 2443
         },
         {
           "name": "Editor.edit_notification_delay",
           "kind": "method",
-          "line_start": 2439,
-          "line_end": 2445
+          "line_start": 2445,
+          "line_end": 2451
         },
         {
           "name": "Editor.set_notification_delay",
           "kind": "method",
-          "line_start": 2447,
-          "line_end": 2449
+          "line_start": 2453,
+          "line_end": 2455
         },
         {
           "name": "Editor.set_notification_placement",
           "kind": "method",
-          "line_start": 2451,
-          "line_end": 2457
+          "line_start": 2457,
+          "line_end": 2463
         },
         {
           "name": "Editor.show_notification_history",
           "kind": "method",
-          "line_start": 2459,
-          "line_end": 2482
+          "line_start": 2465,
+          "line_end": 2488
         },
         {
           "name": "Editor.show_output_tab",
           "kind": "method",
-          "line_start": 2484,
-          "line_end": 2488
+          "line_start": 2490,
+          "line_end": 2494
         },
         {
           "name": "Editor.show_diagnostics",
           "kind": "method",
-          "line_start": 2490,
-          "line_end": 2491
+          "line_start": 2496,
+          "line_end": 2497
         },
         {
           "name": "Editor.notify",
           "kind": "method",
-          "line_start": 2493,
-          "line_end": 2499
+          "line_start": 2499,
+          "line_end": 2505
         },
         {
           "name": "Editor.error",
           "kind": "method",
-          "line_start": 2501,
-          "line_end": 2505
+          "line_start": 2507,
+          "line_end": 2511
         },
         {
           "name": "Editor.preview",
           "kind": "method",
-          "line_start": 2507,
-          "line_end": 2516
+          "line_start": 2513,
+          "line_end": 2522
         },
         {
           "name": "Editor.choose_solver",
           "kind": "method",
-          "line_start": 2518,
-          "line_end": 2521
+          "line_start": 2524,
+          "line_end": 2527
         },
         {
           "name": "Editor.reset_solver",
           "kind": "method",
-          "line_start": 2523,
-          "line_end": 2524
+          "line_start": 2529,
+          "line_end": 2530
         },
         {
           "name": "Editor.set_solver_path",
           "kind": "method",
-          "line_start": 2526,
-          "line_end": 2531
+          "line_start": 2532,
+          "line_end": 2537
         },
         {
           "name": "Editor.runs_root",
           "kind": "method",
-          "line_start": 2533,
-          "line_end": 2534
+          "line_start": 2539,
+          "line_end": 2540
         },
         {
           "name": "Editor.open_run_history",
           "kind": "method",
-          "line_start": 2536,
-          "line_end": 2538
+          "line_start": 2542,
+          "line_end": 2544
         },
         {
           "name": "Editor.append_run_diagnostics",
           "kind": "method",
-          "line_start": 2540,
-          "line_end": 2558
+          "line_start": 2546,
+          "line_end": 2564
         },
         {
           "name": "Editor.describe_run",
           "kind": "method",
-          "line_start": 2560,
-          "line_end": 2624
+          "line_start": 2566,
+          "line_end": 2630
         },
         {
           "name": "Editor.load_saved_run",
           "kind": "method",
-          "line_start": 2626,
-          "line_end": 2642
+          "line_start": 2632,
+          "line_end": 2648
         },
         {
           "name": "Editor.run",
           "kind": "method",
-          "line_start": 2644,
-          "line_end": 2676
+          "line_start": 2650,
+          "line_end": 2682
         },
         {
           "name": "Editor.run_next",
           "kind": "method",
-          "line_start": 2678,
-          "line_end": 2718
+          "line_start": 2684,
+          "line_end": 2724
         },
         {
           "name": "Editor.cancel",
           "kind": "method",
-          "line_start": 2720,
-          "line_end": 2723
+          "line_start": 2726,
+          "line_end": 2729
         },
         {
           "name": "Editor.finished",
           "kind": "method",
-          "line_start": 2725,
-          "line_end": 2787
+          "line_start": 2731,
+          "line_end": 2793
         },
         {
           "name": "Editor.publish_run_result",
           "kind": "method",
-          "line_start": 2789,
-          "line_end": 2798
+          "line_start": 2795,
+          "line_end": 2804
         },
         {
           "name": "Editor.run_scripted_analysis",
           "kind": "method",
-          "line_start": 2800,
-          "line_end": 2831
+          "line_start": 2806,
+          "line_end": 2837
         },
         {
           "name": "Editor.show_run_result",
           "kind": "method",
-          "line_start": 2833,
-          "line_end": 2873
+          "line_start": 2839,
+          "line_end": 2879
         },
         {
           "name": "Editor.open_ac_source",
           "kind": "method",
-          "line_start": 2875,
-          "line_end": 2895
+          "line_start": 2881,
+          "line_end": 2901
         },
         {
           "name": "Editor.show_plot",
           "kind": "method",
-          "line_start": 2897,
-          "line_end": 2941
+          "line_start": 2903,
+          "line_end": 2947
         },
         {
           "name": "Editor.return_to_schematic",
           "kind": "method",
-          "line_start": 2943,
-          "line_end": 2951
+          "line_start": 2949,
+          "line_end": 2957
         },
         {
           "name": "Editor.open_plots",
           "kind": "method",
-          "line_start": 2953,
-          "line_end": 2962
+          "line_start": 2959,
+          "line_end": 2968
         },
         {
           "name": "Editor.run_plot_command",
           "kind": "method",
-          "line_start": 2964,
-          "line_end": 2985
+          "line_start": 2970,
+          "line_end": 2991
         },
         {
           "name": "Editor.sync_plot_page_tools",
           "kind": "method",
-          "line_start": 2987,
-          "line_end": 2991
+          "line_start": 2993,
+          "line_end": 2997
         },
         {
           "name": "Editor.add_plot_page",
           "kind": "method",
-          "line_start": 2993,
-          "line_end": 3001
+          "line_start": 2999,
+          "line_end": 3007
         },
         {
           "name": "Editor.duplicate_plot_page",
           "kind": "method",
-          "line_start": 3003,
-          "line_end": 3005
+          "line_start": 3009,
+          "line_end": 3011
         },
         {
           "name": "Editor.rename_plot_page",
           "kind": "method",
-          "line_start": 3007,
-          "line_end": 3013
+          "line_start": 3013,
+          "line_end": 3019
         },
         {
           "name": "Editor.close_plot_page",
           "kind": "method",
-          "line_start": 3015,
-          "line_end": 3031
+          "line_start": 3021,
+          "line_end": 3037
         },
         {
           "name": "Editor.open_waveform",
           "kind": "method",
-          "line_start": 3033,
-          "line_end": 3045
+          "line_start": 3039,
+          "line_end": 3051
         },
         {
           "name": "Editor.export_plot_page",
           "kind": "method",
-          "line_start": 3047,
-          "line_end": 3052
+          "line_start": 3053,
+          "line_end": 3058
         },
         {
           "name": "Editor.export_waveform",
           "kind": "method",
-          "line_start": 3054,
-          "line_end": 3068
+          "line_start": 3060,
+          "line_end": 3074
         },
         {
           "name": "Editor.closeEvent",
           "kind": "method",
-          "line_start": 3070,
-          "line_end": 3093
+          "line_start": 3076,
+          "line_end": 3099
         },
         {
           "name": "main",
           "kind": "function",
-          "line_start": 3096,
-          "line_end": 3113
+          "line_start": 3102,
+          "line_end": 3119
         }
       ],
       "imports": [
@@ -7971,6 +7971,15 @@
       "package": "root",
       "subsystem": "pack-icarus",
       "responsibility": "pack icarus",
+      "symbols": [],
+      "imports": [],
+      "consumers": [],
+      "tests": []
+    },
+    "packages/cb-extensions/pyproject.toml": {
+      "package": "packages",
+      "subsystem": "pyproject",
+      "responsibility": "pyproject",
       "symbols": [],
       "imports": [],
       "consumers": [],

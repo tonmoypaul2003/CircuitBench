@@ -63,3 +63,22 @@ preserved and did not run for this work.
 
 The architecture migration remains open. [CHANGELOG.md](../../CHANGELOG.md)
 records the phase changes. Baseline command outputs are local under .build.
+
+
+## Optional package checkpoint and resumption
+
+CB-Extensions has its own 0.8.0b0 distribution and retains the handwritten
+import namespace. CB-GUI now declares 0.8.0b0 and accepts compatible 0.8
+engine versions. All three wheels built and installed in an isolated folder.
+The installed engine ran ngspice without GUI or AI imports and returned 5 V.
+The installed GUI launched without recognition. After installing the extension,
+the GUI opened the drawing window and both packaged support resources were present.
+The wheels use separately provisioned models and solver binaries.
+
+Next extract the coordinate-free electrical snapshot used by analog and digital
+compilers. Start with `model.compile_circuit` and
+`digital_schematic.compile_design`, using `connectivity.resolve_nets` and
+preserving .cwb fields and public imports. Run the full suite, numerical matrix
+and index freshness check. Backend lifecycle unification, graphical ownership,
+additional consolidation and equivalent visual captures remain open.
+The flagged Windows executable was neither rebuilt nor used for verification.

@@ -165,6 +165,7 @@ Legacy import and launch compatibility
 
 Distribution packaging
 
+- [packages/cb-extensions/pyproject.toml](../../packages/cb-extensions/pyproject.toml) — pyproject
 - [packages/cb-gui/pyproject.toml](../../packages/cb-gui/pyproject.toml) — pyproject
 
 ### tests

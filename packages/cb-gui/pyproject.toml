@@ -4,21 +4,20 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "cb-gui"
-version = "0.7.2b0"
+version = "0.8.0b0"
 description = "CircuitBench desktop schematic and simulation interface"
 requires-python = ">=3.10"
-dependencies = ["cb-engine==0.7.2b0", "PyQt6==6.12.1", "segno==1.6.6"]
+dependencies = ["cb-engine>=0.8.0b0,<0.9", "PyQt6==6.12.1"]
 
 [project.optional-dependencies]
-recognition = ["opencv-python-headless", "onnxruntime"]
+recognition = ["cb-extensions>=0.8.0b0,<0.9"]
 
 [project.gui-scripts]
 circuitbench = "circuitbench_gui.app:main"
 
 [tool.setuptools]
-packages = ["circuitbench_gui", "handwritten"]
+packages = ["circuitbench_gui"]
 package-dir = {"" = "../.."}
 
 [tool.setuptools.package-data]
 circuitbench_gui = ["CircuitBench.qss"]
-handwritten = ["windows_ocr.ps1", "web_canvas.html"]

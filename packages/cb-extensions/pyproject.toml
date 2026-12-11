@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cb-extensions"
+version = "0.8.0b0"
+description = "Optional CircuitBench handwritten and image schematic tools"
+requires-python = ">=3.10"
+dependencies = [
+    "cb-engine>=0.8.0b0,<0.9",
+    "PyQt6==6.12.1",
+    "opencv-python-headless",
+    "onnxruntime",
+    "segno==1.6.6",
+]
+
+[tool.setuptools]
+packages = ["handwritten"]
+package-dir = {"" = "../.."}
+
+[tool.setuptools.package-data]
+handwritten = ["windows_ocr.ps1", "web_canvas.html"]

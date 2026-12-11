@@ -1576,3 +1576,14 @@ entries for substantive historical mistakes.
   schematic contact adapter. Legacy connectivity imports remain valid.
   All 161 tests passed with Icarus; numerical matrix matched d36f965.
   Delivery: local checkpoint. No project schema or binary changes.
+
+2026-12-11 (Asia/Dhaka) | Desktop / CB-Extensions packaging
+  Separated optional recognition into an installable distribution and
+  aligned GUI metadata with the 0.8 beta engine. Existing handwritten
+  import paths and editable desktop launch remain supported.
+  All three wheels built and installed for checks. The headless engine
+  returned 5 V with ngspice. The GUI launched with no recognition
+  package, then opened the drawing window after installing it.
+  All 161 tests passed and the numerical matrix matched d36f965.
+  Delivery: local source checkpoint and test wheels. Existing Windows
+  executable preserved for review. No push or package publication.
