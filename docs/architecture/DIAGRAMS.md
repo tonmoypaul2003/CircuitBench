@@ -14,9 +14,11 @@ metadata. Diagrams can be exported as SVG.
 ## State machine from a digital run
 
 Run a timing simulation or capture an interactive digital run. Open
-**View → Diagrams → State machine from digital run** and enter the signal names
-that encode the state, in the desired order. For a counter, choose its output
-bus. The graph lays out known states in first-observed order. Its filled dot marks
+**View → Diagrams → State machine from digital run**. CircuitBench generates
+the graph immediately, preferring recognized flip-flop, latch and counter
+outputs. The **Available signals** and **Included state signals** sections
+let you add or drop signals and redraw. Export uses the currently displayed
+graph. The graph lays out known states in first-observed order. Its filled dot marks
 the first observed state. Arrows show transition counts and first occurrence
 times, with dashed paths for transitions to earlier states. Updates at the same timestamp
 are applied together. Intervals containing X or Z break the transition chain.

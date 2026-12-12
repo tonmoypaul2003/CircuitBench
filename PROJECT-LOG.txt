@@ -1761,3 +1761,10 @@ entries for substantive historical mistakes.
   verified their identical SHA-256:
   ee8300467d49caf874d15327f3b0ff45f07319b25b1b90725bfdc9a8dbb5456a
   Source pushed. Executable delivery: local.
+
+2026-12-12 (Asia/Dhaka) | Desktop state signal selection
+  State graphs open automatically using captured signals, with separate
+  Included and Available lists to add or drop signals. The SVG export
+  updates with the graph. Project and trace formats remain unchanged.
+  Verified automatic generation, add/drop redraw, and retention after a
+  rejected selection. Targeted tests passed. Delivery: source.

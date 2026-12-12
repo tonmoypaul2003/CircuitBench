@@ -14,7 +14,6 @@ from PyQt6.QtWidgets import (
 from circuitbench.digital_schematic import pinout
 from circuitbench.electrical import capture
 from circuitbench.model import connectivity, schematic_bounds
-from circuitbench.state_diagram import observed_transitions
 
 from .desktop_theme import desktop_colors
 from .subcircuit_designer import SourcePreview
@@ -98,17 +97,25 @@ def flow_svg(title, steps, *, feedback=None):
     return "".join(svg) + "</svg>"
 
 
-def show_diagram(editor, title, rows, actions=(), *, svg=None, wide=False):
+def show_diagram(editor, title, rows, actions=(), *, svg=None, wide=False, configure=None):
     svg = svg or diagram_svg(title, rows)
     dialog = QDialog(editor)
     dialog.setWindowTitle(title)
     layout = QVBoxLayout(dialog)
     scroll = QScrollArea()
     view = QSvgWidget()
-    view.load(QByteArray(svg.encode("utf8")))
-    view.resize(view.sizeHint())
+    def set_svg(value):
+        nonlocal svg
+        svg = value
+        view.load(QByteArray(svg.encode("utf8")))
+        view.resize(view.sizeHint())
+
+    set_svg(svg)
     scroll.setWidget(view)
-    layout.addWidget(scroll)
+    layout.addWidget(scroll, 1)
+    if configure is not None:
+        configure(dialog, layout, set_svg)
+
     def action(callback):
         dialog.accept()
         callback()
@@ -213,28 +220,23 @@ def signal_path(editor, net):
 
 
 def state_machine(editor):
-    traces = getattr(editor, "digital_traces", {})
-    if not traces:
-        QMessageBox.information(editor, "State machine", "Run digital timing or interactive simulation first.")
-        return
-    names, ok = QInputDialog.getText(
-        editor, "Observed state machine",
-        "State signals in order, separated by commas:\n" + ", ".join(sorted(traces)[:20]))
-    if not ok:
-        return
-    try:
-        states, edges, first = observed_transitions(traces, [name.strip() for name in names.split(",")])
-    except ValueError as error:
-        QMessageBox.warning(editor, "State machine", str(error))
-        return
-    if not states:
-        QMessageBox.information(editor, "State machine", "The selected signals never had a fully known state.")
-        return
     from .state_graph import render_state_graph
+    from .state_signals import default_signals, state_controls
 
-    svg = render_state_graph([name.strip() for name in names.split(",")], states, edges, first,
-                             desktop_colors(False))
-    show_diagram(editor, "Observed state machine", (), svg=svg, wide=True)
+    traces = getattr(editor, "digital_traces", {})
+    try:
+        names, graph = default_signals(editor.project, traces)
+    except ValueError as error:
+        QMessageBox.information(editor, "Observed state machine", str(error))
+        return
+
+    def render(signals, data):
+        return render_state_graph(signals, *data, desktop_colors(False))
+
+    def configure(dialog, layout, update):
+        state_controls(dialog, layout, traces, names, lambda signals, data: update(render(signals, data)))
+
+    show_diagram(editor, "Observed state machine", (), svg=render(names, graph), wide=True, configure=configure)
 
 
 def controller(editor):

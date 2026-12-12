@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "source_fingerprint": "8283edffb15f2ff4ede9e9cd164b032bda62ecc7584c670003cd578710d24295",
+  "source_fingerprint": "eabc5f840938fc11f9180b99caf0842f8f3b7be95ce6f845a5899377cda901d1",
   "packages": {
     "circuitbench": "Headless API, electrical models, simulation and results",
     "circuitbench_gui": "Qt application, construction, rendering and presentation",
@@ -817,6 +817,7 @@
         "circuitbench_gui/diagrams.py",
         "circuitbench_gui/digital_canvas.py",
         "circuitbench_gui/digital_testbench.py",
+        "circuitbench_gui/state_signals.py",
         "tests/test_digital_repairs.py",
         "tests/test_digital_schematic.py",
         "tests/test_digital_testbench.py",
@@ -2208,7 +2209,7 @@
       ],
       "imports": [],
       "consumers": [
-        "circuitbench_gui/diagrams.py",
+        "circuitbench_gui/state_signals.py",
         "tests/test_state_diagram.py"
       ],
       "tests": [
@@ -4300,77 +4301,77 @@
         {
           "name": "schematic_image",
           "kind": "function",
-          "line_start": 23,
-          "line_end": 43
+          "line_start": 22,
+          "line_end": 42
         },
         {
           "name": "diagram_svg",
           "kind": "function",
-          "line_start": 46,
-          "line_end": 74
+          "line_start": 45,
+          "line_end": 73
         },
         {
           "name": "flow_svg",
           "kind": "function",
-          "line_start": 77,
-          "line_end": 98
+          "line_start": 76,
+          "line_end": 97
         },
         {
           "name": "show_diagram",
           "kind": "function",
-          "line_start": 101,
-          "line_end": 136
+          "line_start": 100,
+          "line_end": 143
         },
         {
           "name": "terminal_labels",
           "kind": "function",
-          "line_start": 139,
-          "line_end": 150
+          "line_start": 146,
+          "line_end": 157
         },
         {
           "name": "pinout_svg",
           "kind": "function",
-          "line_start": 153,
-          "line_end": 170
+          "line_start": 160,
+          "line_end": 177
         },
         {
           "name": "pinout_sheet",
           "kind": "function",
-          "line_start": 172,
-          "line_end": 177
+          "line_start": 179,
+          "line_end": 184
         },
         {
           "name": "signal_path",
           "kind": "function",
-          "line_start": 180,
-          "line_end": 212
+          "line_start": 187,
+          "line_end": 219
         },
         {
           "name": "state_machine",
           "kind": "function",
-          "line_start": 215,
-          "line_end": 237
+          "line_start": 222,
+          "line_end": 239
         },
         {
           "name": "controller",
           "kind": "function",
-          "line_start": 240,
-          "line_end": 250
+          "line_start": 242,
+          "line_end": 252
         },
         {
           "name": "architecture",
           "kind": "function",
-          "line_start": 253,
-          "line_end": 262
+          "line_start": 255,
+          "line_end": 264
         }
       ],
       "imports": [
         "circuitbench/digital_schematic.py",
         "circuitbench/electrical.py",
         "circuitbench/model.py",
-        "circuitbench/state_diagram.py",
         "circuitbench_gui/desktop_theme.py",
         "circuitbench_gui/state_graph.py",
+        "circuitbench_gui/state_signals.py",
         "circuitbench_gui/subcircuit_designer.py"
       ],
       "consumers": [
@@ -6088,6 +6089,33 @@
         }
       ],
       "imports": [],
+      "consumers": [
+        "circuitbench_gui/diagrams.py"
+      ],
+      "tests": []
+    },
+    "circuitbench_gui/state_signals.py": {
+      "package": "circuitbench_gui",
+      "subsystem": "state_signals",
+      "responsibility": "Select the state signals for an observed digital graph.",
+      "symbols": [
+        {
+          "name": "default_signals",
+          "kind": "function",
+          "line_start": 12,
+          "line_end": 63
+        },
+        {
+          "name": "state_controls",
+          "kind": "function",
+          "line_start": 66,
+          "line_end": 117
+        }
+      ],
+      "imports": [
+        "circuitbench/digital_schematic.py",
+        "circuitbench/state_diagram.py"
+      ],
       "consumers": [
         "circuitbench_gui/diagrams.py"
       ],
