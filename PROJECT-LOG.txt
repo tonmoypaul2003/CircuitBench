@@ -1690,3 +1690,9 @@ entries for substantive historical mistakes.
   settings navigation, relative plugin imports and archive path checks.
   Offscreen suite: 168 tests, 11 Icarus-dependent skips.
   Delivery: source and local sample ZIP. No executable was replaced.
+
+2026-12-12 (Asia/Dhaka) | Desktop Help menu
+  Moved Settings and plugin management under Help and retained Ctrl+,.
+  Project files and the plugin package format are unchanged.
+  Verified the workspace menu and shortcut, and passed three targeted
+  settings and plugin tests. Delivery: source change.

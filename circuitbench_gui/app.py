@@ -257,20 +257,19 @@ class Editor(QMainWindow):
         show.setChecked(True)
         self.action(markers, "Remove last marker", "", self.remove_last_marker)
         self.action(markers, "Clear all markers", "", self.clear_markers)
+        help_menu = self.menuBar().addMenu("&Help")
         if not editorial_only:
-            settings_menu = self.menuBar().addMenu("Settings")
-            settings_menu.addAction("Open settings…", lambda: self.show_settings())
-            plugins_menu = self.menuBar().addMenu("Plugins")
+            self.action(help_menu, "Settings…", "Ctrl+,", self.show_settings)
+            plugins_menu = help_menu.addMenu("Plugins")
             from .plugin_panel import populate_plugins
 
             plugins_menu.aboutToShow.connect(lambda: populate_plugins(self, plugins_menu))
             populate_plugins(self, plugins_menu)
-        help_menu = self.menuBar().addMenu("&Help")
+            help_menu.addSeparator()
         self.action(help_menu, "Keyboard shortcuts…", "F1", self.shortcut_reference)
         from .update_dialog import check_for_updates
         self.pending_update = None
         self.action(help_menu, "Check for updates…", "", lambda: check_for_updates(self, VERSION))
-        self.action(edit, "Settings…", "Ctrl+,", self.show_settings)
         self.action(help_menu, "About CircuitBench…", "", self.show_about)
 
         library = QWidget()

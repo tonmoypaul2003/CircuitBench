@@ -1,6 +1,6 @@
 # CircuitBench Settings and desktop plugins
 
-Open **Settings → Open settings** or press **Ctrl+,**. Categories cover
+Open **Help → Settings** or press **Ctrl+,**. Categories cover
 appearance, workspace, CB-Engine runtimes, schematic readings, notifications,
 plugins, and updates and help. ngspice, the Icarus compiler and vvp can use
 automatic discovery or user-selected executable paths. Circuit-specific
@@ -8,8 +8,8 @@ analysis stays in the schematic and is accessible from the CB-Engine page.
 
 ## Install a plugin
 
-Open **Plugins → Manage plugins**, select **Install plugin ZIP** and confirm that
-you trust its publisher. The plugin's commands appear under **Plugins → Plugin
+Open **Help → Plugins → Manage plugins**, select **Install plugin ZIP** and confirm that
+you trust its publisher. The plugin's commands appear under **Help → Plugins → Plugin
 name**. Disable a plugin in the same panel to remove its commands. Already open
 plugin windows may need to be closed separately.
 
