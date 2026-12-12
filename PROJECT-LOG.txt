@@ -1711,3 +1711,10 @@ entries for substantive historical mistakes.
   Verified install, launch, disable, re-enable and removal across three
   schematic sheets with Qt offscreen. Targeted tests passed with one
   optional Icarus skip. Delivery: source and local Handwriting Tools ZIP.
+
+2026-12-12 (Asia/Dhaka) | Desktop plugin lifecycle build
+  Built v0.8.1 beta from 9501d00. The 168-test source suite passed with
+  11 Icarus skips. Frozen smoke passed with bundled Icarus and ngspice.
+  Updated the versioned and root local executables with identical bytes.
+  SHA-256: e5aeeee357d61f2c70f8e6f69a29789f6119c64c05f9fbb718ee82053602b44e
+  Source pushed. Executable and example plugin ZIP delivered locally.
