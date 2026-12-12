@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "source_fingerprint": "d61a941a5ef4d1c66036ec98260cc86983d35bb302e5765127a79aed34e6900d",
+  "source_fingerprint": "e684cc4342476d3f9f2a8d02e5808996cad82337630eb7306d8e7812a7945b0e",
   "packages": {
     "circuitbench": "Headless API, electrical models, simulation and results",
     "circuitbench_gui": "Qt application, construction, rendering and presentation",
@@ -5789,79 +5789,85 @@
           "name": "SettingsDialog",
           "kind": "class",
           "line_start": 12,
-          "line_end": 261
+          "line_end": 274
         },
         {
           "name": "SettingsDialog.__init__",
           "kind": "method",
           "line_start": 13,
-          "line_end": 158
+          "line_end": 160
+        },
+        {
+          "name": "SettingsDialog.sort_pages",
+          "kind": "method",
+          "line_start": 162,
+          "line_end": 171
         },
         {
           "name": "SettingsDialog.add_page",
           "kind": "method",
-          "line_start": 160,
-          "line_end": 179
+          "line_start": 173,
+          "line_end": 192
         },
         {
           "name": "SettingsDialog.preference",
           "kind": "method",
-          "line_start": 181,
-          "line_end": 206
+          "line_start": 194,
+          "line_end": 219
         },
         {
           "name": "SettingsDialog.reset_page",
           "kind": "method",
-          "line_start": 208,
-          "line_end": 210
+          "line_start": 221,
+          "line_end": 223
         },
         {
           "name": "SettingsDialog.filter_settings",
           "kind": "method",
-          "line_start": 212,
-          "line_end": 226
+          "line_start": 225,
+          "line_end": 239
         },
         {
           "name": "SettingsDialog.add_button",
           "kind": "method",
-          "line_start": 229,
-          "line_end": 232
+          "line_start": 242,
+          "line_end": 245
         },
         {
           "name": "SettingsDialog.add_toggle",
           "kind": "method",
-          "line_start": 235,
-          "line_end": 239
-        },
-        {
-          "name": "SettingsDialog.refresh_accent",
-          "kind": "method",
-          "line_start": 241,
-          "line_end": 243
-        },
-        {
-          "name": "SettingsDialog.change_accent",
-          "kind": "method",
-          "line_start": 245,
-          "line_end": 247
-        },
-        {
-          "name": "SettingsDialog.refresh_solver",
-          "kind": "method",
-          "line_start": 249,
+          "line_start": 248,
           "line_end": 252
         },
         {
-          "name": "SettingsDialog.change_solver",
+          "name": "SettingsDialog.refresh_accent",
           "kind": "method",
           "line_start": 254,
           "line_end": 256
         },
         {
-          "name": "SettingsDialog.apply_preset",
+          "name": "SettingsDialog.change_accent",
           "kind": "method",
           "line_start": 258,
-          "line_end": 261
+          "line_end": 260
+        },
+        {
+          "name": "SettingsDialog.refresh_solver",
+          "kind": "method",
+          "line_start": 262,
+          "line_end": 265
+        },
+        {
+          "name": "SettingsDialog.change_solver",
+          "kind": "method",
+          "line_start": 267,
+          "line_end": 269
+        },
+        {
+          "name": "SettingsDialog.apply_preset",
+          "kind": "method",
+          "line_start": 271,
+          "line_end": 274
         }
       ],
       "imports": [

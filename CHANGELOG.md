@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Sorted the Settings sidebar alphabetically.
+
 - Expanded desktop Settings with search, shortcuts, recovery, simulation defaults and diagnostics, export and model preferences, plugin recovery, performance, and accessibility controls.
 
 - Added automatic plugin ribbon contributions and a recovery-backed Remove plugin action.

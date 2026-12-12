@@ -145,7 +145,9 @@ class SettingsDialog(QDialog):
             from .settings_pages import settings_pages
 
             settings_pages(self, editor, plugins)
-        row = next((i for i in range(self.categories.count()) if self.categories.item(i).text() == category), 0)
+        self.sort_pages()
+        selected = category or "Appearance"
+        row = next((i for i in range(self.categories.count()) if self.categories.item(i).text() == selected), 0)
         self.categories.setCurrentRow(row)
         self.categories.setFocus()
 
@@ -156,6 +158,17 @@ class SettingsDialog(QDialog):
         buttons.rejected.connect(self.reject)
         footer.addWidget(buttons)
         layout.addLayout(footer)
+
+    def sort_pages(self):
+        entries = [(self.categories.item(i).text(), self.pages.widget(i), self.forms[i])
+                   for i in range(self.categories.count())]
+        self.categories.clear()
+        self.forms.clear()
+        for title, page, form in sorted(entries, key=lambda entry: entry[0].casefold()):
+            self.pages.removeWidget(page)
+            self.pages.addWidget(page)
+            self.categories.addItem(title)
+            self.forms.append(form)
 
     def add_page(self, title, description):
         self.categories.addItem(title)

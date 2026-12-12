@@ -1734,3 +1734,9 @@ entries for substantive historical mistakes.
   executables. SHA-256:
   d3f78542520390d3bec97a8288e488673cbf53dd9f6703170f82a13430ea4e99
   Source pushed. Executable delivery: local.
+
+2026-12-12 (Asia/Dhaka) | Desktop Settings navigation
+  Sorted Settings categories alphabetically. Appearance still opens by
+  default, and category links and search retain their page mapping.
+  Verified every sidebar item, search, plugin deep link and two targeted
+  tests. Settings data format is unchanged. Delivery: source change.
