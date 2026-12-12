@@ -1661,3 +1661,13 @@ entries for substantive historical mistakes.
   Kept the tracked-file audit compatible with the project's Python 3.10
   minimum by using incremental standard-library hashing. Rechecked the
   duplicate inventory and source index. Delivery: source changes.
+
+2026-12-12 (Asia/Dhaka) | Desktop v0.8.1 beta release refresh
+  Rebuilt Windows from clean source commit 652979b using PyInstaller 6.22.3.
+  The frozen offscreen smoke test passed bundled ngspice and Icarus, analog
+  sweeps, plots, model import, handwritten insertion and workspace tabs.
+  Updated the versioned and root local executables with identical bytes.
+  Replaced the existing release asset. GitHub Latest returned v0.8.1-beta
+  with exactly one executable whose SHA-256 matched both local copies.
+  Published: https://github.com/tonmoypaul2003/CircuitBench/releases/tag/v0.8.1-beta
+  SHA-256: f0f599ba4836a3d4119120b5eb01a63cf5e2361e11d3ebe8daa250c8684b1b78
