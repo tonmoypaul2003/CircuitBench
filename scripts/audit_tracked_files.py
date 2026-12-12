@@ -1,6 +1,6 @@
 """Report identical tracked files without changing the workspace."""
 from collections import defaultdict
-from hashlib import file_digest
+from hashlib import sha256
 from pathlib import Path
 from subprocess import check_output
 
@@ -20,8 +20,11 @@ def main():
             continue
         hashes = defaultdict(list)
         for path in sorted(same_size):
+            digest = sha256()
             with path.open("rb") as source:
-                hashes[file_digest(source, "sha256").hexdigest()].append(path.relative_to(root))
+                for chunk in iter(lambda: source.read(1024 * 1024), b""):
+                    digest.update(chunk)
+            hashes[digest.hexdigest()].append(path.relative_to(root))
         duplicates.extend(group for group in hashes.values() if len(group) > 1)
     for group in sorted(duplicates):
         print("Identical:", *(path.as_posix() for path in group), sep="\n  ")

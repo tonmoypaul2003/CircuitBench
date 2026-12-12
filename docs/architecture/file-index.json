@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "source_fingerprint": "02c54e78d4cb3f31414ad4b8c4c06153641a79a2df13299351e79f79bb8e79d5",
+  "source_fingerprint": "0b9596f1016c0b141f80fb5df348fbd06880a09b8792198084b99672c8d1c2c8",
   "packages": {
     "circuitbench": "Headless API, electrical models, simulation and results",
     "circuitbench_gui": "Qt application, construction, rendering and presentation",
@@ -8215,7 +8215,7 @@
           "name": "main",
           "kind": "function",
           "line_start": 8,
-          "line_end": 28
+          "line_end": 31
         }
       ],
       "imports": [],

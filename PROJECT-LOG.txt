@@ -1656,3 +1656,8 @@ entries for substantive historical mistakes.
   initial scan found one intentional pair: the project license and the
   bundled PyQt6 license copy. The source index freshness check passed.
   No source or artifact files were removed. Delivery: source changes.
+
+2026-12-12 (Asia/Dhaka) | Desktop maintenance tooling
+  Kept the tracked-file audit compatible with the project's Python 3.10
+  minimum by using incremental standard-library hashing. Rechecked the
+  duplicate inventory and source index. Delivery: source changes.
