@@ -1783,3 +1783,10 @@ entries for substantive historical mistakes.
   editable up to the 64-observed-state drawing limit. No file migration.
   Verified sidebar resize, selection, regeneration, SVG export and
   dense-state handling offscreen. Delivery: source.
+
+2026-12-12 (Asia/Dhaka) | Desktop state viewer executable
+  Built v0.8.1 beta from 46ee04e. Packaged Windows smoke passed with
+  bundled ngspice and Icarus. Source suite ran 168 tests with 11 HDL
+  skips. Updated both local executable copies and verified SHA-256:
+  365ab8c45a3657eba176e56b593194516240e352cd0f4cbfb37510a166918db4
+  Source pushed. Executable delivery: local.
