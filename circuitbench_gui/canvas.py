@@ -1,4 +1,5 @@
 """Schematic canvas using integer model coordinates."""
+from collections import Counter
 from dataclasses import replace
 import math
 
@@ -7,6 +8,7 @@ from PyQt6.QtGui import QPolygonF, QColor, QFontMetrics, QPainter, QPen, QPixmap
 from PyQt6.QtWidgets import QApplication, QLineEdit, QWidget
 
 from circuitbench.commands import add_wire
+from circuitbench.connectivity import wire_contacts
 from circuitbench.model import schematic_bounds, MODELED_SYMBOLS, Part, COMPONENT_SYMBOLS as SYMBOLS, connectivity, on_wire, part_parameters
 from .desktop_theme import desktop_colors
 from .device_symbols import draw_device
@@ -66,6 +68,8 @@ class Canvas(QWidget):
         self.setMouseTracking(True)
         self.flow_currents = ()
         self.flow_phase = 0.0
+        self._junction_geometry = None
+        self._painted_junctions = ()
         self.annotation_editor = None
         self.annotation_draft = None
         self.annotation_index = None
@@ -175,15 +179,23 @@ class Canvas(QWidget):
             painter.drawLine(QPointF(*bend), QPointF(*self.pointer))
         if self.editor.mode == "Wire" and self.underMouse():
             self.draw_wire_target(painter)
-        endpoints = {point for wire in project.wires for point in wire}
+        geometry = (tuple(project.wires), tuple(project.junctions))
+        if geometry != self._junction_geometry:
+            wires, junctions = geometry
+            points = {point for wire in wires for point in wire} | set(junctions)
+            counts = Counter()
+            for wire, contacts in wire_contacts(wires, points):
+                for point in contacts:
+                    counts[point] += 1 if point in wire else 2
+            self._painted_junctions = tuple(sorted({point for point, count in counts.items() if count >= 3}
+                                                   | set(junctions)))
+            self._junction_geometry = geometry
         selected_junctions = {project.junctions[i] for i in self.editor.selected_junctions}
-        for p in sorted(endpoints | set(project.junctions)):
-            count = sum(1 if p in w else 2 for w in project.wires if on_wire(p, w))
-            if count >= 3 or p in project.junctions:
-                painter.setPen(Qt.PenStyle.NoPen)
-                painter.setBrush(highlight_ink if p in highlighted else
-                                 self.ink("#d46127" if p in selected_junctions else "#0f766e"))
-                painter.drawEllipse(QPointF(*p), .13, .13)
+        for p in self._painted_junctions:
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(highlight_ink if p in highlighted else
+                             self.ink("#d46127" if p in selected_junctions else "#0f766e"))
+            painter.drawEllipse(QPointF(*p), .13, .13)
         painter.setBrush(Qt.BrushStyle.NoBrush)
         for index, part in enumerate(project.parts):
             selected = index in self.editor.selected_parts

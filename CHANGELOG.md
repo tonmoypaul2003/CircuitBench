@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Indexed schematic wire contacts and reused junction geometry between canvas repaints.
+
 - Documented focused maintenance and release workflows and added a read-only tracked duplicate audit.
 
 - Added exportable signal-path, pinout, controller reference, architecture and testbench failure diagrams.

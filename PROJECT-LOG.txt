@@ -1671,3 +1671,12 @@ entries for substantive historical mistakes.
   with exactly one executable whose SHA-256 matched both local copies.
   Published: https://github.com/tonmoypaul2003/CircuitBench/releases/tag/v0.8.1-beta
   SHA-256: f0f599ba4836a3d4119120b5eb01a63cf5e2361e11d3ebe8daa250c8684b1b78
+
+2026-12-12 (Asia/Dhaka) | CB-Engine and Desktop responsiveness
+  Indexed schematic wire contacts and cached canvas junction geometry.
+  Preserved contact ordering, net names, diagonal wires and the project
+  format. Compared exact net maps with the previous resolver on 300 seeded
+  schematics. A 1,200-wire synthetic run fell from 389.5 to 4.8 ms.
+  Offscreen suite passed (165 tests, 11 Icarus skips); the subsequent
+  focused suite passed all 12 tests including the new geometry regression.
+  Delivery: source changes. No executable or release was replaced.

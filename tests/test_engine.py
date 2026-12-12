@@ -155,6 +155,17 @@ if __name__ == "__main__":
 
 
 class ElectricalConnectivityTests(unittest.TestCase):
+    def test_wire_index_matches_exact_contact_scans(self):
+        from circuitbench.connectivity import on_wire, wire_contacts
+
+        wires = [((4, 0), (0, 0)), ((2, 3), (2, -2)),
+                 ((3, 3), (0, 0)), ((2, 1), (2, 1))]
+        points = {(x, y) for x in range(-1, 6) for y in range(-3, 5)}
+        indexed = tuple(wire_contacts(wires, points))
+        expected = tuple((wire, tuple(p for p in sorted(points) if on_wire(p, wire)))
+                         for wire in wires)
+        self.assertEqual(indexed, expected)
+
     def test_abstract_terminals_and_legacy_import(self):
         from circuitbench.connectivity import connectivity, resolve_nets
         from circuitbench.model import connectivity as legacy_connectivity

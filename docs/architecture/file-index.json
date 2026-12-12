@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "source_fingerprint": "0b9596f1016c0b141f80fb5df348fbd06880a09b8792198084b99672c8d1c2c8",
+  "source_fingerprint": "081707d7776186292cd0b3198a76236f02c8142a3bdc93d940e06150a9799358",
   "packages": {
     "circuitbench": "Headless API, electrical models, simulation and results",
     "circuitbench_gui": "Qt application, construction, rendering and presentation",
@@ -445,44 +445,50 @@
         {
           "name": "on_wire",
           "kind": "function",
-          "line_start": 6,
-          "line_end": 9
+          "line_start": 8,
+          "line_end": 11
+        },
+        {
+          "name": "wire_contacts",
+          "kind": "function",
+          "line_start": 14,
+          "line_end": 38
         },
         {
           "name": "port_groups",
           "kind": "function",
-          "line_start": 12,
-          "line_end": 17
+          "line_start": 41,
+          "line_end": 46
         },
         {
           "name": "shared_port_pins",
           "kind": "function",
-          "line_start": 20,
-          "line_end": 24
+          "line_start": 49,
+          "line_end": 53
         },
         {
           "name": "normalized_label",
           "kind": "function",
-          "line_start": 27,
-          "line_end": 28
+          "line_start": 56,
+          "line_end": 57
         },
         {
           "name": "resolve_nets",
           "kind": "function",
-          "line_start": 31,
-          "line_end": 62
+          "line_start": 60,
+          "line_end": 91
         },
         {
           "name": "connectivity",
           "kind": "function",
-          "line_start": 65,
-          "line_end": 93
+          "line_start": 94,
+          "line_end": 120
         },
         {
           "name": "marker_node",
           "kind": "function",
-          "line_start": 96,
-          "line_end": 103
+          "line_start": 123,
+          "line_end": 130
         }
       ],
       "imports": [],
@@ -492,6 +498,7 @@
         "circuitbench/digital_testbench.py",
         "circuitbench/electrical.py",
         "circuitbench/model.py",
+        "circuitbench_gui/canvas.py",
         "tests/test_engine.py"
       ],
       "tests": [
@@ -3499,312 +3506,313 @@
         {
           "name": "parameter_label",
           "kind": "function",
-          "line_start": 33,
-          "line_end": 42
+          "line_start": 35,
+          "line_end": 44
         },
         {
           "name": "engineering",
           "kind": "function",
-          "line_start": 45,
-          "line_end": 50
+          "line_start": 47,
+          "line_end": 52
         },
         {
           "name": "Canvas",
           "kind": "class",
-          "line_start": 53,
-          "line_end": 1158
+          "line_start": 55,
+          "line_end": 1170
         },
         {
           "name": "Canvas.__init__",
           "kind": "method",
-          "line_start": 54,
-          "line_end": 72
+          "line_start": 56,
+          "line_end": 76
         },
         {
           "name": "Canvas.origin",
           "kind": "method",
-          "line_start": 74,
-          "line_end": 75
+          "line_start": 78,
+          "line_end": 79
         },
         {
           "name": "Canvas.grid",
           "kind": "method",
-          "line_start": 77,
-          "line_end": 79
+          "line_start": 81,
+          "line_end": 83
         },
         {
           "name": "Canvas.ink",
           "kind": "method",
-          "line_start": 81,
-          "line_end": 87
+          "line_start": 85,
+          "line_end": 91
         },
         {
           "name": "Canvas.paintEvent",
           "kind": "method",
-          "line_start": 89,
-          "line_end": 122
+          "line_start": 93,
+          "line_end": 126
         },
         {
           "name": "Canvas.paint_schematic",
           "kind": "method",
-          "line_start": 124,
-          "line_end": 281
+          "line_start": 128,
+          "line_end": 293
         },
         {
           "name": "Canvas.resizable_subcircuit",
           "kind": "method",
-          "line_start": 283,
-          "line_end": 288
+          "line_start": 295,
+          "line_end": 300
         },
         {
           "name": "Canvas.resize_geometry",
           "kind": "method",
-          "line_start": 291,
-          "line_end": 296
+          "line_start": 303,
+          "line_end": 308
         },
         {
           "name": "Canvas.resize_handles",
           "kind": "method",
-          "line_start": 298,
-          "line_end": 302
+          "line_start": 310,
+          "line_end": 314
         },
         {
           "name": "Canvas.resize_handle_at",
           "kind": "method",
-          "line_start": 304,
-          "line_end": 311
+          "line_start": 316,
+          "line_end": 323
         },
         {
           "name": "Canvas.resize_target",
           "kind": "method",
-          "line_start": 313,
-          "line_end": 328
+          "line_start": 325,
+          "line_end": 340
         },
         {
           "name": "Canvas.draw_resize_handles",
           "kind": "method",
-          "line_start": 330,
-          "line_end": 346
+          "line_start": 342,
+          "line_end": 358
         },
         {
           "name": "Canvas.draw_selection_preview",
           "kind": "method",
-          "line_start": 348,
-          "line_end": 393
+          "line_start": 360,
+          "line_end": 405
         },
         {
           "name": "Canvas.symbol_thumbnail",
           "kind": "method",
-          "line_start": 395,
-          "line_end": 417
+          "line_start": 407,
+          "line_end": 429
         },
         {
           "name": "Canvas.draw_wire_target",
           "kind": "method",
-          "line_start": 419,
-          "line_end": 433
+          "line_start": 431,
+          "line_end": 445
         },
         {
           "name": "Canvas.draw_alignment_guides",
           "kind": "method",
-          "line_start": 435,
-          "line_end": 446
+          "line_start": 447,
+          "line_end": 458
         },
         {
           "name": "Canvas.draw_placement",
           "kind": "method",
-          "line_start": 448,
-          "line_end": 482
+          "line_start": 460,
+          "line_end": 494
         },
         {
           "name": "Canvas.enterEvent",
           "kind": "method",
-          "line_start": 484,
-          "line_end": 488
+          "line_start": 496,
+          "line_end": 500
         },
         {
           "name": "Canvas.leaveEvent",
           "kind": "method",
-          "line_start": 490,
-          "line_end": 492
+          "line_start": 502,
+          "line_end": 504
         },
         {
           "name": "Canvas.marker_positions",
           "kind": "method",
-          "line_start": 494,
-          "line_end": 509
+          "line_start": 506,
+          "line_end": 521
         },
         {
           "name": "Canvas.draw_markers",
           "kind": "method",
-          "line_start": 511,
-          "line_end": 538
+          "line_start": 523,
+          "line_end": 550
         },
         {
           "name": "Canvas.draw_label",
           "kind": "method",
-          "line_start": 540,
-          "line_end": 558
+          "line_start": 552,
+          "line_end": 570
         },
         {
           "name": "Canvas.label_offset",
           "kind": "method",
-          "line_start": 561,
-          "line_end": 566
+          "line_start": 573,
+          "line_end": 578
         },
         {
           "name": "Canvas.marker_hit",
           "kind": "method",
-          "line_start": 568,
-          "line_end": 577
+          "line_start": 580,
+          "line_end": 589
         },
         {
           "name": "Canvas.draw_bias",
           "kind": "method",
-          "line_start": 579,
-          "line_end": 625
+          "line_start": 591,
+          "line_end": 637
         },
         {
           "name": "Canvas.advance_current_flow",
           "kind": "method",
-          "line_start": 627,
-          "line_end": 629
+          "line_start": 639,
+          "line_end": 641
         },
         {
           "name": "Canvas.draw_current_flow",
           "kind": "method",
-          "line_start": 631,
-          "line_end": 656
+          "line_start": 643,
+          "line_end": 668
         },
         {
           "name": "Canvas.draw_opamp",
           "kind": "method",
-          "line_start": 658,
-          "line_end": 679
+          "line_start": 670,
+          "line_end": 691
         },
         {
           "name": "Canvas.draw_subcircuit",
           "kind": "method",
-          "line_start": 681,
-          "line_end": 718
+          "line_start": 693,
+          "line_end": 730
         },
         {
           "name": "Canvas.draw_modeled_symbol",
           "kind": "method",
-          "line_start": 720,
-          "line_end": 725
+          "line_start": 732,
+          "line_end": 737
         },
         {
           "name": "Canvas.draw_pin_targets",
           "kind": "method",
-          "line_start": 727,
-          "line_end": 741
+          "line_start": 739,
+          "line_end": 753
         },
         {
           "name": "Canvas.draw_symbol",
           "kind": "method",
-          "line_start": 743,
-          "line_end": 820
+          "line_start": 755,
+          "line_end": 832
         },
         {
           "name": "Canvas.dragEnterEvent",
           "kind": "method",
-          "line_start": 822,
-          "line_end": 827
+          "line_start": 834,
+          "line_end": 839
         },
         {
           "name": "Canvas.dragMoveEvent",
           "kind": "method",
-          "line_start": 829,
-          "line_end": 833
+          "line_start": 841,
+          "line_end": 845
         },
         {
           "name": "Canvas.dragLeaveEvent",
           "kind": "method",
-          "line_start": 835,
-          "line_end": 839
+          "line_start": 847,
+          "line_end": 851
         },
         {
           "name": "Canvas.dropEvent",
           "kind": "method",
-          "line_start": 841,
-          "line_end": 847
+          "line_start": 853,
+          "line_end": 859
         },
         {
           "name": "Canvas.mousePressEvent",
           "kind": "method",
-          "line_start": 849,
-          "line_end": 936
+          "line_start": 861,
+          "line_end": 948
         },
         {
           "name": "Canvas.selection_hit",
           "kind": "method",
-          "line_start": 938,
-          "line_end": 953
+          "line_start": 950,
+          "line_end": 965
         },
         {
           "name": "Canvas.group_delta",
           "kind": "method",
-          "line_start": 955,
-          "line_end": 959
+          "line_start": 967,
+          "line_end": 971
         },
         {
           "name": "Canvas.mouseMoveEvent",
           "kind": "method",
-          "line_start": 961,
-          "line_end": 987
+          "line_start": 973,
+          "line_end": 999
         },
         {
           "name": "Canvas.annotation_at",
           "kind": "method",
-          "line_start": 989,
-          "line_end": 1002
+          "line_start": 1001,
+          "line_end": 1014
         },
         {
           "name": "Canvas.begin_annotation",
           "kind": "method",
-          "line_start": 1004,
-          "line_end": 1024
+          "line_start": 1016,
+          "line_end": 1036
         },
         {
           "name": "Canvas.position_annotation_editor",
           "kind": "method",
-          "line_start": 1026,
-          "line_end": 1036
+          "line_start": 1038,
+          "line_end": 1048
         },
         {
           "name": "Canvas.finish_annotation",
           "kind": "method",
-          "line_start": 1038,
-          "line_end": 1058
+          "line_start": 1050,
+          "line_end": 1070
         },
         {
           "name": "Canvas.mouseDoubleClickEvent",
           "kind": "method",
-          "line_start": 1060,
-          "line_end": 1084
+          "line_start": 1072,
+          "line_end": 1096
         },
         {
           "name": "Canvas.mouseReleaseEvent",
           "kind": "method",
-          "line_start": 1086,
-          "line_end": 1131
+          "line_start": 1098,
+          "line_end": 1143
         },
         {
           "name": "Canvas.keyPressEvent",
           "kind": "method",
-          "line_start": 1133,
-          "line_end": 1151
+          "line_start": 1145,
+          "line_end": 1163
         },
         {
           "name": "Canvas.wheelEvent",
           "kind": "method",
-          "line_start": 1153,
-          "line_end": 1158
+          "line_start": 1165,
+          "line_end": 1170
         }
       ],
       "imports": [
         "circuitbench/commands.py",
+        "circuitbench/connectivity.py",
         "circuitbench/digital_schematic.py",
         "circuitbench/model.py",
         "circuitbench/spice_library.py",
@@ -8682,19 +8690,25 @@
           "name": "ElectricalConnectivityTests",
           "kind": "class",
           "line_start": 157,
-          "line_end": 188
+          "line_end": 199
         },
         {
-          "name": "ElectricalConnectivityTests.test_abstract_terminals_and_legacy_import",
+          "name": "ElectricalConnectivityTests.test_wire_index_matches_exact_contact_scans",
           "kind": "method",
           "line_start": 158,
           "line_end": 167
         },
         {
+          "name": "ElectricalConnectivityTests.test_abstract_terminals_and_legacy_import",
+          "kind": "method",
+          "line_start": 169,
+          "line_end": 178
+        },
+        {
           "name": "ElectricalConnectivityTests.test_spice_snapshot_keeps_terminals_markers_and_values_after_document_edits",
           "kind": "method",
-          "line_start": 170,
-          "line_end": 188
+          "line_start": 181,
+          "line_end": 199
         }
       ],
       "imports": [

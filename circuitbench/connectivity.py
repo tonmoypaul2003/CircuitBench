@@ -1,5 +1,7 @@
 """Electrical net extraction from a CircuitBench schematic document."""
 
+from bisect import bisect_left, bisect_right
+from collections import defaultdict
 import re
 
 
@@ -7,6 +9,33 @@ def on_wire(point, wire):
     (x, y), ((ax, ay), (bx, by)) = point, wire
     return ((x-ax)*(by-ay) == (y-ay)*(bx-ax)
             and min(ax, bx) <= x <= max(ax, bx) and min(ay, by) <= y <= max(ay, by))
+
+
+def wire_contacts(wires, points):
+    """Yield each wire's existing contacts in lexicographic coordinate order."""
+    rows = defaultdict(list)
+    columns = defaultdict(list)
+    ordered = sorted(points)
+    for x, y in ordered:
+        rows[y].append(x)
+        columns[x].append(y)
+
+    for wire in wires:
+        (ax, ay), (bx, by) = wire
+        if ay == by:
+            xs = rows[ay]
+            start = bisect_left(xs, min(ax, bx))
+            stop = bisect_right(xs, max(ax, bx))
+            yield wire, tuple((x, ay) for x in xs[start:stop])
+        elif ax == bx:
+            ys = columns[ax]
+            start = bisect_left(ys, min(ay, by))
+            stop = bisect_right(ys, max(ay, by))
+            yield wire, tuple((ax, y) for y in ys[start:stop])
+        else:
+            start = bisect_left(ordered, min(ax, bx), key=lambda point: point[0])
+            stop = bisect_right(ordered, max(ax, bx), key=lambda point: point[0])
+            yield wire, tuple(point for point in ordered[start:stop] if on_wire(point, wire))
 
 
 def port_groups(model):
@@ -67,13 +96,11 @@ def connectivity(project):
     points = {point for part in project.parts for point in part.pins()}
     points.update(point for wire in project.wires for point in wire)
     points.update(project.junctions)
-    ordered = sorted(points)
 
     def links():
-        for wire in project.wires:
-            for point in ordered:
-                if on_wire(point, wire):
-                    yield wire[0], point
+        for wire, contacts in wire_contacts(project.wires, points):
+            for point in contacts:
+                yield wire[0], point
         for part in project.parts:
             if part.kind == "X":
                 pins = part.pins()
