@@ -10,8 +10,11 @@ analysis stays in the schematic and is accessible from the CB-Engine page.
 
 Open **Help → Plugins → Manage plugins**, select **Install plugin ZIP** and confirm that
 you trust its publisher. The plugin's commands appear under **Help → Plugins → Plugin
-name**. Disable a plugin in the same panel to remove its commands. Already open
-plugin windows may need to be closed separately.
+name**. Enabled plugins with ribbon commands also appear automatically in the
+**Plugins** ribbon tab. Disable or remove a plugin in the manager to remove its
+commands from the open schematic tabs. The removal action moves its files into
+the local plugin directory's `.removed` folder. Already open plugin windows
+may need to be closed separately.
 
 Plugins run in the desktop Python process with the application's permissions.
 Use trusted packages. The first API accepts local ZIP files containing Python
@@ -29,7 +32,9 @@ plugin/
 
 `plugin.json` has an integer `api` (currently 1), a unique lowercase `id`, display
 `name`, `version`, and a `commands` object mapping labels to functions in
-`plugin/__init__.py`. The engine passes the active editor to each function. A
+`plugin/__init__.py`. An optional `ribbon` array names commands to show in the Plugins ribbon.
+CircuitBench reads that metadata when each sheet opens, and loads Python code
+when a command is used. The engine passes the active editor to each function. A
 plugin can open its own Qt dialog or use existing editor operations. Use
 relative imports for its own modules. Qt and third-party packages must already
 be available to the host. Editor internals beyond this command contract may

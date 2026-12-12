@@ -8,6 +8,7 @@ from pathlib import Path, PurePosixPath
 import re
 import sys
 from tempfile import TemporaryDirectory
+from uuid import uuid4
 from zipfile import ZipFile
 
 API_VERSION = 1
@@ -24,6 +25,7 @@ class Plugin:
     name: str
     version: str
     commands: tuple[tuple[str, str], ...]
+    ribbon: tuple[str, ...] = ()
 
     @classmethod
     def read(cls, data):
@@ -42,7 +44,12 @@ class Plugin:
         if any(not label.strip() or len(label) > 80 or not isinstance(handler, str)
                or not IDENTIFIER.fullmatch(handler) for label, handler in commands.items()):
             raise ValueError("Commands must map display labels to Python functions.")
-        return cls(identifier, name, version, tuple(commands.items()))
+        ribbon = raw.get("ribbon", [])
+        if (not isinstance(ribbon, list) or len(ribbon) > 8
+                or any(not isinstance(label, str) or label not in commands for label in ribbon)
+                or len(set(ribbon)) != len(ribbon)):
+            raise ValueError("Ribbon entries must name up to eight distinct declared commands.")
+        return cls(identifier, name, version, tuple(commands.items()), tuple(ribbon))
 
 
 class PluginEngine:
@@ -66,7 +73,8 @@ class PluginEngine:
         return sorted(plugins, key=lambda plugin: plugin.name.casefold())
 
     def enabled(self, plugin):
-        return not (self.root / plugin.identifier / ".disabled").exists()
+        folder = self.root / plugin.identifier
+        return (folder / "plugin.json").is_file() and not (folder / ".disabled").exists()
 
     def set_enabled(self, plugin, enabled):
         marker = self.root / plugin.identifier / ".disabled"
@@ -110,11 +118,28 @@ class PluginEngine:
             staging.rename(target)
         return plugin
 
+    def remove(self, plugin):
+        """Remove an installation from discovery while retaining a recovery copy."""
+        folder = self.root / plugin.identifier
+        if not (folder / "plugin.json").is_file():
+            raise ValueError("This plugin is already removed.")
+        trash = self.root / ".removed"
+        trash.mkdir(exist_ok=True)
+        module_name = self.module_name(plugin)
+        folder.rename(trash / f"{plugin.identifier}-{uuid4().hex}")
+        for name in tuple(sys.modules):
+            if name == module_name or name.startswith(module_name + "."):
+                sys.modules.pop(name, None)
+
+    def module_name(self, plugin):
+        entry = self.root / plugin.identifier / "plugin" / "__init__.py"
+        return "_circuitbench_plugin_" + sha256(str(entry.resolve()).encode()).hexdigest()
+
     def run(self, plugin, handler, editor):
         if not self.enabled(plugin) or handler not in dict(plugin.commands).values():
             raise ValueError("This plugin command is unavailable.")
         entry = self.root / plugin.identifier / "plugin" / "__init__.py"
-        import_name = "_circuitbench_plugin_" + sha256(str(entry.resolve()).encode()).hexdigest()
+        import_name = self.module_name(plugin)
         module = sys.modules.get(import_name)
         if module is None:
             spec = importlib.util.spec_from_file_location(import_name, entry)

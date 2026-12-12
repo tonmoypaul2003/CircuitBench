@@ -12,7 +12,7 @@ class PluginEngineTests(unittest.TestCase):
         with TemporaryDirectory() as directory:
             root = Path(directory)
             archive = root / "extension.zip"
-            manifest = dict(api=1, id="sample", name="Sample", version="1", commands={"Echo": "echo"})
+            manifest = dict(api=1, id="sample", name="Sample", version="1", commands={"Echo": "echo"}, ribbon=["Echo"])
             with ZipFile(archive, "w") as package:
                 package.writestr("plugin.json", json.dumps(manifest))
                 package.writestr("plugin/__init__.py", "from .helper import echo\n")
@@ -20,6 +20,7 @@ class PluginEngineTests(unittest.TestCase):
             engine = PluginEngine(root / "plugins")
             plugin = engine.install(archive)
             self.assertEqual(engine.installed(), [plugin])
+            self.assertEqual(plugin.ribbon, ("Echo",))
             self.assertEqual(engine.run(plugin, "echo", "active editor"), "active editor")
             engine.set_enabled(plugin, False)
             with self.assertRaisesRegex(ValueError, "unavailable"):
@@ -28,6 +29,13 @@ class PluginEngineTests(unittest.TestCase):
             self.assertTrue(engine.enabled(plugin))
             with self.assertRaisesRegex(ValueError, "already installed"):
                 engine.install(archive)
+            engine.remove(plugin)
+            self.assertEqual(engine.installed(), [])
+            self.assertFalse(engine.enabled(plugin))
+            with self.assertRaisesRegex(ValueError, "unavailable"):
+                engine.run(plugin, "echo", None)
+            self.assertEqual(engine.install(archive), plugin)
+            self.assertEqual(engine.run(plugin, "echo", "reinstalled"), "reinstalled")
 
     def test_plugin_paths_cannot_escape_installation_folder(self):
         with TemporaryDirectory() as directory:

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added automatic plugin ribbon contributions and a recovery-backed Remove plugin action.
+
 - Added Settings and Plugins under Help, CB-Engine runtime preferences, and a trusted local GUI plugin ZIP manager.
 
 - Indexed schematic wire contacts and reused junction geometry between canvas repaints.

@@ -41,6 +41,7 @@ class WorkspaceRibbon(QToolBar):
         header.addWidget(self.expand)
         layout.addLayout(header)
 
+        self.plugin_page = None
         self.stack = QStackedWidget()
         self.stack.setObjectName("workspaceCommands")
         layout.addWidget(self.stack)
@@ -73,6 +74,24 @@ class WorkspaceRibbon(QToolBar):
         self.expand.toggled.connect(self.set_expanded)
         self.addWidget(content)
 
+    def set_plugin_groups(self, groups):
+        active = self.plugin_page is not None and self.stack.currentWidget() is self.plugin_page
+        if self.plugin_page is not None:
+            index = self.stack.indexOf(self.plugin_page)
+            self.stack.removeWidget(self.plugin_page)
+            self.tabs.removeTab(index)
+            self.plugin_page.deleteLater()
+            self.plugin_page = None
+        if groups:
+            self.plugin_page = self.page(groups)
+            for _, actions in groups:
+                for action in actions:
+                    action.setParent(self.plugin_page)
+            self.stack.addWidget(self.plugin_page)
+            index = self.tabs.addTab("Plugins")
+            if active:
+                self.tabs.setCurrentIndex(index)
+
     def set_analysis(self, text):
         self.analysis.setToolTip(text)
         self.analysis.setText(self.analysis.fontMetrics().elidedText(
@@ -94,7 +113,7 @@ class WorkspaceRibbon(QToolBar):
             button.setObjectName("runButton")
         return button
 
-    def page(self, sections, actions):
+    def page(self, sections, actions=None):
         strip = QWidget()
         strip.setObjectName("workspaceStrip")
         row = QHBoxLayout(strip)
@@ -109,7 +128,7 @@ class WorkspaceRibbon(QToolBar):
             commands = QHBoxLayout()
             commands.setSpacing(3)
             for name in names:
-                commands.addWidget(self.command(actions[name]))
+                commands.addWidget(self.command(actions[name] if actions is not None else name))
             layout.addLayout(commands, 1)
             title = QLabel(caption)
             title.setObjectName("workspaceGroupTitle")

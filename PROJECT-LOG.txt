@@ -1704,3 +1704,10 @@ entries for substantive historical mistakes.
   executables with identical bytes. SHA-256:
   49c1cce127d6f372d8374684c5118e7ecdb3e48f1ce7f8fa71dd0de204c6e608
   Source pushed to GitHub. Executable delivery: local.
+
+2026-12-12 (Asia/Dhaka) | Desktop plugin lifecycle
+  Added declarative plugin ribbon commands and confirmed removal to a
+  local recovery directory. Existing API 1 ZIPs remain compatible.
+  Verified install, launch, disable, re-enable and removal across three
+  schematic sheets with Qt offscreen. Targeted tests passed with one
+  optional Icarus skip. Delivery: source and local Handwriting Tools ZIP.

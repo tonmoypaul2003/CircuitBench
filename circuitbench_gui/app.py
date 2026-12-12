@@ -640,6 +640,9 @@ class Editor(QMainWindow):
             collect(surface)
         ribbon = WorkspaceRibbon(self, actions, panels)
         self.workspace_ribbon = ribbon
+        from .plugin_panel import refresh_ribbon
+
+        refresh_ribbon(self)
         self.addToolBar(Qt.ToolBarArea.TopToolBarArea, ribbon)
         toggle = self.ribbon_action = QAction("CAD ribbon workspace", self, checkable=True)
         view.addSeparator()
