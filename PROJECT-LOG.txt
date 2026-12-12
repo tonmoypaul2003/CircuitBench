@@ -1754,3 +1754,10 @@ entries for substantive historical mistakes.
   semantics and project compatibility. Verified the diagram command,
   targeted tests and visual rendering of the supplied six-state,
   eight-transition export. Delivery: source and local SVG preview.
+
+2026-12-12 (Asia/Dhaka) | Desktop state diagram executable
+  Built v0.8.1 beta from 8665a16. The packaged Windows smoke test passed
+  with bundled ngspice and Icarus. Updated both local executable copies and
+  verified their identical SHA-256:
+  ee8300467d49caf874d15327f3b0ff45f07319b25b1b90725bfdc9a8dbb5456a
+  Source pushed. Executable delivery: local.
