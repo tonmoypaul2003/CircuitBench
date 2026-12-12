@@ -1740,3 +1740,10 @@ entries for substantive historical mistakes.
   default, and category links and search retain their page mapping.
   Verified every sidebar item, search, plugin deep link and two targeted
   tests. Settings data format is unchanged. Delivery: source change.
+
+2026-12-12 (Asia/Dhaka) | Desktop Settings A–Z executable
+  Built v0.8.1 beta from source commit 3732888. The frozen Windows smoke
+  test passed with bundled ngspice and Icarus. Updated the identical
+  versioned and root executables. SHA-256:
+  9ee8e4403abf9e885d5621740d967c21bec85ebb0e1691707a4552fb6c175988
+  Source pushed. Executable delivery: local.
