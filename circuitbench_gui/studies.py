@@ -384,7 +384,12 @@ def report_selection(editor):
     dialog.setWindowTitle("Simulation report contents")
     box = QVBoxLayout(dialog)
     choices = {}
-    for label in ("Schematic and settings","Data points","Operating point","Select all plots"):
+    from .digital_tables import STATE_TABLE, TRUTH_TABLE
+
+    for label in ("Schematic and settings", "Data points", "Operating point", "Select all plots",
+                  TRUTH_TABLE, STATE_TABLE):
+        if label in (TRUTH_TABLE, STATE_TABLE) and not getattr(editor, "digital_traces", None):
+            continue
         choices[label] = QCheckBox(label)
         box.addWidget(choices[label])
     from .preferences import pref
@@ -419,7 +424,14 @@ def report(editor):
         return
     sections,pages = selection
     current = editor.plot_pages.currentWidget()
-    project = Project.load(current.revision) if current and current.revision else editor.project
+    from .digital_tables import STATE_TABLE, TRUTH_TABLE, captured_project, digital_table, selected_signals
+
+    digital_sections = [label for label in (TRUTH_TABLE, STATE_TABLE) if label in sections]
+    traces = getattr(editor, "digital_traces", {})
+    if digital_sections and not pages and traces:
+        project = captured_project(editor)
+    else:
+        project = Project.load(current.revision) if current and current.revision else editor.project
     from .preferences import folder
 
     name,_ = QFileDialog.getSaveFileName(editor, "Simulation report", folder("export_folder"), "PDF (*.pdf)")
@@ -452,6 +464,17 @@ def report(editor):
     if "Operating point" in sections:
         content.append("<h2>Operating point</h2>")
         content.extend("<p>"+html.escape(line)+"</p>" for line in editor.report_bias)
+    if digital_sections and traces:
+        names = selected_signals(editor, traces)
+        for label in digital_sections:
+            content.append(f"<h2>{html.escape(label)}</h2>")
+            try:
+                data = digital_table(editor, traces, names, label)
+            except ValueError as error:
+                content.append(f"<p>{html.escape(str(error))}</p>")
+                continue
+            content.append(f'<p class="caption">{html.escape(data.explanation)}</p>')
+            content.append(table(data.headings, data.rows) if data.rows else "<p>No rows to display.</p>")
     with tempfile.TemporaryDirectory() as tmp:
         from PyQt6.QtGui import QImage
         for i,page in enumerate(pages):

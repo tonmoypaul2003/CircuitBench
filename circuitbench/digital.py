@@ -258,17 +258,20 @@ class Design:
                           if pin["direction"] != "input")
         return [f"{name} has no driver." for name in self.nets if name not in driven]
 
-    def truth_table(self, outputs, *, max_input_bits=12):
+    def truth_table(self, outputs, *, max_input_bits=12, inputs=None):
         if any(gate.kind in ("DFF","TFF","JKFF","SRFF","SRLATCH","LATCH","COUNTER") for gate in self.gates):
             raise ValueError("Use a timed testbench for sequential circuits.")
-        if sum(self.nets[name] for name in self.inputs) > max_input_bits:
+        inputs = tuple(self.inputs if inputs is None else inputs)
+        if len(set(inputs)) != len(inputs) or any(name not in self.inputs for name in inputs):
+            raise ValueError("Truth table inputs must be distinct driveable signals.")
+        if sum(self.nets[name] for name in inputs) > max_input_bits:
             raise ValueError("Too many input combinations for a truth table.")
-        for row in product(*(range(1 << self.nets[name]) for name in self.inputs)):
+        for row in product(*(range(1 << self.nets[name]) for name in inputs)):
             simulation = Simulator(self)
-            for name, value in zip(self.inputs, row):
+            for name, value in zip(inputs, row):
                 simulation.set(name, value)
             simulation.run()
-            yield dict(zip(self.inputs, row)), {name: simulation.values[name] for name in outputs}
+            yield dict(zip(inputs, row)), {name: simulation.values[name] for name in outputs}
 
 
 def _resolve(drivers, width):

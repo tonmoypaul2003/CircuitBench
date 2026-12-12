@@ -6,12 +6,14 @@ from PyQt6.QtCore import QByteArray, Qt
 from PyQt6.QtSvgWidgets import QSvgWidget
 from PyQt6.QtWidgets import (
     QAbstractItemView, QDialog, QFileDialog, QFrame, QHBoxLayout, QLabel,
-    QLineEdit, QListWidget, QMessageBox, QPushButton, QScrollArea, QVBoxLayout,
+    QLineEdit, QListWidget, QMessageBox, QPushButton, QScrollArea, QTabWidget,
+    QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget,
 )
 
 from circuitbench.state_diagram import observed_transitions
 
 from .desktop_theme import desktop_colors
+from .digital_tables import STATE_TABLE, TRUTH_TABLE, digital_table
 from .state_graph import render_state_graph
 
 
@@ -61,6 +63,7 @@ class StateViewer(QDialog):
         self.setWindowTitle("Observed state machine")
         area = editor.screen().availableGeometry()
         self.resize(min(1180, area.width()-36), min(720, area.height()-48))
+        self.editor = editor
         self.traces = traces
         self.names = list(traces)
         self.data = None
@@ -100,7 +103,11 @@ QScrollArea#stateViewport {{ background: {colors["panel"]}; border: 1px solid {c
         outer.addLayout(body, 1)
         main = QVBoxLayout()
         main.setSpacing(6)
-        body.addLayout(main, 1)
+        self.tabs = QTabWidget()
+        body.addWidget(self.tabs, 1)
+        graph_page = QWidget()
+        graph_page.setLayout(main)
+        self.tabs.addTab(graph_page, "Graph")
         tools = QHBoxLayout()
         tools.addStretch(1)
         self.zoom = QLabel()
@@ -128,6 +135,22 @@ QScrollArea#stateViewport {{ background: {colors["panel"]}; border: 1px solid {c
         self.empty_graph.setObjectName("inspectorHint")
         main.addWidget(self.empty_graph, 1)
         self.empty_graph.hide()
+
+        self.table_tabs = {}
+        self.table_selection = None
+        for title, caption in ((TRUTH_TABLE, "Truth table"), (STATE_TABLE, "State truth table")):
+            page = QWidget()
+            box = QVBoxLayout(page)
+            explanation = QLabel(wordWrap=True)
+            box.addWidget(explanation)
+            table = QTableWidget()
+            table.setAccessibleName(title)
+            table.setAlternatingRowColors(True)
+            table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+            table.verticalHeader().hide()
+            box.addWidget(table, 1)
+            self.table_tabs[self.tabs.addTab(page, caption)] = title, explanation, table
+        self.tabs.currentChanged.connect(self.show_table)
 
         sidebar = QFrame(objectName="stateSidebar")
         sidebar.setFixedWidth(264)
@@ -200,7 +223,36 @@ QScrollArea#stateViewport {{ background: {colors["panel"]}; border: 1px solid {c
         self.refresh_lists()
         self.redraw()
 
+    def show_table(self, index):
+        if index not in self.table_tabs:
+            return
+        title, caption, table = self.table_tabs[index]
+        data_key = (index, tuple(self.names))
+        if self.table_selection == data_key:
+            return
+        self.table_selection = data_key
+        table.clear()
+        table.setRowCount(0)
+        table.setColumnCount(0)
+        try:
+            data = digital_table(self.editor, self.traces, self.names, title)
+        except ValueError as error:
+            caption.setText(str(error))
+            return
+        caption.setText(data.explanation if data.rows else f"No rows to display. {data.explanation}")
+        table.setColumnCount(len(data.headings))
+        table.setHorizontalHeaderLabels(data.headings)
+        table.setRowCount(len(data.rows))
+        for row, values in enumerate(data.rows):
+            for column, value in enumerate(values):
+                item = QTableWidgetItem(str(value))
+                item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+                table.setItem(row, column, item)
+        table.resizeColumnsToContents()
+
     def redraw(self):
+        self.editor.state_table_selection = (self.traces, tuple(self.names))
+        self.show_table(self.tabs.currentIndex())
         try:
             data = observed_transitions(self.traces, self.names, limit=64)
             if not data[0]:

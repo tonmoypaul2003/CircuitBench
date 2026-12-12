@@ -56,6 +56,7 @@ Headless API, electrical models, simulation and results
 - [circuitbench/digital.py](../../circuitbench/digital.py) — Pure Python digital circuits, timed stimulus and reusable chip interfaces.
 - [circuitbench/digital_schematic.py](../../circuitbench/digital_schematic.py) — Translate the main schematic's electrical connectivity to a digital design.
 - [circuitbench/digital_session.py](../../circuitbench/digital_session.py) — Persistent interactive simulation over a main-canvas schematic snapshot.
+- [circuitbench/digital_tables.py](../../circuitbench/digital_tables.py) — Digital table data shared by the desktop viewer and report export.
 - [circuitbench/digital_testbench.py](../../circuitbench/digital_testbench.py) — Timed testbenches for native and Verilog-based digital schematics.
 - [circuitbench/electrical.py](../../circuitbench/electrical.py) — Detached electrical inputs shared by the SPICE and digital compilers.
 - [circuitbench/hdl.py](../../circuitbench/hdl.py) — Icarus Verilog integration and schematic-driven HDL stimuli.
@@ -94,6 +95,7 @@ Qt application, construction, rendering and presentation
 - [circuitbench_gui/diagrams.py](../../circuitbench_gui/diagrams.py) — CircuitBench document figures and focused engineering diagrams.
 - [circuitbench_gui/digital_canvas.py](../../circuitbench_gui/digital_canvas.py) — Main-canvas digital symbols, part settings and simulation presentation.
 - [circuitbench_gui/digital_lanes.py](../../circuitbench_gui/digital_lanes.py) — Compact digital signal lanes using CircuitBench plot colors and one time axis.
+- [circuitbench_gui/digital_tables.py](../../circuitbench_gui/digital_tables.py) — Bind digital tables to the captured run and its selected state signals.
 - [circuitbench_gui/digital_testbench.py](../../circuitbench_gui/digital_testbench.py) — Edit and present a saved digital testbench in the desktop.
 - [circuitbench_gui/engineering_table.py](../../circuitbench_gui/engineering_table.py) — Sortable tables with common clipboard and CSV actions.
 - [circuitbench_gui/hierarchy_editor.py](../../circuitbench_gui/hierarchy_editor.py) — Edit an embedded definition with the normal schematic editor.

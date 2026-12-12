@@ -1790,3 +1790,10 @@ entries for substantive historical mistakes.
   skips. Updated both local executable copies and verified SHA-256:
   365ab8c45a3657eba176e56b593194516240e352cd0f4cbfb37510a166918db4
   Source pushed. Executable delivery: local.
+
+2026-12-12 (Asia/Dhaka) | Desktop digital truth tables
+  Added truth and state transition table views to the state viewer and
+  optional PDF simulation report sections. Native combinational rows are
+  exhaustive; timed and sequential results are observed. Project formats
+  and prior truth-table callers retain compatibility. Verified both Qt
+  tables, fixed ground, and PDF content. Delivery: source.

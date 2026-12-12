@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added digital truth and state transition tables to the state viewer and PDF reports.
+
 - Redesigned the state graph viewer with fit and zoom controls and a searchable signal sidebar.
 
 - Generate the state graph immediately and allow adding or dropping signals from its viewer.

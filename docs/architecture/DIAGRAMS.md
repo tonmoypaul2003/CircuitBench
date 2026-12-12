@@ -26,6 +26,15 @@ are applied together. Intervals containing X or Z break the transition chain.
 This is an observation of one run. Unexercised states and transitions need more
 stimulus to appear.
 
+Use the **Truth table** tab for exhaustive native combinational results
+(up to eight input bits), or observed signal combinations for sequential,
+timed, and HDL runs. **State truth table** lists observed present and next
+states, occurrence counts, and the first time of each transition. It can
+display up to 1,024 states independently of the drawing limit. In
+**Export simulation report**, select **Digital truth table** and/or
+**State transition truth table**. The report uses the latest digital capture
+and the signal selection last used with that capture.
+
 A failed timed digital testbench check can open a **Failure diagram** from the
 testbench report. Use **Jump to failure in waveforms** to position the time
 cursor on the failed check.
