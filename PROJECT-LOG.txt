@@ -1768,3 +1768,10 @@ entries for substantive historical mistakes.
   updates with the graph. Project and trace formats remain unchanged.
   Verified automatic generation, add/drop redraw, and retention after a
   rejected selection. Targeted tests passed. Delivery: source.
+
+2026-12-12 (Asia/Dhaka) | Desktop automatic state graph build
+  Built v0.8.1 beta from 854b21e. Packaged Windows smoke passed with
+  bundled ngspice and Icarus. Source suite: 168 tests, 11 HDL skips.
+  Updated both local executable copies and verified matching SHA-256:
+  addd336eeaffbe522d262305808b9517b25e244a07869cb0c526a3517762f491
+  Source pushed. Executable delivery: local.
