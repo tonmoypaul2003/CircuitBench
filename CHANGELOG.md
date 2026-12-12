@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Added exportable signal-path, pinout, controller reference, architecture and testbench failure diagrams.
+- Added observed state-machine diagrams from digital traces and a jump from failed checks to the waveform cursor.
+- Centered the desktop workspace at startup and render the simulation report schematic as a document figure.
+
 - Added a Qt Android packaging probe command for supported build hosts.
 
 - Added a Qt for Python Android staging tool for the desktop workspace and shared engine. Android APK deployment and feature parity remain pending.

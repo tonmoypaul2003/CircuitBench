@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="538" viewBox="0 0 800 538" font-family="Segoe UI, sans-serif">
+  <title>Feedback controller · design reference</title>
+  <rect width="100%" height="100%" fill="#ffffff"/>
+  <text x="24" y="38" font-size="22" fill="#172B4D">Feedback controller · design reference</text>
+  <rect x="24" y="58" width="625" height="55" rx="6" fill="#F7F8F9"/>
+  <text x="40" y="80" font-weight="bold" font-size="15" fill="#172B4D">Reference</text>
+  <text x="40" y="101" font-size="14" fill="#172B4D">Target voltage</text>
+  <path d="M336 113v22m-5 -5 5 5 5 -5" fill="none" stroke="#245BCD"/>
+  <rect x="24" y="136" width="625" height="55" rx="6" fill="#F7F8F9"/>
+  <text x="40" y="158" font-weight="bold" font-size="15" fill="#172B4D">Summing junction</text>
+  <text x="40" y="179" font-size="14" fill="#172B4D">Reference − measured voltage</text>
+  <path d="M336 191v22m-5 -5 5 5 5 -5" fill="none" stroke="#245BCD"/>
+  <rect x="24" y="214" width="625" height="55" rx="6" fill="#F7F8F9"/>
+  <text x="40" y="236" font-weight="bold" font-size="15" fill="#172B4D">PI controller</text>
+  <text x="40" y="257" font-size="14" fill="#172B4D">Proportional and integral response at the controller sample rate</text>
+  <path d="M336 269v22m-5 -5 5 5 5 -5" fill="none" stroke="#245BCD"/>
+  <rect x="24" y="292" width="625" height="55" rx="6" fill="#F7F8F9"/>
+  <text x="40" y="314" font-weight="bold" font-size="15" fill="#172B4D">Actuator</text>
+  <text x="40" y="335" font-size="14" fill="#172B4D">Controlled source drives the electrical circuit</text>
+  <path d="M336 347v22m-5 -5 5 5 5 -5" fill="none" stroke="#245BCD"/>
+  <rect x="24" y="370" width="625" height="55" rx="6" fill="#F7F8F9"/>
+  <text x="40" y="392" font-weight="bold" font-size="15" fill="#172B4D">RC plant</text>
+  <text x="40" y="413" font-size="14" fill="#172B4D">Continuous electrical response</text>
+  <path d="M336 425v22m-5 -5 5 5 5 -5" fill="none" stroke="#245BCD"/>
+  <rect x="24" y="448" width="625" height="55" rx="6" fill="#F7F8F9"/>
+  <text x="40" y="470" font-weight="bold" font-size="15" fill="#172B4D">Voltage sensor and sample hold</text>
+  <text x="40" y="491" font-size="14" fill="#172B4D">Feed sampled voltage back to the summing junction</text>
+  <path d="M649 475h83V163h-83m6 -5 -6 5 6 5" fill="none" stroke="#245BCD" stroke-width="2"/>
+</svg>

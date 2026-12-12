@@ -1633,3 +1633,12 @@ entries for substantive historical mistakes.
   WSL setup requires administrator elevation (DISM 740), and ADB listed
   no targets. No Android APK or solver bundle was produced. Desktop
   packaging and project format are unaffected. Delivery: source change.
+
+2026-12-12 (Asia/Dhaka) | Desktop and CB-Engine diagrams
+  Added SVG signal-path, pinout, testbench failure, controller reference,
+  architecture and observed digital state-transition diagrams. Reports paint
+  the schematic directly and the launcher centers the workspace frame.
+  No project migration is required. Controller visuals are a design reference.
+  Verified clean analog and digital figure rendering, SVG parsing, PDF output,
+  startup centering and the offscreen regression suite (165 tests, 11 initially
+  skipped because Icarus was not on PATH). Delivery: desktop source.

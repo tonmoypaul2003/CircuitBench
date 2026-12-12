@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="460" viewBox="0 0 800 460" font-family="Segoe UI, sans-serif">
+  <title>CircuitBench architecture</title>
+  <rect width="100%" height="100%" fill="#ffffff"/>
+  <text x="24" y="38" font-size="22" fill="#172B4D">CircuitBench architecture</text>
+  <rect x="24" y="58" width="625" height="55" rx="6" fill="#F7F8F9"/>
+  <text x="40" y="80" font-weight="bold" font-size="15" fill="#172B4D">Desktop workspace or Python</text>
+  <text x="40" y="101" font-size="14" fill="#172B4D">Schematic, Analysis Setup or a headless script</text>
+  <path d="M336 113v22m-5 -5 5 5 5 -5" fill="none" stroke="#245BCD"/>
+  <rect x="24" y="136" width="625" height="55" rx="6" fill="#F7F8F9"/>
+  <text x="40" y="158" font-weight="bold" font-size="15" fill="#172B4D">CB-API</text>
+  <text x="40" y="179" font-size="14" fill="#172B4D">Shared editing and simulation interface</text>
+  <path d="M336 191v22m-5 -5 5 5 5 -5" fill="none" stroke="#245BCD"/>
+  <rect x="24" y="214" width="625" height="55" rx="6" fill="#F7F8F9"/>
+  <text x="40" y="236" font-weight="bold" font-size="15" fill="#172B4D">CB-Engine</text>
+  <text x="40" y="257" font-size="14" fill="#172B4D">Project → electrical snapshot → circuit compiler</text>
+  <path d="M336 269v22m-5 -5 5 5 5 -5" fill="none" stroke="#245BCD"/>
+  <rect x="24" y="292" width="625" height="55" rx="6" fill="#F7F8F9"/>
+  <text x="40" y="314" font-weight="bold" font-size="15" fill="#172B4D">Simulation backends</text>
+  <text x="40" y="335" font-size="14" fill="#172B4D">ngspice, native digital events, or Icarus Verilog</text>
+  <path d="M336 347v22m-5 -5 5 5 5 -5" fill="none" stroke="#245BCD"/>
+  <rect x="24" y="370" width="625" height="55" rx="6" fill="#F7F8F9"/>
+  <text x="40" y="392" font-weight="bold" font-size="15" fill="#172B4D">Run data</text>
+  <text x="40" y="413" font-size="14" fill="#172B4D">Measurements, traces, testbench results and reports</text>
+</svg>

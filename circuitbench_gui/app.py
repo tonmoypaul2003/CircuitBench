@@ -188,6 +188,12 @@ class Editor(QMainWindow):
         self.action(exports,"Schematic diagram…","",lambda: export_canvas(self))
         self.action(draw,"Text annotation…","annotation",lambda: annotation(self))
         view = self.menuBar().addMenu("&View")
+        from . import diagrams
+
+        diagram_menu = view.addMenu("Diagrams")
+        self.action(diagram_menu, "Controller block diagram…", None, lambda: diagrams.controller(self))
+        self.action(diagram_menu, "State machine from digital run…", None, lambda: diagrams.state_machine(self))
+        self.action(diagram_menu, "CircuitBench architecture…", None, lambda: diagrams.architecture(self))
         dots = view.addAction("Canvas dots")
         dots.setCheckable(True)
         self.dots_action = dots
@@ -1563,6 +1569,10 @@ class Editor(QMainWindow):
             title = "Edit value…" if part.kind not in "GXQMJSVI" else "Properties"
             action(title, self.edit_selection, "Alt+Return")
             action("Appearance and labels…", self.edit_label_appearance)
+            if part.kind == "X" or part.kind == "DL":
+                from .diagrams import pinout_sheet
+
+                action("Pinout diagram…", lambda: pinout_sheet(self, part))
             if part.kind=="DL":
                 action("Digital parameters…", lambda: digital_canvas.edit_part(self,part))
                 if part.value=="INPUT":
@@ -1591,6 +1601,9 @@ class Editor(QMainWindow):
         if marker is None and net is not None:
             if not menu.isEmpty():
                 menu.addSeparator()
+            from .diagrams import signal_path
+
+            action("Signal path diagram…", lambda: signal_path(self, net))
             action("Copy node name", lambda: QApplication.clipboard().setText(net))
             action("Show node in Readings", lambda: self.show_node_reading(net)).setEnabled(simulated)
             if simulated:
@@ -3111,7 +3124,17 @@ def main():
     application.setWindowIcon(QIcon(str(RUNTIME / "CircuitBench.ico")))
     from .workspace import Workspace
     window = Workspace()
+    from PyQt6.QtGui import QCursor
+
+    screen = application.screenAt(QCursor.pos()) or application.primaryScreen()
+    if screen is not None:
+        work_area = screen.availableGeometry()
+        window.resize(window.size().boundedTo(work_area.size()))
     window.show()
+    if screen is not None:
+        frame = window.frameGeometry()
+        frame.moveCenter(work_area.center())
+        window.move(frame.topLeft())
     if smoke_test:
         from .smoke_test import verify
 

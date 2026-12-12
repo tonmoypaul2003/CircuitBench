@@ -71,6 +71,7 @@ Headless API, electrical models, simulation and results
 - [circuitbench/results.py](../../circuitbench/results.py) — Public result access and CSV export.
 - [circuitbench/simulation.py](../../circuitbench/simulation.py) — Headless ngspice execution and saved run artifacts.
 - [circuitbench/spice_library.py](../../circuitbench/spice_library.py) — Portable subset of self-contained ngspice subcircuit libraries.
+- [circuitbench/state_diagram.py](../../circuitbench/state_diagram.py) — Infer state transitions observed in a digital simulation trace.
 - [circuitbench/study_math.py](../../circuitbench/study_math.py) — study math
 - [circuitbench/vcd.py](../../circuitbench/vcd.py) — Incremental reader for the scalar and vector VCD emitted by Icarus.
 - [circuitbench/waveform_math.py](../../circuitbench/waveform_math.py) — waveform math
@@ -90,6 +91,7 @@ Qt application, construction, rendering and presentation
 - [circuitbench_gui/desktop04.py](../../circuitbench_gui/desktop04.py) — Session history, sweep inspection and desktop presentation controls.
 - [circuitbench_gui/desktop_theme.py](../../circuitbench_gui/desktop_theme.py) — Colors, Qt styles and toolbar glyphs for the desktop workbench.
 - [circuitbench_gui/device_symbols.py](../../circuitbench_gui/device_symbols.py) — Schematic glyphs for discrete ngspice devices.
+- [circuitbench_gui/diagrams.py](../../circuitbench_gui/diagrams.py) — CircuitBench document figures and focused engineering diagrams.
 - [circuitbench_gui/digital_canvas.py](../../circuitbench_gui/digital_canvas.py) — Main-canvas digital symbols, part settings and simulation presentation.
 - [circuitbench_gui/digital_lanes.py](../../circuitbench_gui/digital_lanes.py) — Compact digital signal lanes using CircuitBench plot colors and one time axis.
 - [circuitbench_gui/digital_testbench.py](../../circuitbench_gui/digital_testbench.py) — Edit and present a saved digital testbench in the desktop.
@@ -185,6 +187,7 @@ Verification
 - [tests/test_gui.py](../../tests/test_gui.py) — test gui
 - [tests/test_hdl_live.py](../../tests/test_hdl_live.py) — test hdl live
 - [tests/test_hierarchy.py](../../tests/test_hierarchy.py) — test hierarchy
+- [tests/test_state_diagram.py](../../tests/test_state_diagram.py) — test state diagram
 - [tests/test_updater.py](../../tests/test_updater.py) — test updater
 - [tests/test_vcd.py](../../tests/test_vcd.py) — test vcd
 - [tests/test_workbench.py](../../tests/test_workbench.py) — test workbench

@@ -22,7 +22,8 @@ SEGMENTS = ("abcdef","bc","abdeg","abcdg","bcfg","acdfg","acdefg",
 
 
 def reading(editor, part):
-    if not editor.bias_action.isChecked() or not part.pins():
+    bias = getattr(editor, "bias_action", None)
+    if bias is None or not bias.isChecked() or not part.pins():
         return None
     if part.value in ("INPUT","PROBE","DISPLAY7","CLOCK","STIMULUS"):
         pin = part.pins()[0]
@@ -371,11 +372,17 @@ def run(editor, *, show=True):
             waveforms(editor, show=False)
             from .digital_testbench import publish
 
-            def open_result_waveforms():
+            def open_result_waveforms(time_ps=None):
                 # Use this report even if another run has since replaced the viewer.
                 editor.digital_traces = result.traces
                 editor.digital_shown_until = result.duration_ps
                 waveforms(editor)
+                if time_ps is not None and (page := getattr(editor, "digital_waveform_page", None)):
+                    editor.digital_waveform_filter.clear()
+                    page.zoom = 1
+                    page.position.setEnabled(False)
+                    page.lane_view.cursor = time_ps
+                    update_waveforms(editor)
 
             publish(editor,result,open_result_waveforms)
         else:

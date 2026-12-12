@@ -210,9 +210,27 @@ def show_report(editor, report, summary, show_waveforms):
     row = QHBoxLayout()
     layout.addLayout(row)
     waveform = QPushButton("Open waveforms")
-    waveform.clicked.connect(show_waveforms)
+    waveform.clicked.connect(lambda: show_waveforms())
     waveform.setEnabled(bool(report.traces))
     row.addWidget(waveform)
+    failed = next((check for check in report.checks if not check.passed), None)
+    if failed is not None:
+        from .diagrams import flow_svg, show_diagram
+
+        def explain():
+            title = f"Testbench failure · {failed.signal}"
+            steps = [
+                ("Stimulus evaluated", f"{failed.time_ps} ps"),
+                ("Expected state", str(failed.expected)),
+                ("Observed state", str(failed.observed)),
+            ]
+            actions = (("Jump to failure in waveforms", lambda: show_waveforms(failed.time_ps)),)
+            show_diagram(editor, title, (), actions if report.traces else (),
+                         svg=flow_svg(title, steps))
+
+        button = QPushButton("Failure diagram…")
+        button.clicked.connect(explain)
+        row.addWidget(button)
     row.addStretch()
     close = QPushButton("Close")
     close.clicked.connect(dialog.close)

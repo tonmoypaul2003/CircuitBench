@@ -1,0 +1,48 @@
+# Diagrams in CircuitBench
+
+## Signal path and pinout
+
+Right-click an electrical net and choose **Signal path diagram** to see its
+connected component pins. Digital input and output pins show their direction
+where known. A subsystem port is identified at its top-level boundary. Use
+**Select connected component** to return to a part on the current sheet.
+
+Right-click a digital component or a SubCircuit and choose **Pinout diagram**.
+Imported HDL and embedded SubCircuits include width and direction from stored
+metadata. Diagrams can be exported as SVG.
+
+## State machine from a digital run
+
+Run a timing simulation or capture an interactive digital run. Open
+**View → Diagrams → State machine from digital run** and enter the signal names
+that encode the state, in the desired order. For a counter, choose its output
+bus. The diagram lists known states with first-observed times and shows the
+number of observed crossings for each transition. Updates at the same timestamp
+are applied together. Intervals containing X or Z break the transition chain.
+This is an observation of one run. Unexercised states and transitions need more
+stimulus to appear.
+
+A failed timed digital testbench check can open a **Failure diagram** from the
+testbench report. Use **Jump to failure in waveforms** to position the time
+cursor on the failed check.
+
+## Control-system design reference
+
+Open **View → Diagrams → Controller block diagram** for a reference feedback
+loop. This diagram describes the planned controller topology. It does not
+create or simulate controller blocks.
+
+![RC feedback controller reference](feedback-controller-flow.svg)
+
+## Application architecture
+
+Open **View → Diagrams → CircuitBench architecture** for the desktop and Python
+paths through CB-Engine.
+
+![CircuitBench simulation flow](circuitbench-flow.svg)
+
+## PDF simulation report
+
+The **Schematic and settings** section draws a white-background circuit figure
+from the run's saved schematic when available. It excludes the viewport grid,
+sheet guides, selections, and live readings.

@@ -430,10 +430,12 @@ def report(editor):
     title = editor.path.stem if editor.path else "Untitled schematic"
     content = ["<h1>CircuitBench Simulation Report</h1>",f"<p><b>Circuit name</b> · {html.escape(title)}</p>"]
     if "Schematic and settings" in sections:
-        preview = SourcePreview(project,connectivity(project))
-        preview.resize(780,450)
-        document.addResource(QTextDocument.ResourceType.ImageResource,QUrl("schematic.png"),preview.grab().toImage())
-        content.extend(["<h2>Schematic</h2>",'<p><img src="schematic.png" width="560"></p>',
+        from .diagrams import schematic_image
+
+        figure = schematic_image(project)
+        document.addResource(QTextDocument.ResourceType.ImageResource, QUrl("schematic.png"), figure)
+        width = min(560, int(670 * figure.width() / figure.height()))
+        content.extend(["<h2>Schematic</h2>", f'<p><img src="schematic.png" width="{width}"></p>',
                         '<p class="caption">Figure 1. Circuit schematic</p>',"<h2>Component table</h2>",
                         table(("No.","Part","Value"),((i,part.ref,part.value) for i,part in enumerate(
                             (part for part in project.parts if part.kind not in "GN"),1)))])

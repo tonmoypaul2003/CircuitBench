@@ -119,6 +119,9 @@ class Canvas(QWidget):
         for row in range(3):
             center = sheet.top() + sheet.height()*(row+.5)/3
             painter.drawText(QPointF(sheet.left()-16, center+4), "ABC"[row])
+        self.paint_schematic(painter, origin)
+
+    def paint_schematic(self, painter, origin):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         painter.translate(origin)
         painter.scale(self.cell, self.cell)
