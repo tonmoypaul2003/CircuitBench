@@ -1747,3 +1747,10 @@ entries for substantive historical mistakes.
   versioned and root executables. SHA-256:
   9ee8e4403abf9e885d5621740d967c21bec85ebb0e1691707a4552fb6c175988
   Source pushed. Executable delivery: local.
+
+2026-12-12 (Asia/Dhaka) | Desktop state diagrams
+  Replaced the observed-state list with a routed SVG graph using state
+  cards, first-observed marker and labeled return paths. Preserved trace
+  semantics and project compatibility. Verified the diagram command,
+  targeted tests and visual rendering of the supplied six-state,
+  eight-transition export. Delivery: source and local SVG preview.

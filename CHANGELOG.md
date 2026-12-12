@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Render observed digital states as a connected, exportable state graph.
+
 - Sorted the Settings sidebar alphabetically.
 
 - Expanded desktop Settings with search, shortcuts, recovery, simulation defaults and diagnostics, export and model preferences, plugin recovery, performance, and accessibility controls.

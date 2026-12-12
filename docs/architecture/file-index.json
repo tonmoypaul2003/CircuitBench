@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "source_fingerprint": "e684cc4342476d3f9f2a8d02e5808996cad82337630eb7306d8e7812a7945b0e",
+  "source_fingerprint": "8283edffb15f2ff4ede9e9cd164b032bda62ecc7584c670003cd578710d24295",
   "packages": {
     "circuitbench": "Headless API, electrical models, simulation and results",
     "circuitbench_gui": "Qt application, construction, rendering and presentation",
@@ -4319,36 +4319,36 @@
           "name": "show_diagram",
           "kind": "function",
           "line_start": 101,
-          "line_end": 134
+          "line_end": 136
         },
         {
           "name": "terminal_labels",
           "kind": "function",
-          "line_start": 137,
-          "line_end": 148
+          "line_start": 139,
+          "line_end": 150
         },
         {
           "name": "pinout_svg",
           "kind": "function",
-          "line_start": 151,
-          "line_end": 168
+          "line_start": 153,
+          "line_end": 170
         },
         {
           "name": "pinout_sheet",
           "kind": "function",
-          "line_start": 170,
-          "line_end": 175
+          "line_start": 172,
+          "line_end": 177
         },
         {
           "name": "signal_path",
           "kind": "function",
-          "line_start": 178,
-          "line_end": 210
+          "line_start": 180,
+          "line_end": 212
         },
         {
           "name": "state_machine",
           "kind": "function",
-          "line_start": 213,
+          "line_start": 215,
           "line_end": 237
         },
         {
@@ -4370,6 +4370,7 @@
         "circuitbench/model.py",
         "circuitbench/state_diagram.py",
         "circuitbench_gui/desktop_theme.py",
+        "circuitbench_gui/state_graph.py",
         "circuitbench_gui/subcircuit_designer.py"
       ],
       "consumers": [
@@ -6073,6 +6074,24 @@
       "tests": [
         "tests/test_gui.py"
       ]
+    },
+    "circuitbench_gui/state_graph.py": {
+      "package": "circuitbench_gui",
+      "subsystem": "state_graph",
+      "responsibility": "Render observed digital states as a self-contained SVG graph.",
+      "symbols": [
+        {
+          "name": "render_state_graph",
+          "kind": "function",
+          "line_start": 9,
+          "line_end": 163
+        }
+      ],
+      "imports": [],
+      "consumers": [
+        "circuitbench_gui/diagrams.py"
+      ],
+      "tests": []
     },
     "circuitbench_gui/studies.py": {
       "package": "circuitbench_gui",

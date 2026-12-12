@@ -16,8 +16,9 @@ metadata. Diagrams can be exported as SVG.
 Run a timing simulation or capture an interactive digital run. Open
 **View → Diagrams → State machine from digital run** and enter the signal names
 that encode the state, in the desired order. For a counter, choose its output
-bus. The diagram lists known states with first-observed times and shows the
-number of observed crossings for each transition. Updates at the same timestamp
+bus. The graph lays out known states in first-observed order. Its filled dot marks
+the first observed state. Arrows show transition counts and first occurrence
+times, with dashed paths for transitions to earlier states. Updates at the same timestamp
 are applied together. Intervals containing X or Z break the transition chain.
 This is an observation of one run. Unexercised states and transitions need more
 stimulus to appear.

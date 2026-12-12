@@ -98,7 +98,7 @@ def flow_svg(title, steps, *, feedback=None):
     return "".join(svg) + "</svg>"
 
 
-def show_diagram(editor, title, rows, actions=(), *, svg=None):
+def show_diagram(editor, title, rows, actions=(), *, svg=None, wide=False):
     svg = svg or diagram_svg(title, rows)
     dialog = QDialog(editor)
     dialog.setWindowTitle(title)
@@ -130,7 +130,9 @@ def show_diagram(editor, title, rows, actions=(), *, svg=None):
                 QMessageBox.warning(dialog, "Export diagram", str(error))
 
     export.clicked.connect(save)
-    dialog.resize(850, min(720, max(270, view.height()+85)))
+    area = editor.screen().availableGeometry()
+    width = max(850, view.width()+44) if wide else 850
+    dialog.resize(min(width, area.width()-32), min(720, max(270, view.height()+85), area.height()-32))
     dialog.exec()
 
 
@@ -228,13 +230,11 @@ def state_machine(editor):
     if not states:
         QMessageBox.information(editor, "State machine", "The selected signals never had a fully known state.")
         return
-    ids = {state: f"S{i}" for i, state in enumerate(states)}
-    rows = [(ids[state], f"{' / '.join(state)} · first observed at {time} ps")
-            for state, time in states.items()]
-    rows.extend((f"{ids[a]} → {ids[b]}", f"{count} observed · first at {first[a, b]} ps")
-                for (a, b), count in edges.items())
-    show_diagram(editor, "Observed state machine",
-                 [("State signals", names), ("Coverage", "Transitions from this run only")] + rows)
+    from .state_graph import render_state_graph
+
+    svg = render_state_graph([name.strip() for name in names.split(",")], states, edges, first,
+                             desktop_colors(False))
+    show_diagram(editor, "Observed state machine", (), svg=svg, wide=True)
 
 
 def controller(editor):
