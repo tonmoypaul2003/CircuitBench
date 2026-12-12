@@ -103,6 +103,8 @@ Qt application, construction, rendering and presentation
 - [circuitbench_gui/notifications.py](../../circuitbench_gui/notifications.py) — Nonmodal desktop notifications anchored to the active work area.
 - [circuitbench_gui/pinout_view.py](../../circuitbench_gui/pinout_view.py) — Interactive pin layout preview for imported Verilog components.
 - [circuitbench_gui/plotting.py](../../circuitbench_gui/plotting.py) — Interactive simulation plots and export.
+- [circuitbench_gui/plugin_engine.py](../../circuitbench_gui/plugin_engine.py) — Local plugin installation and lazy loading for the desktop edition.
+- [circuitbench_gui/plugin_panel.py](../../circuitbench_gui/plugin_panel.py) — Plugin manager UI for locally supplied, trusted desktop extensions.
 - [circuitbench_gui/settings_dialog.py](../../circuitbench_gui/settings_dialog.py) — Application-wide preferences for the CircuitBench desktop.
 - [circuitbench_gui/simulation_worker.py](../../circuitbench_gui/simulation_worker.py) — Qt notification adapters for the headless simulator.
 - [circuitbench_gui/smoke_test.py](../../circuitbench_gui/smoke_test.py) — Verify the packaged editor and its embedded simulator.
@@ -185,6 +187,7 @@ Verification
 - [tests/test_engine.py](../../tests/test_engine.py) — Public headless API and dependency boundary regressions.
 - [tests/test_file_index.py](../../tests/test_file_index.py) — Navigation files must match actual source paths and symbols.
 - [tests/test_gui.py](../../tests/test_gui.py) — test gui
+- [tests/test_gui_plugins.py](../../tests/test_gui_plugins.py) — test gui plugins
 - [tests/test_hdl_live.py](../../tests/test_hdl_live.py) — test hdl live
 - [tests/test_hierarchy.py](../../tests/test_hierarchy.py) — test hierarchy
 - [tests/test_state_diagram.py](../../tests/test_state_diagram.py) — test state diagram
@@ -204,6 +207,7 @@ Runnable examples
 - [examples/digital/live_counter.cwb](../../examples/digital/live_counter.cwb) — live counter
 - [examples/digital/testbench-fail.cwb](../../examples/digital/testbench-fail.cwb) — testbench fail
 - [examples/digital/testbench-pass.cwb](../../examples/digital/testbench-pass.cwb) — testbench pass
+- [examples/gui-plugins/handwriting/plugin/__init__.py](../../examples/gui-plugins/handwriting/plugin/__init__.py) — Example plugin that opens the existing handwriting workspace.
 - [examples/python/bandpass.py](../../examples/python/bandpass.py) — Run an existing CircuitBench schematic without the desktop.
 
 ### scripts

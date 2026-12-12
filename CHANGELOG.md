@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added separate Settings and Plugins menus, CB-Engine runtime preferences, and a trusted local GUI plugin ZIP manager.
+
 - Indexed schematic wire contacts and reused junction geometry between canvas repaints.
 
 - Documented focused maintenance and release workflows and added a read-only tracked duplicate audit.

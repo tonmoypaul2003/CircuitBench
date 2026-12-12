@@ -205,6 +205,10 @@ class Editor(QMainWindow):
         self.action(view, "Reset zoom", "", self.reset_view)
         theme_menu = view.addMenu("Theme")
         self.theme_settings = QSettings("CircuitBench", "CircuitBench")
+        from circuitbench.hdl import configure_tool_paths
+
+        configure_tool_paths(self.theme_settings.value("iverilog_path", "", type=str),
+                             self.theme_settings.value("vvp_path", "", type=str))
         self.show_dots = self.theme_settings.value("canvas_dots", True, type=bool)
         dots.setChecked(self.show_dots)
         dots.toggled.connect(toggle_dots)
@@ -253,6 +257,14 @@ class Editor(QMainWindow):
         show.setChecked(True)
         self.action(markers, "Remove last marker", "", self.remove_last_marker)
         self.action(markers, "Clear all markers", "", self.clear_markers)
+        if not editorial_only:
+            settings_menu = self.menuBar().addMenu("Settings")
+            settings_menu.addAction("Open settings…", lambda: self.show_settings())
+            plugins_menu = self.menuBar().addMenu("Plugins")
+            from .plugin_panel import populate_plugins
+
+            plugins_menu.aboutToShow.connect(lambda: populate_plugins(self, plugins_menu))
+            populate_plugins(self, plugins_menu)
         help_menu = self.menuBar().addMenu("&Help")
         self.action(help_menu, "Keyboard shortcuts…", "F1", self.shortcut_reference)
         from .update_dialog import check_for_updates
@@ -605,10 +617,10 @@ class Editor(QMainWindow):
     def shortcut_reference(self):
         show_shortcut_reference(self)
 
-    def show_settings(self):
+    def show_settings(self, category=None):
         from .settings_dialog import SettingsDialog
         from .update_dialog import check_for_updates
-        dialog = SettingsDialog(self, lambda: check_for_updates(self, VERSION))
+        dialog = SettingsDialog(self, lambda: check_for_updates(self, VERSION), category=category)
         dialog.exec()
         dialog.deleteLater()
 

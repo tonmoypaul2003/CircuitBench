@@ -142,8 +142,18 @@ class HDLResult:
     vcd: dict[str, list]
 
 
+_configured_tools = ("", "")
+
+
+def configure_tool_paths(iverilog="", vvp=""):
+    """Set process-local GUI preferences without changing environment variables."""
+    global _configured_tools
+    _configured_tools = (iverilog, vvp)
+
+
 def _tool(name, explicit=None, sibling=None):
-    tool = explicit or os.environ.get(name.upper())
+    configured = _configured_tools[0 if name == "iverilog" else 1]
+    tool = explicit or configured or os.environ.get(name.upper())
     if tool:
         return str(Path(tool).absolute()) if Path(tool).is_file() else shutil.which(tool) or tool
     if sibling:

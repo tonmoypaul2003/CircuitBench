@@ -1680,3 +1680,13 @@ entries for substantive historical mistakes.
   Offscreen suite passed (165 tests, 11 Icarus skips); the subsequent
   focused suite passed all 12 tests including the new geometry regression.
   Delivery: source changes. No executable or release was replaced.
+
+2026-12-12 (Asia/Dhaka) | Desktop settings and GUI plugins
+  Added top-level Settings and Plugins menus, grouped current preferences,
+  and exposed Icarus and vvp overrides beside ngspice. Added API 1 local
+  ZIP installation, lazy command loading, and persistent enable/disable.
+  Existing project formats and the built-in handwriting entry were preserved.
+  Verified the sample handwriting command through the Qt plugin menu,
+  settings navigation, relative plugin imports and archive path checks.
+  Offscreen suite: 168 tests, 11 Icarus-dependent skips.
+  Delivery: source and local sample ZIP. No executable was replaced.

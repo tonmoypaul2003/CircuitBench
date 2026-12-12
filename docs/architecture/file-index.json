@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "source_fingerprint": "081707d7776186292cd0b3198a76236f02c8142a3bdc93d940e06150a9799358",
+  "source_fingerprint": "6658b9be88a9d646872b54f7526a19a47386f8596ad08b16d19db06b3468c57a",
   "packages": {
     "circuitbench": "Headless API, electrical models, simulation and results",
     "circuitbench_gui": "Qt application, construction, rendering and presentation",
@@ -1097,94 +1097,100 @@
           "line_end": 142
         },
         {
+          "name": "configure_tool_paths",
+          "kind": "function",
+          "line_start": 148,
+          "line_end": 151
+        },
+        {
           "name": "_tool",
           "kind": "function",
-          "line_start": 145,
-          "line_end": 160
+          "line_start": 154,
+          "line_end": 170
         },
         {
           "name": "compiler_tools",
           "kind": "function",
-          "line_start": 163,
-          "line_end": 173
+          "line_start": 173,
+          "line_end": 183
         },
         {
           "name": "compiler_base_args",
           "kind": "function",
-          "line_start": 176,
-          "line_end": 184
+          "line_start": 186,
+          "line_end": 194
         },
         {
           "name": "compiler_environment",
           "kind": "function",
-          "line_start": 187,
-          "line_end": 191
+          "line_start": 197,
+          "line_end": 201
         },
         {
           "name": "read_vcd",
           "kind": "function",
-          "line_start": 194,
-          "line_end": 198
+          "line_start": 204,
+          "line_end": 208
         },
         {
           "name": "run",
           "kind": "function",
-          "line_start": 201,
-          "line_end": 241
+          "line_start": 211,
+          "line_end": 251
         },
         {
           "name": "_stimulus_bench",
           "kind": "function",
-          "line_start": 244,
-          "line_end": 273
+          "line_start": 254,
+          "line_end": 283
         },
         {
           "name": "place_module",
           "kind": "function",
-          "line_start": 277,
-          "line_end": 311
+          "line_start": 287,
+          "line_end": 321
         },
         {
           "name": "_emit_gate",
           "kind": "function",
-          "line_start": 314,
-          "line_end": 352
+          "line_start": 324,
+          "line_end": 362
         },
         {
           "name": "write_embedded",
           "kind": "function",
-          "line_start": 355,
-          "line_end": 368
+          "line_start": 365,
+          "line_end": 378
         },
         {
           "name": "materialize_design",
           "kind": "function",
-          "line_start": 371,
-          "line_end": 384
+          "line_start": 381,
+          "line_end": 394
         },
         {
           "name": "run_design",
           "kind": "function",
-          "line_start": 387,
-          "line_end": 390
+          "line_start": 397,
+          "line_end": 400
         },
         {
           "name": "emit_instances",
           "kind": "function",
-          "line_start": 393,
-          "line_end": 404
+          "line_start": 403,
+          "line_end": 414
         },
         {
           "name": "_run_design",
           "kind": "function",
-          "line_start": 407,
-          "line_end": 439
+          "line_start": 417,
+          "line_end": 449
         },
         {
           "name": "run_schematic_testbench",
           "kind": "function",
-          "line_start": 442,
-          "line_end": 479
+          "line_start": 452,
+          "line_end": 489
         }
       ],
       "imports": [
@@ -1196,8 +1202,10 @@
         "circuitbench/digital_schematic.py",
         "circuitbench/digital_testbench.py",
         "circuitbench/hdl_live.py",
+        "circuitbench_gui/app.py",
         "circuitbench_gui/digital_canvas.py",
         "circuitbench_gui/digital_testbench.py",
+        "circuitbench_gui/settings_dialog.py",
         "circuitbench_gui/smoke_test.py",
         "circuitbench_gui/workspace.py",
         "examples/digital/alarm_clock.py",
@@ -2568,6 +2576,7 @@
       "consumers": [
         "circuitbench_gui/app.py",
         "circuitbench_gui/design_studies.py",
+        "circuitbench_gui/settings_dialog.py",
         "compat/analysis_setup.py",
         "tests/test_gui.py"
       ],
@@ -2638,811 +2647,811 @@
           "name": "Editor",
           "kind": "class",
           "line_start": 83,
-          "line_end": 3112
+          "line_end": 3124
         },
         {
           "name": "Editor.__init__",
           "kind": "method",
           "line_start": 84,
-          "line_end": 603
+          "line_end": 615
         },
         {
           "name": "Editor.shortcut_reference",
           "kind": "method",
-          "line_start": 605,
-          "line_end": 606
+          "line_start": 617,
+          "line_end": 618
         },
         {
           "name": "Editor.show_settings",
           "kind": "method",
-          "line_start": 608,
-          "line_end": 613
+          "line_start": 620,
+          "line_end": 625
         },
         {
           "name": "Editor.install_workspace_ribbon",
           "kind": "method",
-          "line_start": 615,
-          "line_end": 648
+          "line_start": 627,
+          "line_end": 660
         },
         {
           "name": "Editor.restrict_to_schematic_editing",
           "kind": "method",
-          "line_start": 650,
-          "line_end": 681
+          "line_start": 662,
+          "line_end": 693
         },
         {
           "name": "Editor.show_about",
           "kind": "method",
-          "line_start": 684,
-          "line_end": 702
+          "line_start": 696,
+          "line_end": 714
         },
         {
           "name": "Editor.set_theme",
           "kind": "method",
-          "line_start": 704,
-          "line_end": 713
+          "line_start": 716,
+          "line_end": 725
         },
         {
           "name": "Editor.choose_accent_color",
           "kind": "method",
-          "line_start": 715,
-          "line_end": 720
+          "line_start": 727,
+          "line_end": 732
         },
         {
           "name": "Editor.reset_accent_color",
           "kind": "method",
-          "line_start": 722,
-          "line_end": 724
+          "line_start": 734,
+          "line_end": 736
         },
         {
           "name": "Editor.project",
           "kind": "method",
-          "line_start": 727,
-          "line_end": 728
+          "line_start": 739,
+          "line_end": 740
         },
         {
           "name": "Editor.project",
           "kind": "method",
-          "line_start": 731,
-          "line_end": 732
+          "line_start": 743,
+          "line_end": 744
         },
         {
           "name": "Editor.apply_theme",
           "kind": "method",
-          "line_start": 734,
-          "line_end": 744
+          "line_start": 746,
+          "line_end": 756
         },
         {
           "name": "Editor.eventFilter",
           "kind": "method",
-          "line_start": 746,
-          "line_end": 750
+          "line_start": 758,
+          "line_end": 762
         },
         {
           "name": "Editor.select_marker_item",
           "kind": "method",
-          "line_start": 752,
-          "line_end": 755
+          "line_start": 764,
+          "line_end": 767
         },
         {
           "name": "Editor.select_marker",
           "kind": "method",
-          "line_start": 757,
-          "line_end": 760
+          "line_start": 769,
+          "line_end": 772
         },
         {
           "name": "Editor.refresh_markers",
           "kind": "method",
-          "line_start": 762,
-          "line_end": 771
+          "line_start": 774,
+          "line_end": 783
         },
         {
           "name": "Editor.highlight_markers",
           "kind": "method",
-          "line_start": 773,
-          "line_end": 775
+          "line_start": 785,
+          "line_end": 787
         },
         {
           "name": "Editor.update_current_flow",
           "kind": "method",
-          "line_start": 777,
-          "line_end": 785
+          "line_start": 789,
+          "line_end": 797
         },
         {
           "name": "Editor.refresh_readings",
           "kind": "method",
-          "line_start": 787,
-          "line_end": 838
+          "line_start": 799,
+          "line_end": 850
         },
         {
           "name": "Editor.refresh_inspector_readings",
           "kind": "method",
-          "line_start": 840,
-          "line_end": 871
+          "line_start": 852,
+          "line_end": 883
         },
         {
           "name": "Editor.toggle_live_dc",
           "kind": "method",
-          "line_start": 873,
-          "line_end": 880
+          "line_start": 885,
+          "line_end": 892
         },
         {
           "name": "Editor.stop_live_dc",
           "kind": "method",
-          "line_start": 882,
-          "line_end": 890
+          "line_start": 894,
+          "line_end": 902
         },
         {
           "name": "Editor.start_live_dc",
           "kind": "method",
-          "line_start": 892,
-          "line_end": 922
+          "line_start": 904,
+          "line_end": 934
         },
         {
           "name": "Editor.expire_live_dc",
           "kind": "method",
-          "line_start": 924,
-          "line_end": 927
+          "line_start": 936,
+          "line_end": 939
         },
         {
           "name": "Editor.finish_live_dc",
           "kind": "method",
-          "line_start": 929,
-          "line_end": 948
+          "line_start": 941,
+          "line_end": 960
         },
         {
           "name": "Editor.edit_voltage_labels",
           "kind": "method",
-          "line_start": 950,
-          "line_end": 1026
+          "line_start": 962,
+          "line_end": 1038
         },
         {
           "name": "Editor.action",
           "kind": "method",
-          "line_start": 1028,
-          "line_end": 1063
+          "line_start": 1040,
+          "line_end": 1075
         },
         {
           "name": "Editor.dock",
           "kind": "method",
-          "line_start": 1065,
-          "line_end": 1070
+          "line_start": 1077,
+          "line_end": 1082
         },
         {
           "name": "Editor.filter_library",
           "kind": "method",
-          "line_start": 1072,
-          "line_end": 1144
+          "line_start": 1084,
+          "line_end": 1156
         },
         {
           "name": "Editor.focus_library",
           "kind": "method",
-          "line_start": 1146,
-          "line_end": 1149
+          "line_start": 1158,
+          "line_end": 1161
         },
         {
           "name": "Editor.choose_first_part",
           "kind": "method",
-          "line_start": 1151,
-          "line_end": 1154
+          "line_start": 1163,
+          "line_end": 1166
         },
         {
           "name": "Editor.choose_part",
           "kind": "method",
-          "line_start": 1156,
-          "line_end": 1168
+          "line_start": 1168,
+          "line_end": 1180
         },
         {
           "name": "Editor.focus_digital_library",
           "kind": "method",
-          "line_start": 1170,
-          "line_end": 1172
+          "line_start": 1182,
+          "line_end": 1184
         },
         {
           "name": "Editor.digital_placement",
           "kind": "method",
-          "line_start": 1174,
-          "line_end": 1183
+          "line_start": 1186,
+          "line_end": 1195
         },
         {
           "name": "Editor.build_reusable_subcircuit",
           "kind": "method",
-          "line_start": 1185,
-          "line_end": 1191
+          "line_start": 1197,
+          "line_end": 1203
         },
         {
           "name": "Editor.import_reusable_subcircuit",
           "kind": "method",
-          "line_start": 1193,
-          "line_end": 1197
+          "line_start": 1205,
+          "line_end": 1209
         },
         {
           "name": "Editor.open_library",
           "kind": "method",
-          "line_start": 1199,
-          "line_end": 1205
+          "line_start": 1211,
+          "line_end": 1217
         },
         {
           "name": "Editor.import_starter_pack",
           "kind": "method",
-          "line_start": 1207,
-          "line_end": 1218
+          "line_start": 1219,
+          "line_end": 1230
         },
         {
           "name": "Editor.import_bundled_diodes",
           "kind": "method",
-          "line_start": 1220,
-          "line_end": 1221
+          "line_start": 1232,
+          "line_end": 1233
         },
         {
           "name": "Editor.show_library_import",
           "kind": "method",
-          "line_start": 1223,
-          "line_end": 1232
+          "line_start": 1235,
+          "line_end": 1244
         },
         {
           "name": "Editor.import_library_files",
           "kind": "method",
-          "line_start": 1234,
-          "line_end": 1275
+          "line_start": 1246,
+          "line_end": 1287
         },
         {
           "name": "Editor.drop_part",
           "kind": "method",
-          "line_start": 1277,
-          "line_end": 1298
+          "line_start": 1289,
+          "line_end": 1310
         },
         {
           "name": "Editor.placement_subcircuit",
           "kind": "method",
-          "line_start": 1300,
-          "line_end": 1303
+          "line_start": 1312,
+          "line_end": 1315
         },
         {
           "name": "Editor.place_part",
           "kind": "method",
-          "line_start": 1305,
-          "line_end": 1328
+          "line_start": 1317,
+          "line_end": 1340
         },
         {
           "name": "Editor.refresh_components",
           "kind": "method",
-          "line_start": 1330,
-          "line_end": 1343
+          "line_start": 1342,
+          "line_end": 1355
         },
         {
           "name": "Editor.inspect_component",
           "kind": "method",
-          "line_start": 1345,
-          "line_end": 1359
+          "line_start": 1357,
+          "line_end": 1371
         },
         {
           "name": "Editor.refresh",
           "kind": "method",
-          "line_start": 1361,
-          "line_end": 1393
+          "line_start": 1373,
+          "line_end": 1405
         },
         {
           "name": "Editor.cancel_placement",
           "kind": "method",
-          "line_start": 1395,
-          "line_end": 1401
+          "line_start": 1407,
+          "line_end": 1413
         },
         {
           "name": "Editor.set_mode",
           "kind": "method",
-          "line_start": 1403,
-          "line_end": 1425
+          "line_start": 1415,
+          "line_end": 1437
         },
         {
           "name": "Editor.reset_view",
           "kind": "method",
-          "line_start": 1427,
-          "line_end": 1430
+          "line_start": 1439,
+          "line_end": 1442
         },
         {
           "name": "Editor.fit_view",
           "kind": "method",
-          "line_start": 1432,
-          "line_end": 1444
+          "line_start": 1444,
+          "line_end": 1456
         },
         {
           "name": "Editor.select",
           "kind": "method",
-          "line_start": 1446,
-          "line_end": 1448
+          "line_start": 1458,
+          "line_end": 1460
         },
         {
           "name": "Editor.set_selection",
           "kind": "method",
-          "line_start": 1450,
-          "line_end": 1509
+          "line_start": 1462,
+          "line_end": 1521
         },
         {
           "name": "Editor.update_inspector_heading",
           "kind": "method",
-          "line_start": 1511,
-          "line_end": 1526
+          "line_start": 1523,
+          "line_end": 1538
         },
         {
           "name": "Editor.schematic_context_menu",
           "kind": "method",
-          "line_start": 1528,
-          "line_end": 1627
+          "line_start": 1540,
+          "line_end": 1639
         },
         {
           "name": "Editor.highlight_plot_trace",
           "kind": "method",
-          "line_start": 1629,
-          "line_end": 1638
+          "line_start": 1641,
+          "line_end": 1650
         },
         {
           "name": "Editor.reveal_net_trace",
           "kind": "method",
-          "line_start": 1640,
-          "line_end": 1662
+          "line_start": 1652,
+          "line_end": 1674
         },
         {
           "name": "Editor.show_node_reading",
           "kind": "method",
-          "line_start": 1664,
-          "line_end": 1670
+          "line_start": 1676,
+          "line_end": 1682
         },
         {
           "name": "Editor.start_differential_at",
           "kind": "method",
-          "line_start": 1672,
-          "line_end": 1674
+          "line_start": 1684,
+          "line_end": 1686
         },
         {
           "name": "Editor.add_context_junction",
           "kind": "method",
-          "line_start": 1676,
-          "line_end": 1680
+          "line_start": 1688,
+          "line_end": 1692
         },
         {
           "name": "Editor.select_box",
           "kind": "method",
-          "line_start": 1682,
-          "line_end": 1693
+          "line_start": 1694,
+          "line_end": 1705
         },
         {
           "name": "Editor.routed_move",
           "kind": "method",
-          "line_start": 1695,
-          "line_end": 1697
+          "line_start": 1707,
+          "line_end": 1709
         },
         {
           "name": "Editor.move_group",
           "kind": "method",
-          "line_start": 1699,
-          "line_end": 1710
+          "line_start": 1711,
+          "line_end": 1722
         },
         {
           "name": "Editor.checkpoint",
           "kind": "method",
-          "line_start": 1712,
-          "line_end": 1714
+          "line_start": 1724,
+          "line_end": 1726
         },
         {
           "name": "Editor.restore",
           "kind": "method",
-          "line_start": 1716,
-          "line_end": 1721
+          "line_start": 1728,
+          "line_end": 1733
         },
         {
           "name": "Editor.apply_part",
           "kind": "method",
-          "line_start": 1723,
-          "line_end": 1737
+          "line_start": 1735,
+          "line_end": 1749
         },
         {
           "name": "Editor.edit_source",
           "kind": "method",
-          "line_start": 1739,
-          "line_end": 1747
+          "line_start": 1751,
+          "line_end": 1759
         },
         {
           "name": "Editor.build_source_form",
           "kind": "method",
-          "line_start": 1749,
-          "line_end": 1887
+          "line_start": 1761,
+          "line_end": 1899
         },
         {
           "name": "Editor.add_marker",
           "kind": "method",
-          "line_start": 1889,
-          "line_end": 1931
+          "line_start": 1901,
+          "line_end": 1943
         },
         {
           "name": "Editor.toggle_markers",
           "kind": "method",
-          "line_start": 1933,
-          "line_end": 1935
+          "line_start": 1945,
+          "line_end": 1947
         },
         {
           "name": "Editor.remove_last_marker",
           "kind": "method",
-          "line_start": 1937,
-          "line_end": 1942
+          "line_start": 1949,
+          "line_end": 1954
         },
         {
           "name": "Editor.clear_markers",
           "kind": "method",
-          "line_start": 1944,
-          "line_end": 1949
+          "line_start": 1956,
+          "line_end": 1961
         },
         {
           "name": "Editor.transform_selected",
           "kind": "method",
-          "line_start": 1951,
-          "line_end": 1963
+          "line_start": 1963,
+          "line_end": 1975
         },
         {
           "name": "Editor.rotate",
           "kind": "method",
-          "line_start": 1965,
-          "line_end": 1974
+          "line_start": 1977,
+          "line_end": 1986
         },
         {
           "name": "Editor.edit_reading_name",
           "kind": "method",
-          "line_start": 1976,
-          "line_end": 1979
+          "line_start": 1988,
+          "line_end": 1991
         },
         {
           "name": "Editor.rename_schematic_net",
           "kind": "method",
-          "line_start": 1981,
-          "line_end": 1998
+          "line_start": 1993,
+          "line_end": 2010
         },
         {
           "name": "Editor.edit_net_display_name",
           "kind": "method",
-          "line_start": 2000,
-          "line_end": 2011
+          "line_start": 2012,
+          "line_end": 2023
         },
         {
           "name": "Editor.edit_label_appearance",
           "kind": "method",
-          "line_start": 2013,
-          "line_end": 2165
+          "line_start": 2025,
+          "line_end": 2177
         },
         {
           "name": "Editor.delete",
           "kind": "method",
-          "line_start": 2167,
-          "line_end": 2191
+          "line_start": 2179,
+          "line_end": 2203
         },
         {
           "name": "Editor.confirm_discard",
           "kind": "method",
-          "line_start": 2193,
-          "line_end": 2200
+          "line_start": 2205,
+          "line_end": 2212
         },
         {
           "name": "Editor.replace",
           "kind": "method",
-          "line_start": 2202,
-          "line_end": 2233
+          "line_start": 2214,
+          "line_end": 2245
         },
         {
           "name": "Editor.toggle_handwritten",
           "kind": "method",
-          "line_start": 2235,
-          "line_end": 2239
+          "line_start": 2247,
+          "line_end": 2251
         },
         {
           "name": "Editor.open_handwritten",
           "kind": "method",
-          "line_start": 2241,
-          "line_end": 2261
+          "line_start": 2253,
+          "line_end": 2273
         },
         {
           "name": "Editor.clear_handwriting_window",
           "kind": "method",
-          "line_start": 2263,
-          "line_end": 2264
+          "line_start": 2275,
+          "line_end": 2276
         },
         {
           "name": "Editor.new_document",
           "kind": "method",
-          "line_start": 2266,
-          "line_end": 2271
+          "line_start": 2278,
+          "line_end": 2283
         },
         {
           "name": "Editor.open_project",
           "kind": "method",
-          "line_start": 2273,
-          "line_end": 2283
+          "line_start": 2285,
+          "line_end": 2295
         },
         {
           "name": "Editor.load_ac_example",
           "kind": "method",
-          "line_start": 2285,
-          "line_end": 2291
+          "line_start": 2297,
+          "line_end": 2303
         },
         {
           "name": "Editor.save",
           "kind": "method",
-          "line_start": 2293,
-          "line_end": 2316
+          "line_start": 2305,
+          "line_end": 2328
         },
         {
           "name": "Editor.change_profile",
           "kind": "method",
-          "line_start": 2318,
-          "line_end": 2322
+          "line_start": 2330,
+          "line_end": 2334
         },
         {
           "name": "Editor.new_profile",
           "kind": "method",
-          "line_start": 2324,
-          "line_end": 2346
+          "line_start": 2336,
+          "line_end": 2358
         },
         {
           "name": "Editor.remove_profile",
           "kind": "method",
-          "line_start": 2348,
-          "line_end": 2354
+          "line_start": 2360,
+          "line_end": 2366
         },
         {
           "name": "Editor.edit_profile",
           "kind": "method",
-          "line_start": 2356,
-          "line_end": 2388
+          "line_start": 2368,
+          "line_end": 2400
         },
         {
           "name": "Editor.edit_model",
           "kind": "method",
-          "line_start": 2390,
-          "line_end": 2423
+          "line_start": 2402,
+          "line_end": 2435
         },
         {
           "name": "Editor.edit_selection",
           "kind": "method",
-          "line_start": 2425,
-          "line_end": 2437
+          "line_start": 2437,
+          "line_end": 2449
         },
         {
           "name": "Editor.install_notification_settings",
           "kind": "method",
-          "line_start": 2439,
-          "line_end": 2456
-        },
-        {
-          "name": "Editor.edit_notification_delay",
-          "kind": "method",
-          "line_start": 2458,
-          "line_end": 2464
-        },
-        {
-          "name": "Editor.set_notification_delay",
-          "kind": "method",
-          "line_start": 2466,
+          "line_start": 2451,
           "line_end": 2468
         },
         {
-          "name": "Editor.set_notification_placement",
+          "name": "Editor.edit_notification_delay",
           "kind": "method",
           "line_start": 2470,
           "line_end": 2476
         },
         {
-          "name": "Editor.show_notification_history",
+          "name": "Editor.set_notification_delay",
           "kind": "method",
           "line_start": 2478,
-          "line_end": 2501
+          "line_end": 2480
+        },
+        {
+          "name": "Editor.set_notification_placement",
+          "kind": "method",
+          "line_start": 2482,
+          "line_end": 2488
+        },
+        {
+          "name": "Editor.show_notification_history",
+          "kind": "method",
+          "line_start": 2490,
+          "line_end": 2513
         },
         {
           "name": "Editor.show_output_tab",
           "kind": "method",
-          "line_start": 2503,
-          "line_end": 2507
+          "line_start": 2515,
+          "line_end": 2519
         },
         {
           "name": "Editor.show_diagnostics",
           "kind": "method",
-          "line_start": 2509,
-          "line_end": 2510
+          "line_start": 2521,
+          "line_end": 2522
         },
         {
           "name": "Editor.notify",
           "kind": "method",
-          "line_start": 2512,
-          "line_end": 2518
+          "line_start": 2524,
+          "line_end": 2530
         },
         {
           "name": "Editor.error",
           "kind": "method",
-          "line_start": 2520,
-          "line_end": 2524
+          "line_start": 2532,
+          "line_end": 2536
         },
         {
           "name": "Editor.preview",
           "kind": "method",
-          "line_start": 2526,
-          "line_end": 2535
+          "line_start": 2538,
+          "line_end": 2547
         },
         {
           "name": "Editor.choose_solver",
           "kind": "method",
-          "line_start": 2537,
-          "line_end": 2540
+          "line_start": 2549,
+          "line_end": 2552
         },
         {
           "name": "Editor.reset_solver",
           "kind": "method",
-          "line_start": 2542,
-          "line_end": 2543
+          "line_start": 2554,
+          "line_end": 2555
         },
         {
           "name": "Editor.set_solver_path",
           "kind": "method",
-          "line_start": 2545,
-          "line_end": 2550
+          "line_start": 2557,
+          "line_end": 2562
         },
         {
           "name": "Editor.runs_root",
           "kind": "method",
-          "line_start": 2552,
-          "line_end": 2553
+          "line_start": 2564,
+          "line_end": 2565
         },
         {
           "name": "Editor.open_run_history",
           "kind": "method",
-          "line_start": 2555,
-          "line_end": 2557
+          "line_start": 2567,
+          "line_end": 2569
         },
         {
           "name": "Editor.append_run_diagnostics",
           "kind": "method",
-          "line_start": 2559,
-          "line_end": 2577
+          "line_start": 2571,
+          "line_end": 2589
         },
         {
           "name": "Editor.describe_run",
           "kind": "method",
-          "line_start": 2579,
-          "line_end": 2643
+          "line_start": 2591,
+          "line_end": 2655
         },
         {
           "name": "Editor.load_saved_run",
           "kind": "method",
-          "line_start": 2645,
-          "line_end": 2661
+          "line_start": 2657,
+          "line_end": 2673
         },
         {
           "name": "Editor.run",
           "kind": "method",
-          "line_start": 2663,
-          "line_end": 2695
+          "line_start": 2675,
+          "line_end": 2707
         },
         {
           "name": "Editor.run_next",
           "kind": "method",
-          "line_start": 2697,
-          "line_end": 2737
+          "line_start": 2709,
+          "line_end": 2749
         },
         {
           "name": "Editor.cancel",
           "kind": "method",
-          "line_start": 2739,
-          "line_end": 2742
+          "line_start": 2751,
+          "line_end": 2754
         },
         {
           "name": "Editor.finished",
           "kind": "method",
-          "line_start": 2744,
-          "line_end": 2806
+          "line_start": 2756,
+          "line_end": 2818
         },
         {
           "name": "Editor.publish_run_result",
           "kind": "method",
-          "line_start": 2808,
-          "line_end": 2817
+          "line_start": 2820,
+          "line_end": 2829
         },
         {
           "name": "Editor.run_scripted_analysis",
           "kind": "method",
-          "line_start": 2819,
-          "line_end": 2850
+          "line_start": 2831,
+          "line_end": 2862
         },
         {
           "name": "Editor.show_run_result",
           "kind": "method",
-          "line_start": 2852,
-          "line_end": 2892
+          "line_start": 2864,
+          "line_end": 2904
         },
         {
           "name": "Editor.open_ac_source",
           "kind": "method",
-          "line_start": 2894,
-          "line_end": 2914
+          "line_start": 2906,
+          "line_end": 2926
         },
         {
           "name": "Editor.show_plot",
           "kind": "method",
-          "line_start": 2916,
-          "line_end": 2960
+          "line_start": 2928,
+          "line_end": 2972
         },
         {
           "name": "Editor.return_to_schematic",
           "kind": "method",
-          "line_start": 2962,
-          "line_end": 2970
+          "line_start": 2974,
+          "line_end": 2982
         },
         {
           "name": "Editor.open_plots",
           "kind": "method",
-          "line_start": 2972,
-          "line_end": 2981
+          "line_start": 2984,
+          "line_end": 2993
         },
         {
           "name": "Editor.run_plot_command",
           "kind": "method",
-          "line_start": 2983,
-          "line_end": 3004
+          "line_start": 2995,
+          "line_end": 3016
         },
         {
           "name": "Editor.sync_plot_page_tools",
           "kind": "method",
-          "line_start": 3006,
-          "line_end": 3010
+          "line_start": 3018,
+          "line_end": 3022
         },
         {
           "name": "Editor.add_plot_page",
           "kind": "method",
-          "line_start": 3012,
-          "line_end": 3020
+          "line_start": 3024,
+          "line_end": 3032
         },
         {
           "name": "Editor.duplicate_plot_page",
           "kind": "method",
-          "line_start": 3022,
-          "line_end": 3024
+          "line_start": 3034,
+          "line_end": 3036
         },
         {
           "name": "Editor.rename_plot_page",
           "kind": "method",
-          "line_start": 3026,
-          "line_end": 3032
+          "line_start": 3038,
+          "line_end": 3044
         },
         {
           "name": "Editor.close_plot_page",
           "kind": "method",
-          "line_start": 3034,
-          "line_end": 3050
+          "line_start": 3046,
+          "line_end": 3062
         },
         {
           "name": "Editor.open_waveform",
           "kind": "method",
-          "line_start": 3052,
-          "line_end": 3064
+          "line_start": 3064,
+          "line_end": 3076
         },
         {
           "name": "Editor.export_plot_page",
           "kind": "method",
-          "line_start": 3066,
-          "line_end": 3071
+          "line_start": 3078,
+          "line_end": 3083
         },
         {
           "name": "Editor.export_waveform",
           "kind": "method",
-          "line_start": 3073,
-          "line_end": 3087
+          "line_start": 3085,
+          "line_end": 3099
         },
         {
           "name": "Editor.closeEvent",
           "kind": "method",
-          "line_start": 3089,
-          "line_end": 3112
+          "line_start": 3101,
+          "line_end": 3124
         },
         {
           "name": "main",
           "kind": "function",
-          "line_start": 3115,
-          "line_end": 3142
+          "line_start": 3127,
+          "line_end": 3154
         }
       ],
       "imports": [
@@ -3451,6 +3460,7 @@
         "circuitbench/circuit.py",
         "circuitbench/commands.py",
         "circuitbench/digital_schematic.py",
+        "circuitbench/hdl.py",
         "circuitbench/hierarchy.py",
         "circuitbench/model.py",
         "circuitbench/qucs_library.py",
@@ -3472,6 +3482,7 @@
         "circuitbench_gui/keyboard_commands.py",
         "circuitbench_gui/notifications.py",
         "circuitbench_gui/plotting.py",
+        "circuitbench_gui/plugin_panel.py",
         "circuitbench_gui/settings_dialog.py",
         "circuitbench_gui/simulation_worker.py",
         "circuitbench_gui/smoke_test.py",
@@ -5496,6 +5507,132 @@
         "tests/test_gui.py"
       ]
     },
+    "circuitbench_gui/plugin_engine.py": {
+      "package": "circuitbench_gui",
+      "subsystem": "plugin_engine",
+      "responsibility": "Local plugin installation and lazy loading for the desktop edition.",
+      "symbols": [
+        {
+          "name": "Plugin",
+          "kind": "class",
+          "line_start": 22,
+          "line_end": 45
+        },
+        {
+          "name": "Plugin.read",
+          "kind": "method",
+          "line_start": 29,
+          "line_end": 45
+        },
+        {
+          "name": "PluginEngine",
+          "kind": "class",
+          "line_start": 48,
+          "line_end": 133
+        },
+        {
+          "name": "PluginEngine.__init__",
+          "kind": "method",
+          "line_start": 49,
+          "line_end": 55
+        },
+        {
+          "name": "PluginEngine.installed",
+          "kind": "method",
+          "line_start": 57,
+          "line_end": 66
+        },
+        {
+          "name": "PluginEngine.enabled",
+          "kind": "method",
+          "line_start": 68,
+          "line_end": 69
+        },
+        {
+          "name": "PluginEngine.set_enabled",
+          "kind": "method",
+          "line_start": 71,
+          "line_end": 76
+        },
+        {
+          "name": "PluginEngine.install",
+          "kind": "method",
+          "line_start": 78,
+          "line_end": 111
+        },
+        {
+          "name": "PluginEngine.run",
+          "kind": "method",
+          "line_start": 113,
+          "line_end": 133
+        }
+      ],
+      "imports": [],
+      "consumers": [
+        "circuitbench_gui/plugin_panel.py",
+        "tests/test_gui_plugins.py"
+      ],
+      "tests": [
+        "tests/test_gui_plugins.py"
+      ]
+    },
+    "circuitbench_gui/plugin_panel.py": {
+      "package": "circuitbench_gui",
+      "subsystem": "plugin_panel",
+      "responsibility": "Plugin manager UI for locally supplied, trusted desktop extensions.",
+      "symbols": [
+        {
+          "name": "PluginPanel",
+          "kind": "class",
+          "line_start": 11,
+          "line_end": 62
+        },
+        {
+          "name": "PluginPanel.__init__",
+          "kind": "method",
+          "line_start": 12,
+          "line_end": 26
+        },
+        {
+          "name": "PluginPanel.refresh",
+          "kind": "method",
+          "line_start": 28,
+          "line_end": 34
+        },
+        {
+          "name": "PluginPanel.install",
+          "kind": "method",
+          "line_start": 36,
+          "line_end": 52
+        },
+        {
+          "name": "PluginPanel.toggle_selected",
+          "kind": "method",
+          "line_start": 54,
+          "line_end": 62
+        },
+        {
+          "name": "populate_plugins",
+          "kind": "function",
+          "line_start": 65,
+          "line_end": 74
+        },
+        {
+          "name": "launch",
+          "kind": "function",
+          "line_start": 77,
+          "line_end": 81
+        }
+      ],
+      "imports": [
+        "circuitbench_gui/plugin_engine.py"
+      ],
+      "consumers": [
+        "circuitbench_gui/app.py",
+        "circuitbench_gui/settings_dialog.py"
+      ],
+      "tests": []
+    },
     "circuitbench_gui/settings_dialog.py": {
       "package": "circuitbench_gui",
       "subsystem": "settings_dialog",
@@ -5505,65 +5642,68 @@
           "name": "SettingsDialog",
           "kind": "class",
           "line_start": 12,
-          "line_end": 160
+          "line_end": 199
         },
         {
           "name": "SettingsDialog.__init__",
           "kind": "method",
           "line_start": 13,
-          "line_end": 108
+          "line_end": 147
         },
         {
           "name": "SettingsDialog.add_page",
           "kind": "method",
-          "line_start": 110,
-          "line_end": 125
+          "line_start": 149,
+          "line_end": 164
         },
         {
           "name": "SettingsDialog.add_button",
           "kind": "method",
-          "line_start": 128,
-          "line_end": 131
+          "line_start": 167,
+          "line_end": 170
         },
         {
           "name": "SettingsDialog.add_toggle",
           "kind": "method",
-          "line_start": 134,
-          "line_end": 138
+          "line_start": 173,
+          "line_end": 177
         },
         {
           "name": "SettingsDialog.refresh_accent",
           "kind": "method",
-          "line_start": 140,
-          "line_end": 142
+          "line_start": 179,
+          "line_end": 181
         },
         {
           "name": "SettingsDialog.change_accent",
           "kind": "method",
-          "line_start": 144,
-          "line_end": 146
+          "line_start": 183,
+          "line_end": 185
         },
         {
           "name": "SettingsDialog.refresh_solver",
           "kind": "method",
-          "line_start": 148,
-          "line_end": 151
+          "line_start": 187,
+          "line_end": 190
         },
         {
           "name": "SettingsDialog.change_solver",
           "kind": "method",
-          "line_start": 153,
-          "line_end": 155
+          "line_start": 192,
+          "line_end": 194
         },
         {
           "name": "SettingsDialog.apply_preset",
           "kind": "method",
-          "line_start": 157,
-          "line_end": 160
+          "line_start": 196,
+          "line_end": 199
         }
       ],
       "imports": [
-        "circuitbench_gui/notifications.py"
+        "circuitbench/hdl.py",
+        "circuitbench_gui/analysis_setup.py",
+        "circuitbench_gui/notifications.py",
+        "circuitbench_gui/plugin_panel.py"
       ],
       "consumers": [
         "circuitbench_gui/app.py",
@@ -6797,6 +6937,22 @@
       "subsystem": "testbench-pass",
       "responsibility": "testbench pass",
       "symbols": [],
+      "imports": [],
+      "consumers": [],
+      "tests": []
+    },
+    "examples/gui-plugins/handwriting/plugin/__init__.py": {
+      "package": "examples",
+      "subsystem": "__init__",
+      "responsibility": "Example plugin that opens the existing handwriting workspace.",
+      "symbols": [
+        {
+          "name": "open_workspace",
+          "kind": "function",
+          "line_start": 4,
+          "line_end": 5
+        }
+      ],
       "imports": [],
       "consumers": [],
       "tests": []
@@ -8755,7 +8911,7 @@
           "name": "GuiTests",
           "kind": "class",
           "line_start": 23,
-          "line_end": 2206
+          "line_end": 2208
         },
         {
           "name": "GuiTests.test_connected_subcircuit_resize_snaps_and_preserves_wiring",
@@ -8869,415 +9025,415 @@
           "name": "GuiTests.test_desktop_settings_apply_and_restore_preferences",
           "kind": "method",
           "line_start": 597,
-          "line_end": 627
+          "line_end": 629
         },
         {
           "name": "GuiTests.test_plot_response_modes_require_frequency_as_x_signal",
           "kind": "method",
-          "line_start": 629,
-          "line_end": 645
+          "line_start": 631,
+          "line_end": 647
         },
         {
           "name": "GuiTests.test_notifications_keep_focus_and_offer_keyboard_dismissal",
           "kind": "method",
-          "line_start": 647,
-          "line_end": 674
+          "line_start": 649,
+          "line_end": 676
         },
         {
           "name": "GuiTests.test_notification_action_opens_results_and_history_retains_message",
           "kind": "method",
-          "line_start": 676,
-          "line_end": 702
+          "line_start": 678,
+          "line_end": 704
         },
         {
           "name": "GuiTests.test_invalid_part_value_appears_inline_and_clears_on_edit",
           "kind": "method",
-          "line_start": 704,
-          "line_end": 719
+          "line_start": 706,
+          "line_end": 721
         },
         {
           "name": "GuiTests.test_notification_paints_in_main_window_on_first_show",
           "kind": "method",
-          "line_start": 721,
-          "line_end": 735
+          "line_start": 723,
+          "line_end": 737
         },
         {
           "name": "GuiTests.test_first_plot_toolbar_wraps_and_notifications_stay_in_editor",
           "kind": "method",
-          "line_start": 737,
-          "line_end": 764
+          "line_start": 739,
+          "line_end": 766
         },
         {
           "name": "GuiTests.test_notification_placement_defaults_and_persists_across_windows",
           "kind": "method",
-          "line_start": 766,
-          "line_end": 804
+          "line_start": 768,
+          "line_end": 806
         },
         {
           "name": "GuiTests.test_zoomed_graph_pans_without_changing_cursor_or_pins",
           "kind": "method",
-          "line_start": 806,
-          "line_end": 849
+          "line_start": 808,
+          "line_end": 851
         },
         {
           "name": "GuiTests.test_workbench_palette_precision_and_minimap",
           "kind": "method",
-          "line_start": 851,
-          "line_end": 886
+          "line_start": 853,
+          "line_end": 888
         },
         {
           "name": "GuiTests.test_context_menu_preserves_multi_selection_for_layout_tools",
           "kind": "method",
-          "line_start": 888,
-          "line_end": 899
+          "line_start": 890,
+          "line_end": 901
         },
         {
           "name": "GuiTests.test_workbench_links_subplots_and_cross_probes",
           "kind": "method",
-          "line_start": 901,
-          "line_end": 924
+          "line_start": 903,
+          "line_end": 926
         },
         {
           "name": "GuiTests.test_workbench_saves_and_restores_docks",
           "kind": "method",
-          "line_start": 926,
-          "line_end": 947
+          "line_start": 928,
+          "line_end": 949
         },
         {
           "name": "GuiTests.test_escape_cancels_placement_from_ribbon_focus",
           "kind": "method",
-          "line_start": 949,
-          "line_end": 962
+          "line_start": 951,
+          "line_end": 964
         },
         {
           "name": "GuiTests.test_annotation_is_created_and_edited_in_place",
           "kind": "method",
-          "line_start": 964,
-          "line_end": 986
+          "line_start": 966,
+          "line_end": 988
         },
         {
           "name": "GuiTests.test_workspace_ribbon_reuses_commands_and_restores_classic_tools",
           "kind": "method",
-          "line_start": 988,
-          "line_end": 1016
+          "line_start": 990,
+          "line_end": 1018
         },
         {
           "name": "GuiTests.test_plot_shortcuts_target_active_subplot_and_preserve_text_input",
           "kind": "method",
-          "line_start": 1018,
-          "line_end": 1034
+          "line_start": 1020,
+          "line_end": 1036
         },
         {
           "name": "GuiTests.test_handwriting_shortcut_can_close_the_window_it_opens",
           "kind": "method",
-          "line_start": 1036,
-          "line_end": 1049
+          "line_start": 1038,
+          "line_end": 1051
         },
         {
           "name": "GuiTests.test_study_forms_select_temperature_without_code",
           "kind": "method",
-          "line_start": 1051,
-          "line_end": 1072
+          "line_start": 1053,
+          "line_end": 1074
         },
         {
           "name": "GuiTests.setUpClass",
           "kind": "method",
-          "line_start": 1075,
-          "line_end": 1076
+          "line_start": 1077,
+          "line_end": 1078
         },
         {
           "name": "GuiTests.setUp",
           "kind": "method",
-          "line_start": 1078,
-          "line_end": 1081
+          "line_start": 1080,
+          "line_end": 1083
         },
         {
           "name": "GuiTests.tearDown",
           "kind": "method",
-          "line_start": 1083,
-          "line_end": 1085
+          "line_start": 1085,
+          "line_end": 1087
         },
         {
           "name": "GuiTests.pixel",
           "kind": "method",
-          "line_start": 1087,
-          "line_end": 1090
+          "line_start": 1089,
+          "line_end": 1092
         },
         {
           "name": "GuiTests.click",
           "kind": "method",
-          "line_start": 1092,
-          "line_end": 1093
+          "line_start": 1094,
+          "line_end": 1095
         },
         {
           "name": "GuiTests.drag",
           "kind": "method",
-          "line_start": 1095,
-          "line_end": 1099
+          "line_start": 1097,
+          "line_end": 1101
         },
         {
           "name": "GuiTests.test_study_layout_roundtrip_and_report",
           "kind": "method",
-          "line_start": 1101,
-          "line_end": 1127
+          "line_start": 1103,
+          "line_end": 1129
         },
         {
           "name": "GuiTests.test_transient_power_and_spectrum",
           "kind": "method",
-          "line_start": 1129,
-          "line_end": 1148
+          "line_start": 1131,
+          "line_end": 1150
         },
         {
           "name": "GuiTests.test_parameter_sweep_preserves_project",
           "kind": "method",
-          "line_start": 1150,
-          "line_end": 1176
+          "line_start": 1152,
+          "line_end": 1178
         },
         {
           "name": "GuiTests.test_plot_expression_crossings_cursor_and_last_page",
           "kind": "method",
-          "line_start": 1178,
-          "line_end": 1208
+          "line_start": 1180,
+          "line_end": 1210
         },
         {
           "name": "GuiTests.test_plot_expression_guides_and_exact_cutoff_cursors",
           "kind": "method",
-          "line_start": 1210,
-          "line_end": 1232
+          "line_start": 1212,
+          "line_end": 1234
         },
         {
           "name": "GuiTests.test_parametric_setup_uses_range_if_value_list_is_empty",
           "kind": "method",
-          "line_start": 1234,
-          "line_end": 1250
+          "line_start": 1236,
+          "line_end": 1252
         },
         {
           "name": "GuiTests.test_set_b_locks_independently_of_a_and_live_cursor",
           "kind": "method",
-          "line_start": 1252,
-          "line_end": 1280
+          "line_start": 1254,
+          "line_end": 1282
         },
         {
           "name": "GuiTests.test_measurement_pin_cap_prioritizes_selected_minimum",
           "kind": "method",
-          "line_start": 1282,
-          "line_end": 1303
+          "line_start": 1284,
+          "line_end": 1305
         },
         {
           "name": "GuiTests.test_waveform_rms_only_pins_first_crossing",
           "kind": "method",
-          "line_start": 1305,
-          "line_end": 1330
+          "line_start": 1307,
+          "line_end": 1332
         },
         {
           "name": "GuiTests.test_waveform_transient_cycle_measurements_offer_valid_edges",
           "kind": "method",
-          "line_start": 1332,
-          "line_end": 1355
+          "line_start": 1334,
+          "line_end": 1357
         },
         {
           "name": "GuiTests.test_waveform_measurements_integrate_visible_segments_only",
           "kind": "method",
-          "line_start": 1357,
-          "line_end": 1380
+          "line_start": 1359,
+          "line_end": 1382
         },
         {
           "name": "GuiTests.test_nested_temperature_sweep_records_axes_and_values",
           "kind": "method",
-          "line_start": 1382,
-          "line_end": 1412
+          "line_start": 1384,
+          "line_end": 1414
         },
         {
           "name": "GuiTests.test_design_trials_record_reproducible_yield_and_optimization",
           "kind": "method",
-          "line_start": 1414,
-          "line_end": 1438
+          "line_start": 1416,
+          "line_end": 1440
         },
         {
           "name": "GuiTests.test_design_study_cancel_keeps_completed_trials",
           "kind": "method",
-          "line_start": 1441,
-          "line_end": 1492
+          "line_start": 1443,
+          "line_end": 1494
         },
         {
           "name": "GuiTests.test_live_tuning_previews_without_editing_until_applied",
           "kind": "method",
-          "line_start": 1495,
-          "line_end": 1535
+          "line_start": 1497,
+          "line_end": 1537
         },
         {
           "name": "GuiTests.test_intersections_respect_visible_limits_and_cap",
           "kind": "method",
-          "line_start": 1537,
-          "line_end": 1552
+          "line_start": 1539,
+          "line_end": 1554
         },
         {
           "name": "GuiTests.test_source_visibility_is_saved_without_changing_netlist",
           "kind": "method",
-          "line_start": 1554,
-          "line_end": 1585
+          "line_start": 1556,
+          "line_end": 1587
         },
         {
           "name": "GuiTests.test_model_parameter_visibility_is_per_part",
           "kind": "method",
-          "line_start": 1587,
-          "line_end": 1610
+          "line_start": 1589,
+          "line_end": 1612
         },
         {
           "name": "GuiTests.test_schematic_label_drag_preserves_connections",
           "kind": "method",
-          "line_start": 1612,
-          "line_end": 1634
+          "line_start": 1614,
+          "line_end": 1636
         },
         {
           "name": "GuiTests.test_click_jitter_does_not_move_part",
           "kind": "method",
-          "line_start": 1636,
-          "line_end": 1643
+          "line_start": 1638,
+          "line_end": 1645
         },
         {
           "name": "GuiTests.test_bundled_opamp_is_searchable_and_embedded_on_placement",
           "kind": "method",
-          "line_start": 1645,
-          "line_end": 1658
+          "line_start": 1647,
+          "line_end": 1660
         },
         {
           "name": "GuiTests.test_reusable_cwb_import_and_symbol",
           "kind": "method",
-          "line_start": 1660,
-          "line_end": 1683
+          "line_start": 1662,
+          "line_end": 1685
         },
         {
           "name": "GuiTests.test_box_select_move_delete_and_undo",
           "kind": "method",
-          "line_start": 1685,
-          "line_end": 1699
+          "line_start": 1687,
+          "line_end": 1701
         },
         {
           "name": "GuiTests.test_select_shift_drag_from_component",
           "kind": "method",
-          "line_start": 1701,
-          "line_end": 1711
+          "line_start": 1703,
+          "line_end": 1713
         },
         {
           "name": "GuiTests.test_bulk_import_and_place_multiple_device_families",
           "kind": "method",
-          "line_start": 1713,
-          "line_end": 1726
+          "line_start": 1715,
+          "line_end": 1728
         },
         {
           "name": "GuiTests.test_import_local_starter_pack",
           "kind": "method",
-          "line_start": 1729,
-          "line_end": 1733
+          "line_start": 1731,
+          "line_end": 1735
         },
         {
           "name": "GuiTests.test_place_edit_wire_and_undo",
           "kind": "method",
-          "line_start": 1735,
-          "line_end": 1751
+          "line_start": 1737,
+          "line_end": 1753
         },
         {
           "name": "GuiTests.test_open_edit_save_reopen_and_plot",
           "kind": "method",
-          "line_start": 1754,
-          "line_end": 1802
+          "line_start": 1756,
+          "line_end": 1804
         },
         {
           "name": "GuiTests.test_component_list_selects_and_reveals_component",
           "kind": "method",
-          "line_start": 1804,
-          "line_end": 1817
+          "line_start": 1806,
+          "line_end": 1819
         },
         {
           "name": "GuiTests.test_measurement_dialog_prefills_vector_and_analysis_interval",
           "kind": "method",
-          "line_start": 1819,
-          "line_end": 1839
+          "line_start": 1821,
+          "line_end": 1841
         },
         {
           "name": "GuiTests.test_simulation_options_offer_nodes_and_disable_irrelevant_fields",
           "kind": "method",
-          "line_start": 1841,
-          "line_end": 1861
+          "line_start": 1843,
+          "line_end": 1863
         },
         {
           "name": "GuiTests.test_fourier_harmonics_use_a_table_and_diagnostics_are_copyable",
           "kind": "method",
-          "line_start": 1864,
-          "line_end": 1906
+          "line_start": 1866,
+          "line_end": 1908
         },
         {
           "name": "GuiTests.test_example_preview_and_render",
           "kind": "method",
-          "line_start": 1908,
-          "line_end": 1911
+          "line_start": 1910,
+          "line_end": 1913
         },
         {
           "name": "GuiTests.test_sheet_first_workspace_and_context_panels",
           "kind": "method",
-          "line_start": 1913,
-          "line_end": 1926
+          "line_start": 1915,
+          "line_end": 1928
         },
         {
           "name": "GuiTests.test_find_and_place_qucs_diode",
           "kind": "method",
-          "line_start": 1929,
-          "line_end": 1942
+          "line_start": 1931,
+          "line_end": 1944
         },
         {
           "name": "GuiTests.test_ac_source_and_independent_plot_pages",
           "kind": "method",
-          "line_start": 1944,
-          "line_end": 1969
+          "line_start": 1946,
+          "line_end": 1971
         },
         {
           "name": "GuiTests.test_subplot_expression_pin_and_export",
           "kind": "method",
-          "line_start": 1971,
-          "line_end": 1994
+          "line_start": 1973,
+          "line_end": 1996
         },
         {
           "name": "GuiTests.test_grid_zoom_graph_pin_and_maximize",
           "kind": "method",
-          "line_start": 1996,
-          "line_end": 2048
+          "line_start": 1998,
+          "line_end": 2050
         },
         {
           "name": "GuiTests.test_place_source_and_voltage_markers",
           "kind": "method",
-          "line_start": 2050,
-          "line_end": 2063
+          "line_start": 2052,
+          "line_end": 2065
         },
         {
           "name": "GuiTests.test_select_and_delete_measurement_markers",
           "kind": "method",
-          "line_start": 2065,
-          "line_end": 2089
+          "line_start": 2067,
+          "line_end": 2091
         },
         {
           "name": "GuiTests.test_xy_axes_and_tiled_layout",
           "kind": "method",
-          "line_start": 2091,
-          "line_end": 2117
+          "line_start": 2093,
+          "line_end": 2119
         },
         {
           "name": "GuiTests.test_drop_on_wire_inserts_component_and_keeps_undo",
           "kind": "method",
-          "line_start": 2119,
-          "line_end": 2128
+          "line_start": 2121,
+          "line_end": 2130
         },
         {
           "name": "GuiTests.test_voltage_label_appearance_keeps_readings_and_round_trips",
           "kind": "method",
-          "line_start": 2130,
-          "line_end": 2154
+          "line_start": 2132,
+          "line_end": 2156
         },
         {
           "name": "GuiTests.test_run_displays_result_and_persists_snapshot",
           "kind": "method",
-          "line_start": 2157,
-          "line_end": 2206
+          "line_start": 2159,
+          "line_end": 2208
         }
       ],
       "imports": [
@@ -9306,6 +9462,36 @@
         "tests/test_digital_testbench.py",
         "tests/test_hdl_live.py",
         "tests/test_workbench.py"
+      ],
+      "consumers": [],
+      "tests": []
+    },
+    "tests/test_gui_plugins.py": {
+      "package": "tests",
+      "subsystem": "test_gui_plugins",
+      "responsibility": "test gui plugins",
+      "symbols": [
+        {
+          "name": "PluginEngineTests",
+          "kind": "class",
+          "line_start": 10,
+          "line_end": 44
+        },
+        {
+          "name": "PluginEngineTests.test_package_install_load_and_disable",
+          "kind": "method",
+          "line_start": 11,
+          "line_end": 30
+        },
+        {
+          "name": "PluginEngineTests.test_plugin_paths_cannot_escape_installation_folder",
+          "kind": "method",
+          "line_start": 32,
+          "line_end": 44
+        }
+      ],
+      "imports": [
+        "circuitbench_gui/plugin_engine.py"
       ],
       "consumers": [],
       "tests": []

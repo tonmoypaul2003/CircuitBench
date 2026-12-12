@@ -2,7 +2,7 @@
 
 from PyQt6.QtWidgets import (
     QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout,
-    QHBoxLayout, QLabel, QLineEdit, QListWidget, QPushButton, QStackedWidget,
+    QFileDialog, QHBoxLayout, QLabel, QLineEdit, QListWidget, QPushButton, QStackedWidget,
     QVBoxLayout, QWidget,
 )
 
@@ -10,7 +10,7 @@ from .notifications import POSITIONS
 
 
 class SettingsDialog(QDialog):
-    def __init__(self, editor, check_updates):
+    def __init__(self, editor, check_updates, *, category=None):
         super().__init__(editor)
         self.setWindowTitle("CircuitBench Settings")
         self.resize(690, 450)
@@ -63,15 +63,53 @@ class SettingsDialog(QDialog):
             self.add_button(workspace, "Restore saved layout", editor.workbench_tools.restore_layout)
 
         if editor.workbench_tools:
-            simulation = self.add_page("Simulation", "Manage the simulator and schematic overlays.")
+            simulation = self.add_page("CB-Engine", "Manage the simulators used by the desktop. Per-circuit analysis options are saved with the schematic.")
+            from circuitbench.hdl import configure_tool_paths
+
+            paths = {}
+
+            def change_tool(key, path):
+                editor.theme_settings.setValue(key, path)
+                paths[key].setText(path or "Automatic detection")
+                configure_tool_paths(*(editor.theme_settings.value(name, "", type=str)
+                                       for name in ("iverilog_path", "vvp_path")))
+
+            def browse(key):
+                path, _ = QFileDialog.getOpenFileName(self, "Choose simulator executable")
+                if path:
+                    change_tool(key, path)
+
+            for key, label in (("iverilog_path", "Icarus compiler"), ("vvp_path", "Icarus runtime")):
+                field = QLineEdit(editor.theme_settings.value(key, "", type=str) or "Automatic detection",
+                                  readOnly=True)
+                paths[key] = field
+                actions = QHBoxLayout()
+                actions.addWidget(field, 1)
+                for caption, callback in (("Browse…", lambda k=key: browse(k)),
+                                          ("Auto", lambda k=key: change_tool(k, ""))):
+                    button = QPushButton(caption)
+                    button.clicked.connect(callback)
+                    actions.addWidget(button)
+                simulation.addRow(label, actions)
             self.solver = QLineEdit(readOnly=True)
             self.refresh_solver(editor)
             simulation.addRow("ngspice executable", self.solver)
             self.add_button(simulation, "Browse…", lambda: self.change_solver(editor, editor.choose_solver))
             self.add_button(simulation, "Use automatic detection",
                             lambda: self.change_solver(editor, editor.reset_solver))
-            self.add_toggle(simulation, editor.bias_action)
-            self.add_toggle(simulation, editor.flow_action)
+            from .analysis_setup import setup
+
+            self.add_button(simulation, "Analysis setup for this schematic…", lambda: setup(editor))
+            readings = self.add_page("Schematic readings", "Control simulation overlays on the active sheet.")
+            self.add_toggle(readings, editor.bias_action)
+            self.add_toggle(readings, editor.flow_action)
+            self.add_toggle(readings, editor.live_action)
+
+        if editor.workbench_tools:
+            from .plugin_panel import PluginPanel
+
+            plugins = self.add_page("Plugins", "Install and manage desktop extensions.")
+            self.plugin_panel = PluginPanel(editor, plugins)
 
         notifications = self.add_page("Notifications", "Choose where messages appear and how long they stay visible.")
         self.placement = QComboBox()
@@ -96,7 +134,8 @@ class SettingsDialog(QDialog):
         self.add_button(about, "Check for updates…", check_updates)
         self.add_button(about, "Keyboard shortcuts…", editor.shortcut_reference)
         self.add_button(about, "About CircuitBench…", editor.show_about)
-        self.categories.setCurrentRow(0)
+        row = next((i for i in range(self.categories.count()) if self.categories.item(i).text() == category), 0)
+        self.categories.setCurrentRow(row)
         self.categories.setFocus()
 
         footer = QHBoxLayout()

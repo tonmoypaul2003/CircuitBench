@@ -1,0 +1,9 @@
+{
+  "api": 1,
+  "id": "handwriting-tools",
+  "name": "Handwriting Tools",
+  "version": "1.0",
+  "commands": {
+    "Open handwriting workspace…": "open_workspace"
+  }
+}

@@ -606,7 +606,9 @@ class GuiTests(unittest.TestCase):
             editor.theme_settings = settings
             try:
                 dialog = SettingsDialog(editor, lambda: None)
-                self.assertEqual(dialog.categories.count(), 5)
+                self.assertEqual([dialog.categories.item(i).text() for i in range(dialog.categories.count())],
+                                 ["Appearance", "Workspace", "CB-Engine", "Schematic readings",
+                                  "Plugins", "Notifications", "Updates & Help"])
                 dialog.theme.setCurrentText("Dark")
                 self.assertTrue(editor.dark_theme)
                 dialog.theme.setCurrentText("Light")
