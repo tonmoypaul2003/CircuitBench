@@ -6,7 +6,7 @@ from math import hypot
 from textwrap import wrap
 
 
-def render_state_graph(signals, states, edges, first, colors):
+def render_state_graph(signals, states, edges, first, colors, *, heading=True):
     """Draw the observed path in chronological reading order with routed branches."""
     paper, sheet, ink, muted, accent = (colors[k] for k in ("panel", "sheet", "ink", "mute", "highlight"))
     order = {state: i for i, state in enumerate(states)}
@@ -50,7 +50,7 @@ def render_state_graph(signals, states, edges, first, colors):
             cross_count += 1
             routes.append(("rail", source, target, count, lane(source_row), lane(target_row), cross_count))
 
-    y = 117 + 18 * len(signal_lines)
+    y = 117 + 18 * len(signal_lines) if heading else 46
     tops = []
     for row in range(rows):
         y += 32 * lanes[row]
@@ -93,11 +93,14 @@ def render_state_graph(signals, states, edges, first, colors):
         f'<path d="{" ".join(f"M0 {row}H{width}" for row in range(12,height,24))}" '
         f'stroke="{muted}" stroke-opacity=".14" stroke-width="1.5" stroke-linecap="round" '
         'stroke-dasharray=".1 23.9"/>',
-        text("Observed state machine", 28, 38, size=23, bold=True),
-        text(f"{len(states)} states · {len(edges)} transitions · observed in this run", 28, 63, fill=muted),
     ]
-    for i, line in enumerate(signal_lines):
-        svg.append(text(("State signals: " if i == 0 else "") + line, 28, 85 + 18*i, fill=muted, mono=True))
+    if heading:
+        svg.extend([
+            text("Observed state machine", 28, 38, size=23, bold=True),
+            text(f"{len(states)} states · {len(edges)} transitions · observed in this run", 28, 63, fill=muted),
+        ])
+        for i, line in enumerate(signal_lines):
+            svg.append(text(("State signals: " if i == 0 else "") + line, 28, 85 + 18*i, fill=muted, mono=True))
 
     first_state = next(iter(states))
     sx, sy, sh = box(first_state)

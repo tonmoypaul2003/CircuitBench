@@ -1775,3 +1775,11 @@ entries for substantive historical mistakes.
   Updated both local executable copies and verified matching SHA-256:
   addd336eeaffbe522d262305808b9517b25e244a07869cb0c526a3517762f491
   Source pushed. Executable delivery: local.
+
+2026-12-12 (Asia/Dhaka) | Desktop state graph viewer
+  Replaced the bottom lists with a searchable, collapsible sidebar and
+  added a centered graph viewport with fit and zoom. Every captured
+  signal is included initially. Wide or unknown selections remain
+  editable up to the 64-observed-state drawing limit. No file migration.
+  Verified sidebar resize, selection, regeneration, SVG export and
+  dense-state handling offscreen. Delivery: source.

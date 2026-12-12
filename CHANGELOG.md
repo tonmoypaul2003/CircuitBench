@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Redesigned the state graph viewer with fit and zoom controls and a searchable signal sidebar.
+
 - Generate the state graph immediately and allow adding or dropping signals from its viewer.
 
 - Render observed digital states as a connected, exportable state graph.

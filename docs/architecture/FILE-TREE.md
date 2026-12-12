@@ -111,7 +111,7 @@ Qt application, construction, rendering and presentation
 - [circuitbench_gui/simulation_worker.py](../../circuitbench_gui/simulation_worker.py) — Qt notification adapters for the headless simulator.
 - [circuitbench_gui/smoke_test.py](../../circuitbench_gui/smoke_test.py) — Verify the packaged editor and its embedded simulator.
 - [circuitbench_gui/state_graph.py](../../circuitbench_gui/state_graph.py) — Render observed digital states as a self-contained SVG graph.
-- [circuitbench_gui/state_signals.py](../../circuitbench_gui/state_signals.py) — Select the state signals for an observed digital graph.
+- [circuitbench_gui/state_viewer.py](../../circuitbench_gui/state_viewer.py) — A graph-first viewer for observed digital states.
 - [circuitbench_gui/studies.py](../../circuitbench_gui/studies.py) — Desktop simulation studies and schematic inspection tools.
 - [circuitbench_gui/subcircuit_designer.py](../../circuitbench_gui/subcircuit_designer.py) — Connect the nets of a saved schematic to a reusable block symbol.
 - [circuitbench_gui/update_dialog.py](../../circuitbench_gui/update_dialog.py) — Qt workflow for checking, downloading, and applying an update.

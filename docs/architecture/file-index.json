@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "source_fingerprint": "eabc5f840938fc11f9180b99caf0842f8f3b7be95ce6f845a5899377cda901d1",
+  "source_fingerprint": "3aa7fec6fe227b8ea1a78f15a281d30da4ad3721f2a7ad46210037780b42041a",
   "packages": {
     "circuitbench": "Headless API, electrical models, simulation and results",
     "circuitbench_gui": "Qt application, construction, rendering and presentation",
@@ -817,7 +817,6 @@
         "circuitbench_gui/diagrams.py",
         "circuitbench_gui/digital_canvas.py",
         "circuitbench_gui/digital_testbench.py",
-        "circuitbench_gui/state_signals.py",
         "tests/test_digital_repairs.py",
         "tests/test_digital_schematic.py",
         "tests/test_digital_testbench.py",
@@ -2209,7 +2208,7 @@
       ],
       "imports": [],
       "consumers": [
-        "circuitbench_gui/state_signals.py",
+        "circuitbench_gui/state_viewer.py",
         "tests/test_state_diagram.py"
       ],
       "tests": [
@@ -4267,6 +4266,7 @@
         "circuitbench_gui/digital_lanes.py",
         "circuitbench_gui/notifications.py",
         "circuitbench_gui/plotting.py",
+        "circuitbench_gui/state_viewer.py",
         "compat/desktop_theme.py",
         "tests/test_gui.py"
       ],
@@ -4320,49 +4320,49 @@
           "name": "show_diagram",
           "kind": "function",
           "line_start": 100,
-          "line_end": 143
+          "line_end": 138
         },
         {
           "name": "terminal_labels",
           "kind": "function",
-          "line_start": 146,
-          "line_end": 157
+          "line_start": 141,
+          "line_end": 152
         },
         {
           "name": "pinout_svg",
           "kind": "function",
-          "line_start": 160,
-          "line_end": 177
+          "line_start": 155,
+          "line_end": 172
         },
         {
           "name": "pinout_sheet",
           "kind": "function",
-          "line_start": 179,
-          "line_end": 184
+          "line_start": 174,
+          "line_end": 179
         },
         {
           "name": "signal_path",
           "kind": "function",
-          "line_start": 187,
-          "line_end": 219
+          "line_start": 182,
+          "line_end": 214
         },
         {
           "name": "state_machine",
           "kind": "function",
-          "line_start": 222,
-          "line_end": 239
+          "line_start": 217,
+          "line_end": 227
         },
         {
           "name": "controller",
           "kind": "function",
-          "line_start": 242,
-          "line_end": 252
+          "line_start": 230,
+          "line_end": 240
         },
         {
           "name": "architecture",
           "kind": "function",
-          "line_start": 255,
-          "line_end": 264
+          "line_start": 243,
+          "line_end": 252
         }
       ],
       "imports": [
@@ -4370,8 +4370,7 @@
         "circuitbench/electrical.py",
         "circuitbench/model.py",
         "circuitbench_gui/desktop_theme.py",
-        "circuitbench_gui/state_graph.py",
-        "circuitbench_gui/state_signals.py",
+        "circuitbench_gui/state_viewer.py",
         "circuitbench_gui/subcircuit_designer.py"
       ],
       "consumers": [
@@ -6085,36 +6084,115 @@
           "name": "render_state_graph",
           "kind": "function",
           "line_start": 9,
-          "line_end": 163
+          "line_end": 166
         }
       ],
       "imports": [],
       "consumers": [
-        "circuitbench_gui/diagrams.py"
+        "circuitbench_gui/state_viewer.py"
       ],
       "tests": []
     },
-    "circuitbench_gui/state_signals.py": {
+    "circuitbench_gui/state_viewer.py": {
       "package": "circuitbench_gui",
-      "subsystem": "state_signals",
-      "responsibility": "Select the state signals for an observed digital graph.",
+      "subsystem": "state_viewer",
+      "responsibility": "A graph-first viewer for observed digital states.",
       "symbols": [
         {
-          "name": "default_signals",
-          "kind": "function",
-          "line_start": 12,
-          "line_end": 63
+          "name": "GraphViewport",
+          "kind": "class",
+          "line_start": 18,
+          "line_end": 55
         },
         {
-          "name": "state_controls",
-          "kind": "function",
-          "line_start": 66,
-          "line_end": 117
+          "name": "GraphViewport.__init__",
+          "kind": "method",
+          "line_start": 19,
+          "line_end": 27
+        },
+        {
+          "name": "GraphViewport.load",
+          "kind": "method",
+          "line_start": 29,
+          "line_end": 31
+        },
+        {
+          "name": "GraphViewport.set_zoom",
+          "kind": "method",
+          "line_start": 33,
+          "line_end": 35
+        },
+        {
+          "name": "GraphViewport.zoom_by",
+          "kind": "method",
+          "line_start": 37,
+          "line_end": 38
+        },
+        {
+          "name": "GraphViewport.resizeEvent",
+          "kind": "method",
+          "line_start": 40,
+          "line_end": 43
+        },
+        {
+          "name": "GraphViewport.resize_graph",
+          "kind": "method",
+          "line_start": 45,
+          "line_end": 55
+        },
+        {
+          "name": "StateViewer",
+          "kind": "class",
+          "line_start": 58,
+          "line_end": 238
+        },
+        {
+          "name": "StateViewer.__init__",
+          "kind": "method",
+          "line_start": 59,
+          "line_end": 152
+        },
+        {
+          "name": "StateViewer.add_section",
+          "kind": "method",
+          "line_start": 154,
+          "line_end": 169
+        },
+        {
+          "name": "StateViewer.refresh_available",
+          "kind": "method",
+          "line_start": 171,
+          "line_end": 178
+        },
+        {
+          "name": "StateViewer.refresh_lists",
+          "kind": "method",
+          "line_start": 180,
+          "line_end": 186
+        },
+        {
+          "name": "StateViewer.change_signals",
+          "kind": "method",
+          "line_start": 188,
+          "line_end": 201
+        },
+        {
+          "name": "StateViewer.redraw",
+          "kind": "method",
+          "line_start": 203,
+          "line_end": 227
+        },
+        {
+          "name": "StateViewer.export",
+          "kind": "method",
+          "line_start": 229,
+          "line_end": 238
         }
       ],
       "imports": [
-        "circuitbench/digital_schematic.py",
-        "circuitbench/state_diagram.py"
+        "circuitbench/state_diagram.py",
+        "circuitbench_gui/desktop_theme.py",
+        "circuitbench_gui/state_graph.py"
       ],
       "consumers": [
         "circuitbench_gui/diagrams.py"

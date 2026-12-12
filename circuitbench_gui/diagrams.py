@@ -97,7 +97,7 @@ def flow_svg(title, steps, *, feedback=None):
     return "".join(svg) + "</svg>"
 
 
-def show_diagram(editor, title, rows, actions=(), *, svg=None, wide=False, configure=None):
+def show_diagram(editor, title, rows, actions=(), *, svg=None):
     svg = svg or diagram_svg(title, rows)
     dialog = QDialog(editor)
     dialog.setWindowTitle(title)
@@ -113,9 +113,6 @@ def show_diagram(editor, title, rows, actions=(), *, svg=None, wide=False, confi
     set_svg(svg)
     scroll.setWidget(view)
     layout.addWidget(scroll, 1)
-    if configure is not None:
-        configure(dialog, layout, set_svg)
-
     def action(callback):
         dialog.accept()
         callback()
@@ -137,9 +134,7 @@ def show_diagram(editor, title, rows, actions=(), *, svg=None, wide=False, confi
                 QMessageBox.warning(dialog, "Export diagram", str(error))
 
     export.clicked.connect(save)
-    area = editor.screen().availableGeometry()
-    width = max(850, view.width()+44) if wide else 850
-    dialog.resize(min(width, area.width()-32), min(720, max(270, view.height()+85), area.height()-32))
+    dialog.resize(850, min(720, max(270, view.height()+85)))
     dialog.exec()
 
 
@@ -220,23 +215,16 @@ def signal_path(editor, net):
 
 
 def state_machine(editor):
-    from .state_graph import render_state_graph
-    from .state_signals import default_signals, state_controls
+    from .state_viewer import StateViewer
 
     traces = getattr(editor, "digital_traces", {})
-    try:
-        names, graph = default_signals(editor.project, traces)
-    except ValueError as error:
-        QMessageBox.information(editor, "Observed state machine", str(error))
+    if not traces:
+        QMessageBox.information(editor, "Observed state machine",
+                                "Run a digital timing simulation or capture an interactive run first.")
         return
-
-    def render(signals, data):
-        return render_state_graph(signals, *data, desktop_colors(False))
-
-    def configure(dialog, layout, update):
-        state_controls(dialog, layout, traces, names, lambda signals, data: update(render(signals, data)))
-
-    show_diagram(editor, "Observed state machine", (), svg=render(names, graph), wide=True, configure=configure)
+    viewer = StateViewer(editor, traces)
+    viewer.exec()
+    viewer.deleteLater()
 
 
 def controller(editor):
