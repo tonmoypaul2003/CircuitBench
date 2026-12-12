@@ -1642,3 +1642,10 @@ entries for substantive historical mistakes.
   Verified clean analog and digital figure rendering, SVG parsing, PDF output,
   startup centering and the offscreen regression suite (165 tests, 11 initially
   skipped because Icarus was not on PATH). Delivery: desktop source.
+
+2026-12-12 (Asia/Dhaka) | Desktop diagram verification and delivery
+  Source commit 437adbb was pushed to GitHub. With Icarus available from a
+  temporary drive mapping, 163 of 165 tests passed, including the previously
+  skipped HDL tests. The Inspector visibility and minimap visibility tests
+  failed in that environment on both this commit and pre-change deb35a3.
+  The mapping was removed. No executable or release was replaced.
