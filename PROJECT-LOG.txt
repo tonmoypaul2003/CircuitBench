@@ -1649,3 +1649,10 @@ entries for substantive historical mistakes.
   skipped HDL tests. The Inspector visibility and minimap visibility tests
   failed in that environment on both this commit and pre-change deb35a3.
   The mapping was removed. No executable or release was replaced.
+
+2026-12-12 (Asia/Dhaka) | Desktop repository maintenance
+  Documented source ownership, focused work sessions, build folders, and
+  release verification. Added a read-only SHA-256 duplicate audit. Its
+  initial scan found one intentional pair: the project license and the
+  bundled PyQt6 license copy. The source index freshness check passed.
+  No source or artifact files were removed. Delivery: source changes.

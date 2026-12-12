@@ -210,6 +210,7 @@ Runnable examples
 
 Developer tools
 
+- [scripts/audit_tracked_files.py](../../scripts/audit_tracked_files.py) — Report identical tracked files without changing the workspace.
 - [scripts/build_android_qt_probe.py](../../scripts/build_android_qt_probe.py) — Build a Qt Android packaging probe from a fresh CircuitBench staging tree.
 - [scripts/stage_android_qt.py](../../scripts/stage_android_qt.py) — Stage the shared CircuitBench workspace for Qt for Python on Android.
 - [scripts/update_file_index.py](../../scripts/update_file_index.py) — Generate and query the first-party CircuitBench source index.

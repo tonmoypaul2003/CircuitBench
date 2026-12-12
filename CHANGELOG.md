@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Documented focused maintenance and release workflows and added a read-only tracked duplicate audit.
+
 - Added exportable signal-path, pinout, controller reference, architecture and testbench failure diagrams.
 - Added observed state-machine diagrams from digital traces and a jump from failed checks to the waveform cursor.
 - Centered the desktop workspace at startup and render the simulation report schematic as a document figure.
