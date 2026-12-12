@@ -1727,3 +1727,10 @@ entries for substantive historical mistakes.
   isolation, shortcut conflicts, XSPICE and persistent Icarus probes.
   Offscreen suite: 168 tests, 11 Icarus-dependent skips in that run.
   Delivery: source change.
+
+2026-12-12 (Asia/Dhaka) | Desktop settings executable
+  Built v0.8.1 beta from 4c63b93. The frozen smoke test passed with
+  bundled ngspice and Icarus. Updated the identical versioned and root
+  executables. SHA-256:
+  d3f78542520390d3bec97a8288e488673cbf53dd9f6703170f82a13430ea4e99
+  Source pushed. Executable delivery: local.
