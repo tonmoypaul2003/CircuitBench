@@ -387,7 +387,13 @@ def report_selection(editor):
     for label in ("Schematic and settings","Data points","Operating point","Select all plots"):
         choices[label] = QCheckBox(label)
         box.addWidget(choices[label])
-    choices["Schematic and settings"].setChecked(True)
+    from .preferences import pref
+
+    settings = getattr(editor, "theme_settings", None)
+    choices["Schematic and settings"].setChecked(pref("report_schematic", True, settings))
+    choices["Data points"].setChecked(pref("report_data", False, settings))
+    choices["Operating point"].setChecked(bool(getattr(editor, "report_bias", None)) and
+                                         pref("report_bias", False, settings))
     choices["Operating point"].setEnabled(bool(getattr(editor,"report_bias",None)))
     pages = {}
     for i in range(editor.plot_pages.count()):
@@ -414,7 +420,9 @@ def report(editor):
     sections,pages = selection
     current = editor.plot_pages.currentWidget()
     project = Project.load(current.revision) if current and current.revision else editor.project
-    name,_ = QFileDialog.getSaveFileName(editor,"Simulation report",filter="PDF (*.pdf)")
+    from .preferences import folder
+
+    name,_ = QFileDialog.getSaveFileName(editor, "Simulation report", folder("export_folder"), "PDF (*.pdf)")
     if not name:
         return
     from PyQt6.QtGui import QPageSize

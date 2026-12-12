@@ -12,6 +12,7 @@ from PyQt6.QtWidgets import (QDialog,QVBoxLayout,QTreeWidget,QTreeWidgetItem,
                              QPushButton,QInputDialog,QMessageBox,QMenu,QAbstractItemView,QDialogButtonBox)
 from PyQt6.QtGui import QShortcut,QKeySequence
 from circuitbench.waveforms import Plot,load_plot
+from .preferences import pref
 
 
 def history_root(editor):
@@ -93,7 +94,9 @@ def populate(editor,tree):
         number = session.name.rsplit("_Session",1)[-1]
         parent = QTreeWidgetItem(tree,[f"Session {number} · {session.name.rsplit('_Session',1)[0]}"])
         parent.setData(0,Qt.ItemDataRole.UserRole,str(session))
-        for status in sorted(session.glob("*/status.json"),key=lambda p:p.stat().st_mtime,reverse=True):
+        statuses = sorted(session.glob("*/status.json"), key=lambda p: p.stat().st_mtime, reverse=True)
+        limit = pref("history_rows", 0, getattr(editor, "theme_settings", None))
+        for status in statuses[:limit or None]:
             child = QTreeWidgetItem(parent,[run_title(status.parent)])
             child.setData(0,Qt.ItemDataRole.UserRole,str(status.parent))
         for study in sorted(session.glob("*/study.json")):

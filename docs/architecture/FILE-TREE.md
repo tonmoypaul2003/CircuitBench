@@ -105,7 +105,9 @@ Qt application, construction, rendering and presentation
 - [circuitbench_gui/plotting.py](../../circuitbench_gui/plotting.py) — Interactive simulation plots and export.
 - [circuitbench_gui/plugin_engine.py](../../circuitbench_gui/plugin_engine.py) — Local plugin installation and lazy loading for the desktop edition.
 - [circuitbench_gui/plugin_panel.py](../../circuitbench_gui/plugin_panel.py) — Plugin manager UI for locally supplied, trusted desktop extensions.
+- [circuitbench_gui/preferences.py](../../circuitbench_gui/preferences.py) — Preferences shared by desktop settings and their consumers.
 - [circuitbench_gui/settings_dialog.py](../../circuitbench_gui/settings_dialog.py) — Application-wide preferences for the CircuitBench desktop.
+- [circuitbench_gui/settings_pages.py](../../circuitbench_gui/settings_pages.py) — Functional settings pages shared by the desktop preferences dialog.
 - [circuitbench_gui/simulation_worker.py](../../circuitbench_gui/simulation_worker.py) — Qt notification adapters for the headless simulator.
 - [circuitbench_gui/smoke_test.py](../../circuitbench_gui/smoke_test.py) — Verify the packaged editor and its embedded simulator.
 - [circuitbench_gui/studies.py](../../circuitbench_gui/studies.py) — Desktop simulation studies and schematic inspection tools.

@@ -73,9 +73,15 @@ def apply_shortcuts(action, spec):
 
 
 def install_plot_shortcuts(window, tabs, run_command):
+    from .preferences import preferences
+    from .settings_pages import shortcut_keys
+
     shortcuts = []
+    settings = preferences()
     for name, (_, keys) in PLOT_KEYS.items():
-        for key in keys:
+        for key in shortcut_keys("Simulation", name, keys, settings):
+            if not key:
+                continue
             shortcut = QShortcut(QKeySequence(key), window)
             shortcut.setAutoRepeat(False)
             shortcut.activated.connect(lambda command=name: run_command(command))

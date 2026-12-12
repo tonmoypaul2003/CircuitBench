@@ -7,10 +7,11 @@ from PyQt6.QtCore import QPointF, QRectF, Qt
 from PyQt6.QtGui import QPolygonF, QColor, QFontMetrics, QPainter, QPen, QPixmap
 from PyQt6.QtWidgets import QApplication, QLineEdit, QWidget
 
-from circuitbench.commands import add_wire
+from circuitbench.commands import add_wire, wire_bend
 from circuitbench.connectivity import wire_contacts
 from circuitbench.model import schematic_bounds, MODELED_SYMBOLS, Part, COMPONENT_SYMBOLS as SYMBOLS, connectivity, on_wire, part_parameters
 from .desktop_theme import desktop_colors
+from .preferences import pref
 from .device_symbols import draw_device
 from circuitbench.spice_library import MODEL_PORTS
 
@@ -56,7 +57,7 @@ class Canvas(QWidget):
     def __init__(self, editor):
         super().__init__()
         self.editor = editor
-        self.cell = 18.0
+        self.cell = float(pref("canvas_cell", 18))
         self.offset = QPointF()
         self.begin = None
         self.drag = None
@@ -74,6 +75,9 @@ class Canvas(QWidget):
         self.annotation_draft = None
         self.annotation_index = None
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+
+    def vertical_wires(self):
+        return pref("vertical_wire_first", False, getattr(self.editor, "theme_settings", None))
 
     def origin(self):
         return QPointF(self.width()/2, self.height()/2) + self.offset
@@ -130,6 +134,8 @@ class Canvas(QWidget):
         painter.translate(origin)
         painter.scale(self.cell, self.cell)
         project = self.editor.project
+        settings = getattr(self.editor, "theme_settings", None)
+        self.label_scale = pref("canvas_label_scale", 100, settings) if settings is not None else 100
         for i,note in enumerate(project.annotations):
             if self.annotation_draft is not None and i == self.annotation_draft[1]:
                 continue
@@ -174,7 +180,7 @@ class Canvas(QWidget):
             painter.drawLine(QPointF(*a), QPointF(*b))
         painter.setPen(QPen(self.ink("#0f766e"), .09))
         if self.begin is not None:
-            bend = (self.pointer[0], self.begin[1])
+            bend = wire_bend(self.begin, self.pointer, vertical_first=self.vertical_wires())
             painter.drawLine(QPointF(*self.begin), QPointF(*bend))
             painter.drawLine(QPointF(*bend), QPointF(*self.pointer))
         if self.editor.mode == "Wire" and self.underMouse():
@@ -554,7 +560,7 @@ class Canvas(QWidget):
             return
         painter.save()
         font = painter.font()
-        font.setPixelSize(style.get("size",12))
+        font.setPixelSize(round(style.get("size", 12) * getattr(self, "label_scale", 100) / 100))
         painter.setFont(font)
         if style.get("color"):
             painter.setPen(QColor(style["color"]))
@@ -920,7 +926,7 @@ class Canvas(QWidget):
         elif editor.mode == "Wire":
             if self.begin is not None and self.begin != point:
                 editor.checkpoint()
-                add_wire(editor.project, self.begin, point)
+                add_wire(editor.project, self.begin, point, vertical_first=self.vertical_wires())
                 editor.refresh()
                 self.begin = None
             else:
@@ -1165,6 +1171,7 @@ class Canvas(QWidget):
     def wheelEvent(self, event):
         pos = event.position()
         before = (pos - self.origin()) / self.cell
-        self.cell = max(9., min(78., self.cell * (1.15 if event.angleDelta().y() > 0 else 1/1.15)))
+        step = 1 + pref("canvas_zoom_step", 15, getattr(self.editor, "theme_settings", None)) / 100
+        self.cell = max(9., min(78., self.cell * (step if event.angleDelta().y() > 0 else 1/step)))
         self.offset = pos - QPointF(self.width()/2, self.height()/2) - before*self.cell
         self.update()

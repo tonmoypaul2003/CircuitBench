@@ -1718,3 +1718,12 @@ entries for substantive historical mistakes.
   Updated the versioned and root local executables with identical bytes.
   SHA-256: e5aeeee357d61f2c70f8e6f69a29789f6119c64c05f9fbb718ee82053602b44e
   Source pushed. Executable and example plugin ZIP delivered locally.
+
+2026-12-12 (Asia/Dhaka) | Desktop settings expansion
+  Added searchable settings across eleven areas, including recovery,
+  command profiles, runtime diagnostics, and application and project
+  preferences. Legacy project files and API 1 plugin bundles remain
+  compatible. Verified search/reset, routing, recovery, project default
+  isolation, shortcut conflicts, XSPICE and persistent Icarus probes.
+  Offscreen suite: 168 tests, 11 Icarus-dependent skips in that run.
+  Delivery: source change.

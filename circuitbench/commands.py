@@ -61,10 +61,14 @@ def restore_snapshot(project, source, target):
     return restored
 
 
-def add_wire(project, start, end):
+def wire_bend(start, end, *, vertical_first=False):
+    return (start[0], end[1]) if vertical_first else (end[0], start[1])
+
+
+def add_wire(project, start, end, *, vertical_first=False):
     """Add the orthogonal route used by the schematic editor."""
     start, end = tuple(start), tuple(end)
-    bend = end[0], start[1]
+    bend = wire_bend(start, end, vertical_first=vertical_first)
     segments = [(a, b) for a, b in ((start, bend), (bend, end)) if a != b]
     project.wires.extend(segments)
     return segments

@@ -427,7 +427,9 @@ def waveforms(editor, *, show=True):
         page.radix.setAccessibleName("Bus radix")
         for label,base in RADIX_NAMES.items():
             page.radix.addItem(label,base)
-        page.radix.setCurrentText("Hexadecimal")
+        from .preferences import pref
+
+        page.radix.setCurrentText(pref("wave_radix", "Hexadecimal", getattr(editor, "theme_settings", None)))
         page.radix.currentIndexChanged.connect(lambda _: update_waveforms(editor))
         toolbar.addWidget(page.radix)
         page.zoom = 1

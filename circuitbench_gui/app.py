@@ -15,6 +15,7 @@ from PyQt6.QtWidgets import (
     QHBoxLayout, QVBoxLayout, QWidget,
 )
 
+from .preferences import folder, pref
 from .notifications import DEFAULT_DELAY_MS, DEFAULT_POSITION, POSITIONS, Notification
 from .desktop_theme import apply_desktop_theme
 from .canvas import Canvas, engineering
@@ -209,6 +210,7 @@ class Editor(QMainWindow):
 
         configure_tool_paths(self.theme_settings.value("iverilog_path", "", type=str),
                              self.theme_settings.value("vvp_path", "", type=str))
+        self.live_timer.setInterval(pref("live_delay", 400, self.theme_settings))
         self.show_dots = self.theme_settings.value("canvas_dots", True, type=bool)
         dots.setChecked(self.show_dots)
         dots.toggled.connect(toggle_dots)
@@ -791,7 +793,8 @@ class Editor(QMainWindow):
     def update_current_flow(self):
         current = self.readings if self.readings_revision == self.project.dump(include_label_styles=False) else None
         self.canvas.flow_currents = current["currents"] if self.flow_action.isChecked() and current else ()
-        if any(entry["value"] for entry in self.canvas.flow_currents):
+        if (not pref("reduce_motion", False, self.theme_settings)
+                and any(entry["value"] for entry in self.canvas.flow_currents)):
             if not self.flow_timer.isActive():
                 self.flow_timer.start()
         else:
@@ -1054,7 +1057,11 @@ class Editor(QMainWindow):
             action.setIcon(self.style().standardIcon(getattr(QStyle.StandardPixmap,icons[title])))
             action.setIconVisibleInMenu(True)
         if key in SCHEMATIC_KEYS:
-            apply_shortcuts(action, SCHEMATIC_KEYS[key])
+            from .preferences import preferences
+            from .settings_pages import shortcut_keys
+
+            spec = SCHEMATIC_KEYS[key]
+            apply_shortcuts(action, (spec[0], shortcut_keys("Schematic", key, spec[1], preferences())))
         elif key:
             action.setShortcut(key)
             action.setAutoRepeat(False)
@@ -1064,10 +1071,10 @@ class Editor(QMainWindow):
             self.canvas.addAction(action)
             action.setShortcutContext(Qt.ShortcutContext.WidgetShortcut)
             if key in ("run", "voltage"):
-                canonical = "F5" if key == "run" else "Ctrl+M"
-                action.setShortcuts(action.shortcuts()[:1])
+                shortcuts = action.shortcuts()
+                action.setShortcuts(shortcuts[:1])
                 alias = QAction(self)
-                alias.setShortcut(QKeySequence(canonical))
+                alias.setShortcuts(shortcuts[1:])
                 alias.setAutoRepeat(False)
                 alias.triggered.connect(action.trigger)
                 action.changed.connect(lambda: alias.setEnabled(action.isEnabled() and action.isVisible()))
@@ -1212,7 +1219,7 @@ class Editor(QMainWindow):
 
     def open_library(self):
         names, _ = QFileDialog.getOpenFileNames(
-            self, "Import model libraries",
+            self, "Import model libraries", folder("model_folder", self.theme_settings),
             filter="Model libraries (*.cwb *.lib *.mod *.cir *.sp *.spi *.sub *.txt);;All files (*)")
         if not names:
             return
@@ -1440,7 +1447,7 @@ class Editor(QMainWindow):
 
     def reset_view(self):
         self.canvas.offset = QPointF()
-        self.canvas.cell = 18.0
+        self.canvas.cell = float(pref("canvas_cell", 18, self.theme_settings))
         self.canvas.update()
 
     def fit_view(self):
@@ -2307,7 +2314,7 @@ class Editor(QMainWindow):
     def save(self, save_as=False):
         path = self.path
         if not path or save_as:
-            name, _ = QFileDialog.getSaveFileName(self, "Save schematic", filter="Workbench schematic (*.cwb)")
+            name, _ = QFileDialog.getSaveFileName(self, "Save schematic", folder("project_folder", self.theme_settings), filter="Workbench schematic (*.cwb)")
             if not name:
                 return False
             path = Path(name)
@@ -2529,6 +2536,7 @@ class Editor(QMainWindow):
         card = getattr(self, "_notification", None)
         if card is None:
             card = self._notification = Notification(self, self.notification_placement)
+        card.fade.setDuration(0 if pref("reduce_motion", False, self.theme_settings) else 180)
         card.notify(title, message, level, self.notification_delay_ms, action)
 
     def error(self, message):
@@ -2564,7 +2572,8 @@ class Editor(QMainWindow):
         self.statusBar().showMessage(f"Simulator: {self.solver or 'not found'}", 6000)
 
     def runs_root(self):
-        return (self.path.parent if self.path else Path.home()) / "Simulation Runs"
+        custom = folder("runs_folder", self.theme_settings)
+        return Path(custom) if custom else (self.path.parent if self.path else Path.home()) / "Simulation Runs"
 
     def open_run_history(self):
         from .desktop04 import show_history
@@ -2726,7 +2735,7 @@ class Editor(QMainWindow):
             return
         try:
             parent = self.runs_root()
-            parent.mkdir(exist_ok=True)
+            parent.mkdir(parents=True, exist_ok=True)
             from .analysis_setup import allocate_run
             from .desktop04 import session_folder
             folder = allocate_run(session_folder(self), self.path, label)
@@ -2742,7 +2751,8 @@ class Editor(QMainWindow):
         from .desktop04 import run_title
         self.log.appendPlainText(f"Run: {run_title(folder,label)}\nRun folder: {folder}\nEngine: {self.solver}")
         assignment = job.assignment or {}
-        process = SimulationWorker(self.solver, folder, self, prepared=prepared, assignment=assignment)
+        process = SimulationWorker(self.solver, folder, self, prepared=prepared, assignment=assignment,
+                                   timeout=pref("simulation_timeout", 0, self.theme_settings) or None)
         self.process = process
         self.run_executable = self.solver
         process.finished.connect(lambda: self.finished(process.code))
@@ -3130,10 +3140,13 @@ def main():
     smoke_test = len(sys.argv) == 3 and sys.argv[1] == "--smoke-test"
     application = QApplication(sys.argv[:1] if smoke_test else sys.argv)
     application.setApplicationName("CircuitBench")
+    application.setProperty("circuitbenchPluginSafeMode", pref("plugins_safe_mode", False))
     application.setApplicationVersion(VERSION)
     application.setStyle("Fusion")
     font = application.font()
     font.setFamily("Segoe UI")
+    if font.pointSizeF() > 0:
+        font.setPointSizeF(font.pointSizeF() * pref("ui_scale", 100) / 100)
     application.setFont(font)
     application.setWindowIcon(QIcon(str(RUNTIME / "CircuitBench.ico")))
     from .workspace import Workspace

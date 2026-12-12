@@ -3,8 +3,8 @@
 from zipfile import BadZipFile
 
 from PyQt6.QtCore import Qt
-from PyQt6.QtGui import QAction
-from PyQt6.QtWidgets import QFileDialog, QListWidget, QMessageBox, QPushButton, QStyle
+from PyQt6.QtGui import QAction, QKeySequence
+from PyQt6.QtWidgets import QApplication, QCheckBox, QDialog, QDialogButtonBox, QFileDialog, QFormLayout, QInputDialog, QListWidget, QMessageBox, QPushButton, QStyle
 
 from .plugin_engine import PluginEngine
 
@@ -27,22 +27,46 @@ class PluginPanel:
         self.items.currentItemChanged.connect(self.selection_changed)
         form.addRow(self.toggle)
         form.addRow(self.remove)
+        self.options = QPushButton("Plugin settings…")
+        self.options.clicked.connect(self.show_options)
+        form.addRow(self.options)
         self.refresh()
 
     def refresh(self):
         self.items.clear()
         for plugin in self.engine.installed():
-            status = "Enabled" if self.engine.enabled(plugin) else "Disabled"
+            status = ("Paused in safe mode" if restricted() else "Enabled") if self.engine.enabled(plugin) else "Disabled"
             self.items.addItem(f"{plugin.name} {plugin.version} · {status}")
-            self.items.item(self.items.count()-1).setData(Qt.ItemDataRole.UserRole, plugin)
+            item = self.items.item(self.items.count()-1)
+            item.setData(Qt.ItemDataRole.UserRole, plugin)
+            item.setToolTip("GUI plugin API 1 · " + ", ".join(title for title, _ in plugin.commands))
         self.selection_changed(None, None)
 
     def selection_changed(self, current, _previous):
         self.toggle.setEnabled(current is not None)
         self.remove.setEnabled(current is not None)
+        self.options.setEnabled(current is not None and bool(current.data(Qt.ItemDataRole.UserRole).settings))
         if current is not None:
             plugin = current.data(Qt.ItemDataRole.UserRole)
             self.toggle.setText("Disable plugin" if self.engine.enabled(plugin) else "Enable plugin")
+
+    def show_options(self):
+        item = self.items.currentItem()
+        if item is None:
+            return
+        plugin = item.data(Qt.ItemDataRole.UserRole)
+        dialog = QDialog(self.editor)
+        dialog.setWindowTitle(f"{plugin.name} settings")
+        form = QFormLayout(dialog)
+        for key, caption, default in plugin.settings:
+            path = f"plugins/{plugin.identifier}/{key}"
+            field = QCheckBox(checked=self.editor.theme_settings.value(path, default, type=bool))
+            field.toggled.connect(lambda checked, name=path: self.editor.theme_settings.setValue(name, checked))
+            form.addRow(caption, field)
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
+        buttons.rejected.connect(dialog.reject)
+        form.addRow(buttons)
+        dialog.exec()
 
     def changed(self):
         self.refresh()
@@ -51,6 +75,21 @@ class PluginPanel:
         for editor in editors:
             if getattr(editor, "workspace_ribbon", None) is not None:
                 refresh_ribbon(editor, self.engine)
+
+    def restore_removed(self):
+        packages = self.engine.removed()
+        if not packages:
+            QMessageBox.information(self.editor, "Restore plugin", "No removed plugins are available.")
+            return
+        names = {f"{plugin.name} {plugin.version} · {path.name}": path for plugin, path in packages}
+        selection, ok = QInputDialog.getItem(self.editor, "Restore plugin", "Recovery copy", list(names), 0, False)
+        if ok:
+            try:
+                self.engine.restore(names[selection])
+            except (OSError, ValueError) as error:
+                QMessageBox.warning(self.editor, "Could not restore plugin", str(error))
+                return
+            self.changed()
 
     def remove_selected(self):
         item = self.items.currentItem()
@@ -103,11 +142,15 @@ def populate_plugins(editor, menu):
     menu.addAction("Manage plugins…", lambda: editor.show_settings("Plugins"))
     engine = PluginEngine()
     for plugin in engine.installed():
-        if not engine.enabled(plugin):
+        if restricted() or not engine.enabled(plugin):
             continue
         group = menu.addMenu(plugin.name)
         for title, handler in plugin.commands:
-            group.addAction(title, lambda checked=False, p=plugin, h=handler: launch(editor, engine, p, h))
+            action = group.addAction(title, lambda checked=False, p=plugin, h=handler: launch(editor, engine, p, h))
+            from .settings_pages import plugin_shortcut_id, shortcut_keys
+
+            keys = shortcut_keys("Schematic", plugin_shortcut_id(plugin, title), (), editor.theme_settings)
+            action.setShortcuts([QKeySequence(key) for key in keys if key])
 
 
 def refresh_ribbon(editor, engine=None):
@@ -115,7 +158,7 @@ def refresh_ribbon(editor, engine=None):
     groups = []
     icon = editor.style().standardIcon(QStyle.StandardPixmap.SP_FileDialogContentsView)
     for plugin in engine.installed():
-        if not plugin.ribbon or not engine.enabled(plugin):
+        if restricted() or not plugin.ribbon or not engine.enabled(plugin):
             continue
         commands = dict(plugin.commands)
         actions = []
@@ -129,7 +172,14 @@ def refresh_ribbon(editor, engine=None):
     editor.workspace_ribbon.set_plugin_groups(groups)
 
 
+def restricted():
+    app = QApplication.instance()
+    return bool(app and app.property("circuitbenchPluginSafeMode"))
+
+
 def launch(editor, engine, plugin, handler):
+    if restricted():
+        return
     try:
         engine.run(plugin, handler, editor)
     except Exception as error:

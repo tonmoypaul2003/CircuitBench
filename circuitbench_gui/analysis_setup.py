@@ -181,7 +181,12 @@ def annotation(editor):
 
 
 def export_canvas(editor):
-    name,fmt = QFileDialog.getSaveFileName(editor,"Export schematic",filter="PNG image (*.png);;PDF diagram (*.pdf)")
+    from .preferences import folder, pref
+
+    formats = ["PNG image (*.png)", "PDF diagram (*.pdf)"]
+    if pref("prefer_pdf_export", False, getattr(editor, "theme_settings", None)):
+        formats.reverse()
+    name,fmt = QFileDialog.getSaveFileName(editor, "Export schematic", folder("export_folder"), ";;".join(formats))
     if not name:
         return
     pdf = fmt.startswith("PDF")

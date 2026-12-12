@@ -9,6 +9,7 @@ from PyQt6.QtWidgets import QApplication, QGraphicsView
 from circuitbench.digital import format_bits
 from .desktop_theme import desktop_colors
 from .plotting import Waveform
+from .preferences import pref
 
 
 def time_text(ps):
@@ -107,6 +108,9 @@ class SignalLaneView(QGraphicsView):
         grid.setAlpha(115)
         grid_pen = QPen(grid,1)
         scene.setBackgroundBrush(QColor(palette["sheet"]))
+        settings = getattr(self.editor, "theme_settings", None)
+        tick_spacing = pref("wave_ticks", 35, settings)
+        label_states = pref("logic_level_labels", False, settings)
         full = max(1,duration)
         span = full/zoom
         start = (full-span)*position/1000
@@ -157,10 +161,10 @@ class SignalLaneView(QGraphicsView):
 
         event_times = sorted({at for _,events,_,parent in lanes if parent is None for at,_ in events})
         lo,hi = bisect_left(event_times,start),bisect_right(event_times,stop)
-        last = left-40
+        last = left-tick_spacing-5
         for index in range(lo,hi):
             x = xpos(event_times[index])
-            if x-last>=35 and x<right-12:
+            if x-last>=tick_spacing and x<right-12:
                 label(str(index),x+4,28,muted)
                 scene.addLine(x,43,x,header,grid_pen)
                 last = x
@@ -216,7 +220,7 @@ class SignalLaneView(QGraphicsView):
                         if before!=h:
                             edge = scene.addLine(x,before,x,h,pen)
                             edge.setToolTip(f"{name} → {value} at {at} ps")
-                    if value in "xz" and z-x>20:
+                    if (label_states or value in "xz") and z-x>20:
                         label(value.upper(),x+4,y+1,muted,tip)
         if not lanes:
             label("No matching signals",left+16,header+8,muted)

@@ -26,6 +26,7 @@ class Plugin:
     version: str
     commands: tuple[tuple[str, str], ...]
     ribbon: tuple[str, ...] = ()
+    settings: tuple[tuple[str, str, bool], ...] = ()
 
     @classmethod
     def read(cls, data):
@@ -49,7 +50,18 @@ class Plugin:
                 or any(not isinstance(label, str) or label not in commands for label in ribbon)
                 or len(set(ribbon)) != len(ribbon)):
             raise ValueError("Ribbon entries must name up to eight distinct declared commands.")
-        return cls(identifier, name, version, tuple(commands.items()), tuple(ribbon))
+        raw_settings = raw.get("settings", {})
+        if not isinstance(raw_settings, dict) or len(raw_settings) > 20:
+            raise ValueError("A plugin can declare up to twenty boolean settings.")
+        settings = []
+        for key, field in raw_settings.items():
+            if not TOKEN.fullmatch(key) or not isinstance(field, dict):
+                raise ValueError("Invalid plugin settings key or descriptor.")
+            label, default = field.get("label"), field.get("default")
+            if not isinstance(label, str) or not label.strip() or len(label) > 80 or type(default) is not bool:
+                raise ValueError("Plugin settings require a label and a boolean default.")
+            settings.append((key, label, default))
+        return cls(identifier, name, version, tuple(commands.items()), tuple(ribbon), tuple(settings))
 
 
 class PluginEngine:
@@ -130,6 +142,26 @@ class PluginEngine:
         for name in tuple(sys.modules):
             if name == module_name or name.startswith(module_name + "."):
                 sys.modules.pop(name, None)
+
+    def removed(self):
+        copies = []
+        for manifest in (self.root / ".removed").glob("*/plugin.json"):
+            try:
+                copies.append((Plugin.read(manifest.read_bytes()), manifest.parent))
+            except (OSError, ValueError):
+                continue
+        return sorted(copies, key=lambda item: item[0].name.casefold())
+
+    def restore(self, path):
+        path = Path(path)
+        plugin = next((plugin for plugin, folder in self.removed() if folder == path), None)
+        if plugin is None:
+            raise ValueError("This plugin recovery copy is unavailable.")
+        target = self.root / plugin.identifier
+        if target.exists():
+            raise ValueError(f"{plugin.identifier} is already installed.")
+        path.rename(target)
+        return plugin
 
     def module_name(self, plugin):
         entry = self.root / plugin.identifier / "plugin" / "__init__.py"

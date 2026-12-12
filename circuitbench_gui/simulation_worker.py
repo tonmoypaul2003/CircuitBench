@@ -9,12 +9,13 @@ from circuitbench.simulation import NgspiceBackend, execute_run
 class SimulationWorker(QThread):
     lifecycle = pyqtSignal(object)
 
-    def __init__(self, executable, folder, parent, *, prepared=None, assignment=None):
+    def __init__(self, executable, folder, parent, *, prepared=None, assignment=None, timeout=None):
         super().__init__(parent)
         self.backend = NgspiceBackend(executable)
         self.folder = folder
         self.prepared = prepared
         self.assignment = assignment
+        self.timeout = timeout
         self.cancelled = Event()
         self.code = -1
         self.error = None
@@ -25,7 +26,7 @@ class SimulationWorker(QThread):
 
     def run(self):
         event = execute_run(self.backend, self.folder, prepared=self.prepared,
-                            assignment=self.assignment, cancel=self.cancelled,
+                            assignment=self.assignment, cancel=self.cancelled, timeout=self.timeout,
                             notify=self.lifecycle.emit)
         self.code, self.error, self.result = event.exit_code, event.error, event.result
 

@@ -2,7 +2,7 @@
 
 from PyQt6.QtWidgets import (
     QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout,
-    QFileDialog, QHBoxLayout, QLabel, QLineEdit, QListWidget, QPushButton, QStackedWidget,
+    QFileDialog, QHBoxLayout, QLabel, QLineEdit, QListWidget, QPushButton, QScrollArea, QStackedWidget,
     QVBoxLayout, QWidget,
 )
 
@@ -13,12 +13,18 @@ class SettingsDialog(QDialog):
     def __init__(self, editor, check_updates, *, category=None):
         super().__init__(editor)
         self.setWindowTitle("CircuitBench Settings")
-        self.resize(690, 450)
+        self.resize(820, 570)
+        self.preference_rows = {}
+        self.forms = []
         layout = QVBoxLayout(self)
         layout.setContentsMargins(20, 16, 20, 16)
         layout.setSpacing(12)
         heading = QLabel("Settings", objectName="inspectorTitle")
         layout.addWidget(heading)
+        self.search = QLineEdit(placeholderText="Search settings…")
+        self.search.setAccessibleName("Search settings")
+        layout.addWidget(self.search)
+        self.search.textChanged.connect(self.filter_settings)
         body = QHBoxLayout()
         body.setSpacing(20)
         layout.addLayout(body, 1)
@@ -62,6 +68,7 @@ class SettingsDialog(QDialog):
             self.add_button(workspace, "Save current layout", editor.workbench_tools.save_layout)
             self.add_button(workspace, "Restore saved layout", editor.workbench_tools.restore_layout)
 
+        simulation = plugins = None
         if editor.workbench_tools:
             simulation = self.add_page("CB-Engine", "Manage the simulators used by the desktop. Per-circuit analysis options are saved with the schematic.")
             from circuitbench.hdl import configure_tool_paths
@@ -134,6 +141,10 @@ class SettingsDialog(QDialog):
         self.add_button(about, "Check for updates…", check_updates)
         self.add_button(about, "Keyboard shortcuts…", editor.shortcut_reference)
         self.add_button(about, "About CircuitBench…", editor.show_about)
+        if editor.workbench_tools:
+            from .settings_pages import settings_pages
+
+            settings_pages(self, editor, plugins)
         row = next((i for i in range(self.categories.count()) if self.categories.item(i).text() == category), 0)
         self.categories.setCurrentRow(row)
         self.categories.setFocus()
@@ -149,7 +160,10 @@ class SettingsDialog(QDialog):
     def add_page(self, title, description):
         self.categories.addItem(title)
         page = QWidget()
-        self.pages.addWidget(page)
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setWidget(page)
+        self.pages.addWidget(scroll)
         layout = QVBoxLayout(page)
         layout.setContentsMargins(4, 4, 4, 4)
         layout.addWidget(QLabel(title, objectName="inspectorTitle"))
@@ -161,7 +175,55 @@ class SettingsDialog(QDialog):
         form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapLongRows)
         layout.addLayout(form)
         layout.addStretch(1)
+        self.forms.append(form)
         return form
+
+    def preference(self, form, label, widget, reset, key, default):
+        row = QHBoxLayout()
+        widget.setAccessibleName(label)
+        default_text = default if default != "" else "automatic"
+        settings = self.parent().theme_settings
+
+        def explain():
+            path = f"preferences/{key}"
+            value = settings.value(path, default, type=type(default))
+            source = "Application default" if value == default else "User preference"
+            widget.setToolTip(f"{source} · Default: {default_text}")
+
+        explain()
+        signal = next((getattr(widget, name) for name in ("valueChanged", "toggled", "currentTextChanged", "editingFinished")
+                       if hasattr(widget, name)), None)
+        if signal is not None:
+            signal.connect(lambda *_: explain())
+        row.addWidget(widget, 1)
+        reset_button = QPushButton("Reset")
+        reset_button.setAccessibleName(f"Reset {label}")
+        reset_button.clicked.connect(reset)
+        row.addWidget(reset_button)
+        form.addRow(label, row)
+        self.preference_rows.setdefault(form, []).append(reset)
+        if len(self.preference_rows[form]) == 1:
+            self.add_button(form, "Reset preferences on this page", lambda: self.reset_page(form))
+
+    def reset_page(self, form):
+        for reset in self.preference_rows.get(form, ()):
+            reset()
+
+    def filter_settings(self, text):
+        query = text.strip().casefold()
+        first = None
+        for i, form in enumerate(self.forms):
+            item = self.categories.item(i)
+            title = item.text().casefold()
+            labels = (form.itemAt(j).widget() for j in range(form.count()))
+            matched = not query or query in title or any(
+                query in widget.text().replace("&", "").casefold() for widget in labels
+                if isinstance(widget, (QLabel, QPushButton, QCheckBox)))
+            item.setHidden(not matched)
+            if matched and first is None:
+                first = i
+        if first is not None and (self.categories.currentItem() is None or self.categories.currentItem().isHidden()):
+            self.categories.setCurrentRow(first)
 
     @staticmethod
     def add_button(form, title, callback):

@@ -608,7 +608,10 @@ class GuiTests(unittest.TestCase):
                 dialog = SettingsDialog(editor, lambda: None)
                 self.assertEqual([dialog.categories.item(i).text() for i in range(dialog.categories.count())],
                                  ["Appearance", "Workspace", "CB-Engine", "Schematic readings",
-                                  "Plugins", "Notifications", "Updates & Help"])
+                                  "Plugins", "Notifications", "Updates & Help", "Canvas & Drawing",
+                                  "Files & Recovery", "Simulation Defaults", "Project Settings", "Solver Diagnostics",
+                                  "Waveforms & Reports", "Libraries & Models", "Performance & Storage",
+                                  "Accessibility", "Keyboard Shortcuts"])
                 dialog.theme.setCurrentText("Dark")
                 self.assertTrue(editor.dark_theme)
                 dialog.theme.setCurrentText("Light")

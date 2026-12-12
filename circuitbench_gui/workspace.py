@@ -4,6 +4,8 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from subprocess import TimeoutExpired
+from time import monotonic, time_ns
+from uuid import uuid4
 import weakref
 
 from PyQt6.QtCore import Qt, QTimer
@@ -15,6 +17,8 @@ from PyQt6.QtWidgets import (
 
 from circuitbench import hdl
 from circuitbench.model import Project
+
+from .preferences import apply_new_project_defaults, folder, pref, preferences, recovery_dir
 
 
 def confirm(parent, label, save):
@@ -233,7 +237,48 @@ class Workspace(QMainWindow):
         action.setShortcut(QKeySequence("Ctrl+W"))
         action.triggered.connect(lambda: self.close_tab(self.tabs.currentIndex()))
         self.addAction(action)
-        self.new_schematic()
+        self.settings = preferences()
+        self._recovery_started = monotonic()
+        self.recovery_timer = QTimer(self, interval=30_000)
+        self.recovery_timer.timeout.connect(self.write_recovery)
+        self.recovery_timer.start()
+        if pref("reopen_documents", False, self.settings):
+            for path in self.settings.value("previous_documents", [], type=list):
+                try:
+                    if Path(path).is_file():
+                        self.open_document(path)
+                except (OSError, ValueError, TypeError, KeyError):
+                    continue
+        if not self.tabs.count():
+            self.new_schematic()
+
+    def write_recovery(self):
+        minutes = pref("recovery_minutes", 0, self.settings)
+        if not minutes:
+            return
+        now = monotonic()
+        for page in self.documents():
+            if not hasattr(page, "project") or now - getattr(page, "_recovery_time", self._recovery_started) < minutes * 60:
+                continue
+            snapshot = page.project.dump()
+            if snapshot == page.saved or snapshot == getattr(page, "_recovery_snapshot", None):
+                continue
+            identifier = getattr(page, "_recovery_id", None) or uuid4().hex
+            destination = recovery_dir() / f"{identifier}-{time_ns()}.cwb"
+            pending = destination.with_suffix(".pending")
+            try:
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                pending.write_text(snapshot, encoding="utf-8")
+                pending.replace(destination)
+                snapshots = sorted(destination.parent.glob(f"{identifier}-*.cwb"), reverse=True)
+                for old in snapshots[pref("recovery_count", 1, self.settings):]:
+                    old.unlink(missing_ok=True)
+            except OSError as error:
+                page.statusBar().showMessage(f"Recovery snapshot could not be saved: {error}", 5000)
+                continue
+            page._recovery_id = identifier
+            page._recovery_snapshot = snapshot
+            page._recovery_time = now
 
     def documents(self):
         return [self.tabs.widget(i) for i in range(self.tabs.count())]
@@ -262,6 +307,10 @@ class Workspace(QMainWindow):
         editor.windowTitleChanged.connect(title_changed)
         if project is not None:
             editor.replace(project,path)
+        else:
+            apply_new_project_defaults(editor.project, self.settings)
+            editor.saved = editor.project.dump()
+            editor.refresh()
         return self.add_document(editor)
 
     def new_code(self):
@@ -287,7 +336,7 @@ class Workspace(QMainWindow):
 
     def choose_document(self):
         files,_ = QFileDialog.getOpenFileNames(self,"Open CircuitBench documents",
-            filter="Schematics and Verilog (*.cwb *.cbs *.v *.sv *.vh *.svh);;All files (*)")
+            folder("project_folder", self.settings), filter="Schematics and Verilog (*.cwb *.cbs *.v *.sv *.vh *.svh);;All files (*)")
         for file in files:
             try:
                 self.open_document(file)
@@ -390,7 +439,13 @@ class Workspace(QMainWindow):
         codes = [page for page in documents if isinstance(page,CodeDocument)]
         schematics = [page for page in documents if not isinstance(page,CodeDocument)]
         pages = codes+schematics
-        if not self.approve(pages) or not self.remove_pages(pages):
+        if not self.approve(pages):
             event.ignore()
             return
+        paths = [str(page.path) for page in documents if page.path and
+                 (not isinstance(page, CodeDocument) or page.owner is None)]
+        if not self.remove_pages(pages):
+            event.ignore()
+            return
+        self.settings.setValue("previous_documents", paths)
         event.accept()
