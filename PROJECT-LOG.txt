@@ -1797,3 +1797,10 @@ entries for substantive historical mistakes.
   exhaustive; timed and sequential results are observed. Project formats
   and prior truth-table callers retain compatibility. Verified both Qt
   tables, fixed ground, and PDF content. Delivery: source.
+
+2026-12-12 (Asia/Dhaka) | Desktop truth table executable
+  Built v0.8.1 beta from 9953754. Packaged Windows smoke passed with
+  bundled ngspice and Icarus. Source suite completed 170 tests with 11
+  Icarus-dependent skips. Both local copies match this SHA-256:
+  4b974c4479a7a7f2013162cf8ee7697bb64de466417b6632e8d95f9b256bdbb6
+  Source pushed. Executable delivery: local.
