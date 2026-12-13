@@ -6,7 +6,7 @@ from math import hypot
 from textwrap import wrap
 
 
-def render_state_graph(signals, states, edges, first, colors, *, heading=True):
+def render_state_graph(signals, states, edges, first, colors, *, heading=True, stored=True):
     """Draw the observed path in chronological reading order with routed branches."""
     paper, sheet, ink, muted, accent = (colors[k] for k in ("panel", "sheet", "ink", "mute", "highlight"))
     order = {state: i for i, state in enumerate(states)}
@@ -87,7 +87,7 @@ def render_state_graph(signals, states, edges, first, colors, *, heading=True):
     svg = [
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}" '
         'font-family="Arial" role="img">',
-        '<title>Observed state machine</title>',
+        '<title>Observed state machine</title>' if stored else '<title>Observed signal combinations</title>',
         '<desc>Graph of known states and transitions from one digital simulation run.</desc>',
         f'<rect width="{width}" height="{height}" fill="{paper}"/>',
         f'<path d="{" ".join(f"M0 {row}H{width}" for row in range(12,height,24))}" '
@@ -96,8 +96,8 @@ def render_state_graph(signals, states, edges, first, colors, *, heading=True):
     ]
     if heading:
         svg.extend([
-            text("Observed state machine", 28, 38, size=23, bold=True),
-            text(f"{len(states)} states · {len(edges)} transitions · observed in this run", 28, 63, fill=muted),
+            text("Observed state machine" if stored else "Observed signal combinations", 28, 38, size=23, bold=True),
+            text(f"{len(states)} {'states' if stored else 'combinations'} · {len(edges)} transitions · observed in this run", 28, 63, fill=muted),
         ])
         for i, line in enumerate(signal_lines):
             svg.append(text(("State signals: " if i == 0 else "") + line, 28, 85 + 18*i, fill=muted, mono=True))

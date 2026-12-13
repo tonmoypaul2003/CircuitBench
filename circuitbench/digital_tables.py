@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 
-from .digital import bits
+from .digital import bits, STORAGE_GATES
 from .digital_schematic import compile_design
 from .state_diagram import observed_transitions
 
@@ -29,6 +29,16 @@ def combinational_truth_table(project):
         + tuple(result[name].upper() for name in outputs)
         for values, result in evaluated
     ), "Exhaustive native combinational truth table. Values are binary.")
+
+
+def storage_signals(project, traces):
+    """Return observed native memory outputs in elaborated device order."""
+    try:
+        design, _ = compile_design(project)
+    except ValueError:
+        return ()
+    return tuple(dict.fromkeys(gate.output for gate in design.gates
+                               if gate.kind in STORAGE_GATES and gate.output in traces))
 
 
 def observed_tables(traces, names):

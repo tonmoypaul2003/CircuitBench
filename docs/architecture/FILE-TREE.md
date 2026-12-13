@@ -14,6 +14,7 @@ capture dynamic calls. Feature ownership and associated tests are curated.
 ## Feature ownership
 
 - **analysis.configuration** — [circuitbench_gui/analysis_setup.py](../../circuitbench_gui/analysis_setup.py) · `setup`
+- **canvas.clipboard** — [circuitbench/clipboard.py](../../circuitbench/clipboard.py) · `paste`
 - **canvas.interaction** — [circuitbench_gui/canvas.py](../../circuitbench_gui/canvas.py) · `Canvas.mousePressEvent`
 - **device.parameters** — [circuitbench/model.py](../../circuitbench/model.py) · `part_parameters`
 - **device.symbols** — [circuitbench_gui/canvas.py](../../circuitbench_gui/canvas.py) · `Canvas.draw_symbol`
@@ -50,6 +51,7 @@ Headless API, electrical models, simulation and results
 - [circuitbench/__init__.py](../../circuitbench/__init__.py) — Public programming interface for the CircuitBench engineering engine.
 - [circuitbench/analysis.py](../../circuitbench/analysis.py) — Analysis planning and persistent run allocation.
 - [circuitbench/circuit.py](../../circuitbench/circuit.py) — Public circuit loading, storage and verification.
+- [circuitbench/clipboard.py](../../circuitbench/clipboard.py) — Detached schematic selections for clipboard and duplicate operations.
 - [circuitbench/commands.py](../../circuitbench/commands.py) — Shared component edits with validation before mutation.
 - [circuitbench/component.py](../../circuitbench/component.py) — Public component queries.
 - [circuitbench/connectivity.py](../../circuitbench/connectivity.py) — Electrical net extraction from a CircuitBench schematic document.

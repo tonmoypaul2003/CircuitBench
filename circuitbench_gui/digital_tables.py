@@ -1,6 +1,6 @@
 """Bind digital tables to the captured run and its selected state signals."""
 
-from circuitbench.digital_tables import combinational_truth_table, observed_tables
+from circuitbench.digital_tables import combinational_truth_table, observed_tables, storage_signals
 from circuitbench.model import Project
 
 
@@ -10,7 +10,9 @@ STATE_TABLE = "State transition truth table"
 
 def selected_signals(editor, traces):
     selection = getattr(editor, "state_table_selection", None)
-    return tuple(selection[1]) if selection is not None and selection[0] is traces else tuple(traces)
+    if selection is not None and selection[0] is traces:
+        return tuple(selection[1])
+    return storage_signals(captured_project(editor), traces) or tuple(traces)
 
 
 def captured_project(editor):

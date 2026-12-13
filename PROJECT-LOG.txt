@@ -1815,3 +1815,18 @@ entries for substantive historical mistakes.
   Baseline d36f965 matched 2,967 vector entries and two five-trial studies.
   RC reference and contact equivalence checks passed. Index check passed.
   Delivery at verification: local documentation prepared for Git push.
+
+2026-12-13 (Asia/Dhaka) | Desktop 0.8.1-beta and CB-Engine
+  Documentation delivery update: research study pushed to main at 2d9aa29.
+  Added a shared schematic clipboard, cut/paste, independent duplication and net
+  wiring selection. Ctrl+Shift+C opens Commands. Text fields retain native copy.
+  Native stored outputs now determine the default state projection for the
+  viewer and reports. All signals remains available for inspecting combinations.
+  No project format change. Opaque HDL state requires manual signal selection.
+  Isolated offscreen suite 172/172 passed. Numerical matrix matched d36f965.
+  Checked copying net wiring across tabs and marker/annotation round trips.
+  DFF fixture: 2 stored states, 3 changes vs 6 full-vector combinations.
+  File index current. Staged and installed executable smoke tests passed,
+  including bundled Icarus and, in the installed copy, local recognition.
+  Both local EXEs SHA-256 9ee7e384a3de325b217b9f16581496511682504018251c4bd7f5afc9b66a66be.
+  Delivery: local executables, source staged for commit and immediate main push.

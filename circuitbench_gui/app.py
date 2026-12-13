@@ -146,6 +146,10 @@ class Editor(QMainWindow):
         edit = self.menuBar().addMenu("&Edit")
         self.action(edit, "Undo", "Ctrl+Z", lambda: self.restore(self.undo_stack, self.redo_stack))
         self.action(edit, "Redo", "Ctrl+Y", lambda: self.restore(self.redo_stack, self.undo_stack))
+        self.clip_actions = {}
+        for key in ("cut", "copy", "paste", "duplicate"):
+            self.clip_actions[key] = self.action(edit, SCHEMATIC_KEYS[key][0], key,
+                                                 lambda key=key: self.clip_selection(key))
         self.action(edit, "Rotate part", "R", self.rotate)
         self.action(edit, "Delete selection", "Del", self.delete)
         self.action(edit, "Create or edit diode model…", "", self.edit_model)
@@ -1066,7 +1070,7 @@ class Editor(QMainWindow):
             action.setShortcut(key)
             action.setAutoRepeat(False)
         # Single-letter, Space and Escape commands apply to schematic editing.
-        if key in ("fit", "ground", "label", "voltage", "analysis", "run", "annotation",
+        if key in ("cut", "copy", "paste", "duplicate", "fit", "ground", "label", "voltage", "analysis", "run", "annotation",
                    "F", "R", "P", "W", "J", "Del"):
             self.canvas.addAction(action)
             action.setShortcutContext(Qt.ShortcutContext.WidgetShortcut)
@@ -1625,6 +1629,7 @@ class Editor(QMainWindow):
             from .diagrams import signal_path
 
             action("Signal path diagram…", lambda: signal_path(self, net))
+            action("Select net wiring", lambda: self.select_net_wiring(net))
             action("Copy node name", lambda: QApplication.clipboard().setText(net))
             action("Show node in Readings", lambda: self.show_node_reading(net)).setEnabled(simulated)
             if simulated:
@@ -1642,9 +1647,13 @@ class Editor(QMainWindow):
         if any(hit) or marker is not None:
             if not menu.isEmpty():
                 menu.addSeparator()
+            for key in ("cut", "copy", "duplicate"):
+                menu.addAction(self.clip_actions[key])
             action("Delete selection", self.delete, "Delete")
         elif menu.isEmpty():
             action("Fit schematic", self.fit_view)
+        if getattr(QApplication.instance(), "schematic_clipboard", None):
+            menu.addAction(self.clip_actions["paste"])
         return menu
 
     def highlight_plot_trace(self, name):
@@ -2184,6 +2193,59 @@ class Editor(QMainWindow):
                 note[2] = label_editor.text().strip() or note[2]
                 note[3:] = [style]
             self.refresh()
+
+    def select_net_wiring(self, net):
+        nodes = self.reading_nets
+        wires = {i for i, wire in enumerate(self.project.wires) if nodes.get(wire[0]) == net}
+        junctions = {i for i, point in enumerate(self.project.junctions) if nodes.get(point) == net}
+        self.set_selection(set(), wires, junctions)
+        self.canvas.setFocus()
+
+    def clip_selection(self, operation):
+        from circuitbench.clipboard import capture, paste
+
+        app = QApplication.instance()
+        if operation == "paste":
+            fragment = getattr(app, "schematic_clipboard", None)
+            if fragment is None:
+                self.statusBar().showMessage("Copy a schematic selection first.", 3000)
+                return
+        else:
+            fragment = capture(self.project, self.selected_parts, self.selected_wires,
+                               self.selected_junctions, self.selected_markers, self.canvas.annotation_index)
+            if fragment is None:
+                self.statusBar().showMessage("Select a part, wire, marker or annotation first.", 3000)
+                return
+            if operation in ("copy", "cut"):
+                app.schematic_clipboard = fragment
+                if operation == "cut":
+                    self.delete()
+                self.statusBar().showMessage("Selection copied. Use Ctrl+V to paste.", 3000)
+                return
+
+        before = self.project
+        try:
+            draft = paste(before, fragment)
+        except ValueError as error:
+            self.statusBar().showMessage(str(error), 5000)
+            return
+
+        def added(attr):
+            return set(range(len(getattr(before, attr)), len(getattr(draft, attr))))
+
+        self.checkpoint()
+        self.project = draft
+        self.set_mode("Select")
+        self.select(None)
+        self.refresh()
+        self.set_selection(added("parts"), added("wires"), added("junctions"),
+                           markers=added("markers") if not fragment.parts else set())
+        if fragment.notes:
+            self.canvas.annotation_index = len(draft.annotations)-1
+            self.update_inspector_heading()
+        self.canvas.setFocus()
+        self.canvas.update()
+        self.statusBar().showMessage("Selection pasted.", 3000)
 
     def delete(self):
         if getattr(self.canvas,"annotation_index",None) is not None:

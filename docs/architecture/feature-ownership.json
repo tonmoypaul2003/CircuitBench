@@ -9,6 +9,12 @@
       "tests/test_gui.py"
     ]
   },
+  "canvas.clipboard": {
+    "primary_file": "circuitbench/clipboard.py",
+    "primary_symbol": "paste",
+    "related_files": ["circuitbench_gui/app.py", "circuitbench_gui/keyboard_commands.py"],
+    "tests": ["tests/test_gui.py"]
+  },
   "canvas.interaction": {
     "primary_file": "circuitbench_gui/canvas.py",
     "primary_symbol": "Canvas.mousePressEvent",

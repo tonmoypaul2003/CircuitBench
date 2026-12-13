@@ -60,6 +60,7 @@ def clock(period, until, *, duty=0.5, start=0):
 
 GATES = dict.fromkeys(("AND", "OR", "NAND", "NOR", "XOR", "XNOR", "ADD", "SUB",
                        "MUL", "DIV", "EQ", "LT", "SHL", "SHR"), 2)
+STORAGE_GATES = frozenset(("DFF","TFF","JKFF","SRFF","SRLATCH","LATCH","COUNTER"))
 GATES.update(BUF=1, NOT=1, TRI=2, MUX=3, DFF=3, TFF=3, JKFF=4, SRFF=4, SRLATCH=2,
              LATCH=2, COUNTER=3, CONCAT=2, SLICE=1)
 
@@ -259,7 +260,7 @@ class Design:
         return [f"{name} has no driver." for name in self.nets if name not in driven]
 
     def truth_table(self, outputs, *, max_input_bits=12, inputs=None):
-        if any(gate.kind in ("DFF","TFF","JKFF","SRFF","SRLATCH","LATCH","COUNTER") for gate in self.gates):
+        if any(gate.kind in STORAGE_GATES for gate in self.gates):
             raise ValueError("Use a timed testbench for sequential circuits.")
         inputs = tuple(self.inputs if inputs is None else inputs)
         if len(set(inputs)) != len(inputs) or any(name not in self.inputs for name in inputs):

@@ -501,12 +501,62 @@ class GuiTests(unittest.TestCase):
         choose("> print(values)", "Run Python")
         self.assertEqual(console.transcript.toPlainText().splitlines()[-1], "[2.0, 3.0]")
 
-    def test_canvas_ctrl_c_opens_commands_and_text_ctrl_c_copies(self):
+    def test_schematic_clipboard_shortcuts(self):
+        editor = self.window
+        editor.replace(example())
+        editor.activateWindow()
+        editor.canvas.setFocus()
+        self.application.processEvents()
+        original = editor.project.dump()
+        editor.set_selection({1, 2}, {1}, set())
+        def key(letter):
+            QTest.keyClick(editor.canvas, letter, Qt.KeyboardModifier.ControlModifier)
+            self.application.processEvents()
+        key(Qt.Key.Key_C)
+        self.assertEqual(editor.project.dump(), original)
+        key(Qt.Key.Key_V)
+        self.assertEqual(len(editor.project.parts), 7)
+        self.assertEqual(len(editor.project.wires), 4)
+        self.assertEqual(editor.selected_parts, {5, 6})
+        self.assertEqual(editor.project.parts[5].pins()[1], editor.project.wires[-1][0])
+        key(Qt.Key.Key_D)
+        self.assertEqual(len({p.ref for p in editor.project.parts}), 9)
+        key(Qt.Key.Key_X)
+        self.assertEqual(len(editor.project.parts), 7)
+        key(Qt.Key.Key_Z)
+        self.assertEqual(len(editor.project.parts), 9)
+        editor.set_selection(set(), {0}, set())
+        key(Qt.Key.Key_D)
+        self.assertEqual(len(editor.project.wires), 6)
+        key(Qt.Key.Key_V)
+        self.assertEqual(len(editor.project.parts), 11)
+
+    def test_state_viewer_prefers_captured_registers(self):
+        from circuitbench.model import Project
+        from circuitbench_gui.digital_tables import selected_signals
+        from circuitbench_gui.state_viewer import StateViewer
+        from tests.test_digital_schematic import block, connect
+        p = Project()
+        gate = block(p, "DFF", 0, 0)
+        connect(p, gate.pins()[-1], "stored")
+        self.window.digital_revision = p.dump()
+        traces = {"d": [(0, "0"), (2, "1")], "clock": [(0, "0"), (1, "1"), (2, "0")],
+                  "stored": [(0, "x"), (1, "0"), (3, "1")]}
+        self.assertEqual(selected_signals(self.window, traces), ("stored",))
+        viewer = StateViewer(self.window, traces)
+        self.assertEqual(viewer.names, ["stored"])
+        self.assertEqual(len(viewer.data[0]), 2)
+        viewer.use_signals(tuple(traces))
+        self.assertEqual(len(viewer.data[0]), 3)
+        self.assertEqual(selected_signals(self.window, traces), tuple(traces))
+        viewer.deleteLater()
+
+    def test_canvas_ctrl_shift_c_opens_commands_and_text_ctrl_c_copies(self):
         editor = self.window
         editor.activateWindow()
         editor.canvas.setFocus()
         self.application.processEvents()
-        QTest.keyClick(editor.canvas, Qt.Key.Key_C, Qt.KeyboardModifier.ControlModifier)
+        QTest.keyClick(editor.canvas, Qt.Key.Key_C, Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.ShiftModifier)
         console = editor.workbench_tools.command_bar
         self.application.processEvents()
         self.assertIsNotNone(console)

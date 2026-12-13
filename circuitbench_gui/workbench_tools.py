@@ -168,10 +168,7 @@ class WorkbenchTools:
         self.command_bar = None
         editor.tabs.insertTab(0, self.command_tab, "Command")
         editor.tabs.currentChanged.connect(self.init_commands)
-        editor.action(view, "Open Commands", "Ctrl+`", self.open_commands)
-        canvas_commands = QShortcut(QKeySequence("Ctrl+C"), editor.canvas)
-        canvas_commands.setContext(Qt.ShortcutContext.WidgetShortcut)
-        canvas_commands.activated.connect(self.open_commands)
+        editor.action(view, "Open Commands", "commands", self.open_commands)
         editor.action(view, "Command palette…", "Ctrl+K", self.open_palette)
         layouts = view.addMenu("Workspace layout")
         for label in ("Draw", "Debug", "Waveform Review"):

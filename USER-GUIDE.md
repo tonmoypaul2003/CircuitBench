@@ -39,7 +39,9 @@ The Inspector always displays each symbol in its standard orientation. Press **E
 
 ### Simulation commands and Python
 
-While working on the schematic, press **Ctrl+C** to open **Simulation output → Command**. Inside text fields, **Ctrl+C** still copies the selected text. **View → Open Commands** and **Ctrl+backtick** also open the console. Select the adjacent **Diagnostics** tab for the engine log.
+On the canvas, use **Ctrl+C** to copy, **Ctrl+X** to cut, **Ctrl+V** to paste and **Ctrl+D** to duplicate without replacing the schematic clipboard. Select multiple parts and wires together to retain their relative positions. Right-click a net and choose **Select net wiring** for its wire segments and junctions. Pasted labels keep their names and therefore connect to the same named nets. The schematic clipboard is shared across open sheets within CircuitBench. Text editors retain their normal clipboard shortcuts.
+
+While working on the schematic, press **Ctrl+Shift+C** to open **Simulation output → Command**. Inside text fields, **Ctrl+C** still copies the selected text. **View → Open Commands** and **Ctrl+backtick** also open the console. Select the adjacent **Diagnostics** tab for the engine log.
 
 Commands runs native Python with the active project and CB-Engine API already available as `cb`. Enter accepts assignments, imports, API calls, and indented blocks. Submit an empty line to finish an indented block. **Up** and **Down** recall commands, and **Esc** clears a pending block.
 
@@ -383,3 +385,9 @@ Open **Import → Handwritten circuit** or press **Ctrl+Shift+H**. Draw on the c
 Choose **OK** to replace the main editor's schematic with the reviewed result. CircuitBench offers to save existing unsaved work before replacing it. Use **Save** and **Run** from the main editor as usual.
 
 For automatic symbol detection, place your exported ONNX file at `models/best.onnx` beside the application. For local TrOCR handwriting recognition, place its files in `models/handwriting`. These weights are supplied separately. You can also open a Studio drawing with its companion annotation JSON or label the drawing manually with the Box tool.
+
+### Reading a digital state diagram
+
+The observed state viewer starts with captured outputs of native flip-flops, latches and counters. Changes to data inputs or the clock alone no longer create states. Unknown intervals break the transition chain. The graph counts distinct directed edges, while the transition table records occurrences. This is an observation of the run, not a proof that every reachable state was visited.
+
+Use **Signals → All signals** for the complete signal combinations, or **Storage outputs** to restore the automatic projection. If no native storage output is available (for example an opaque HDL module), choose the relevant register signals manually. The simulation report uses the selection for that run.

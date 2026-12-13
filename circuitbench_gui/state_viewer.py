@@ -11,6 +11,8 @@ from PyQt6.QtWidgets import (
 )
 
 from circuitbench.state_diagram import observed_transitions
+from circuitbench.digital_tables import storage_signals
+from .digital_tables import captured_project
 
 from .desktop_theme import desktop_colors
 from .digital_tables import STATE_TABLE, TRUTH_TABLE, digital_table
@@ -65,7 +67,8 @@ class StateViewer(QDialog):
         self.resize(min(1180, area.width()-36), min(720, area.height()-48))
         self.editor = editor
         self.traces = traces
-        self.names = list(traces)
+        self.storage = storage_signals(captured_project(editor), traces)
+        self.names = list(self.storage or traces)
         self.data = None
         self.colors = desktop_colors(getattr(editor, "dark_theme", False))
         self.setObjectName("stateViewer")
@@ -85,7 +88,8 @@ QScrollArea#stateViewport {{ background: {colors["panel"]}; border: 1px solid {c
         header = QHBoxLayout()
         headings = QVBoxLayout()
         headings.setSpacing(4)
-        headings.addWidget(QLabel("Observed state machine", objectName="stateHeading"))
+        self.heading = QLabel(objectName="stateHeading")
+        headings.addWidget(self.heading)
         self.summary = QLabel(objectName="inspectorHint")
         headings.addWidget(self.summary)
         header.addLayout(headings, 1)
@@ -160,6 +164,11 @@ QScrollArea#stateViewport {{ background: {colors["panel"]}; border: 1px solid {c
         panel.setContentsMargins(12, 12, 12, 12)
         panel.setSpacing(8)
         panel.addWidget(QLabel("State signals", objectName="stateSection"))
+        for label, signals in (("Storage outputs", self.storage), ("All signals", tuple(traces))):
+            button = QPushButton(label)
+            button.setEnabled(bool(signals))
+            button.clicked.connect(lambda _, values=signals: self.use_signals(values))
+            panel.addWidget(button)
         self.filter = QLineEdit(placeholderText="Search available signals…")
         self.filter.setAccessibleName("Search available signals")
         self.filter.textChanged.connect(self.refresh_available)
@@ -208,6 +217,12 @@ QScrollArea#stateViewport {{ background: {colors["panel"]}; border: 1px solid {c
         self.drop.setEnabled(False)
         self.refresh_available()
 
+    def use_signals(self, names):
+        self.names = list(names)
+        self.error.hide()
+        self.refresh_lists()
+        self.redraw()
+
     def change_signals(self, add):
         picked = {item.text() for item in (self.available if add else self.included).selectedItems()}
         if not picked:
@@ -218,10 +233,7 @@ QScrollArea#stateViewport {{ background: {colors["panel"]}; border: 1px solid {c
             self.error.setText("Keep at least one state signal in the graph.")
             self.error.show()
             return
-        self.error.hide()
-        self.names = names
-        self.refresh_lists()
-        self.redraw()
+        self.use_signals(names)
 
     def show_table(self, index):
         if index not in self.table_tabs:
@@ -252,6 +264,8 @@ QScrollArea#stateViewport {{ background: {colors["panel"]}; border: 1px solid {c
 
     def redraw(self):
         self.editor.state_table_selection = (self.traces, tuple(self.names))
+        self.stored = bool(self.storage) and set(self.names) == set(self.storage)
+        self.heading.setText("Observed state machine" if self.stored else "Observed signal combinations")
         self.show_table(self.tabs.currentIndex())
         try:
             data = observed_transitions(self.traces, self.names, limit=64)
@@ -274,9 +288,9 @@ QScrollArea#stateViewport {{ background: {colors["panel"]}; border: 1px solid {c
         for button in self.zoom_buttons:
             button.setEnabled(True)
         states, edges, _ = self.data
-        counts = ((len(states), "state"), (len(edges), "transition"), (len(self.names), "signal"))
+        counts = ((len(states), "stored state" if self.stored else "signal combination"), (len(edges), "transition"), (len(self.names), "signal"))
         self.summary.setText("  ·  ".join(f"{count} {label}{'s' if count != 1 else ''}" for count, label in counts))
-        self.viewport.load(render_state_graph(self.names, *self.data, self.colors, heading=False))
+        self.viewport.load(render_state_graph(self.names, *self.data, self.colors, heading=False, stored=self.stored))
 
     def export(self):
         if self.data is None:
@@ -284,7 +298,7 @@ QScrollArea#stateViewport {{ background: {colors["panel"]}; border: 1px solid {c
         path, _ = QFileDialog.getSaveFileName(self, "Export state graph", "state-diagram.svg", "SVG (*.svg)")
         if path:
             try:
-                svg = render_state_graph(self.names, *self.data, desktop_colors(False))
+                svg = render_state_graph(self.names, *self.data, desktop_colors(False), stored=self.stored)
                 Path(path).write_text(svg, encoding="utf8", newline="\n")
             except OSError as error:
                 QMessageBox.warning(self, "Export state graph", str(error))

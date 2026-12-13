@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Added schematic copy, cut, paste, duplicate and net wiring selection. Moved Commands to Ctrl+Shift+C.
+- Defaulted digital state graphs and report tables to captured native storage outputs, with all signals available separately.
+
 - Added the [CircuitBench research monograph](docs/research/README.md), numerical experiments and offline Python source reference.
 
 - Added digital truth and state transition tables to the state viewer and PDF reports.
