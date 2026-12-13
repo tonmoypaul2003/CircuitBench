@@ -1804,3 +1804,14 @@ entries for substantive historical mistakes.
   Icarus-dependent skips. Both local copies match this SHA-256:
   4b974c4479a7a7f2013162cf8ee7697bb64de466417b6632e8d95f9b256bdbb6
   Source pushed. Executable delivery: local.
+
+2026-12-13 (Asia/Dhaka) | Desktop and CB-Engine | Research documentation
+  Added a 120-page LaTeX study of f84c050, a searchable Python source
+  reference and replication data under docs/research. Documentation only.
+  No executable, file-format or migration change.
+  Verified 120 text-bearing pages, 84 module studies and 170 test records.
+  Windows offscreen suite passed 170/170 with isolated Qt settings and
+  staged runtimes. Existing preferences produced two visibility failures.
+  Baseline d36f965 matched 2,967 vector entries and two five-trial studies.
+  RC reference and contact equivalence checks passed. Index check passed.
+  Delivery at verification: local documentation prepared for Git push.

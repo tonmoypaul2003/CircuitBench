@@ -1,0 +1,4 @@
+*.pdf binary
+*.csv text eol=lf
+*.tex text eol=lf
+*.html text eol=lf

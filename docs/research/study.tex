@@ -1,0 +1,463 @@
+\section*{Abstract}\markboth{Abstract}{}
+What makes a simulated circuit reproducible when its drawing, inputs and analysis settings can change independently? This study follows a schematic from an editable document through electrical compilation, solver execution and measurement. It examines how CircuitBench preserves electrical identity through edits, how its desktop and Python interfaces share CB-Engine, and what a state diagram inferred from an event trace can establish.
+
+We compare two wire-contact algorithms, evaluate analog simulations against analytical references, repeat a historical regression matrix and vary the signals selected for digital observation. On a 1 k$\Omega$, 1 $\mu$F low-pass network, the largest absolute complex error over 201 AC samples was $3.51\times10^{-16}$ for a unit input. The largest departure from an ideal delayed step was $2.86\,\mu$V over 529 samples. For 512 horizontal wires the indexed contact search took a median 1.14 ms against 174.49 ms for a full scan. Both returned identical contacts. Two known data values became four data--clock combinations when the observation included a clock. Neither count alone identifies a minimal sequential machine.
+
+The automated suite passed 170 tests using disposable application preferences and staged executables. Two visibility assertions failed with the existing desktop preferences. This difference illustrates why a replication record must include persistent interface state alongside code and solver versions.
+
+The article includes reconstruction methods, a source atlas and a register of executed tests. The companion files supply the experimental observations and a searchable implementation reference. No participant study or independent hardware validation was performed.
+
+\lead{Keywords}
+Electronic design automation, schematic capture, discrete events, waveform analysis, software architecture, reproducibility.
+
+\lead{Research record}
+CircuitBench desktop project study. The pinned source is revision \texttt{f84c050} and the engine distribution identifies itself as \texttt{0.8.1b0}. No institutional affiliation, peer review or external certification is claimed. The cover illustrates an ideal RC step response.
+\clearpage
+{\small\setlength{\parskip}{0pt}\tableofcontents}
+\clearpage\section{Research design}
+\subsection{The problem of electrical identity}
+Consider a resistor between a supply and a named output. A user moves it to create room for a label. A second user changes its value by script. A third reopens the original result after both edits. If the application equates graphical position, component reference and result identity, these users can get three incompatible answers to the question of what was simulated.
+
+CircuitBench addresses different parts of this problem at different boundaries. The editable project keeps geometry alongside electrical data. Connectivity assigns points to nets. An electrical snapshot binds ordered terminals to those nets. The run stores a revision and an analysis context. The plot chooses a representation of the result. A reconstruction must preserve this sequence of decisions.
+
+\lead{Questions and evidence}
+\begin{enumerate}
+\item Can we recover electrical equivalence from a drawing efficiently? We compare two contact algorithms on identical integer-grid inputs and check equality before timing.
+\item Does the analog path preserve a known solution? We use algebraic and dynamic reference circuits and independently compare against an earlier implementation.
+\item What does the state viewer measure? We project one event stream onto different signal sets and examine the information lost.
+\item Can an editor workflow be reproduced? We record runtime discovery, saved preferences, test outcomes and the distinction between an automated interaction and human performance.
+\end{enumerate}
+\lead{Scope of inference}
+The subject includes the Python engine, desktop packages, handwriting extension and integration tests. The web edition, separate Studio project and untracked Android tree are outside the sample. The source companion indexes every tracked Python file in the pinned tree, including scripts, compatibility modules and tests. It excludes external solver implementations, dynamically generated methods and anonymous lambdas.
+
+\topic{Related methods and solver responsibility}
+Modified nodal analysis introduces branch unknowns where nodal voltages alone are inconvenient, especially for ideal voltage sources \cite{mna}. A linear network can be written as
+\begin{equation}
+\begin{bmatrix}G&B\\C&D\end{bmatrix}
+\begin{bmatrix}v\\i\end{bmatrix}=
+\begin{bmatrix}j\\e\end{bmatrix}.
+\end{equation}
+Here $v$ collects nonreference node voltages and $i$ the auxiliary branch currents. A resistor of conductance $g$ between distinct nonreference nodes contributes $+g$ to both diagonals and $-g$ to their mutual entries. An independent voltage source adds a constraint on the voltage difference. This formulation supplies a way to check simple examples independently.
+
+CircuitBench emits device statements and analysis cards. The configured ngspice process solves the analog problem \cite{ng}. Reproductions that agree on the deck but use different models, temperatures or numerical tolerances can diverge. Conversely, comparing two front ends on the same solver isolates changes in preparation and interpretation while leaving common solver defects undetected.
+
+\lead{Two digital execution models}
+The native simulator propagates discrete values through a compiled gate network. Verilog can instead describe behavior in concurrent processes. Icarus elaborates a selected root and runs compiled logic using vvp \cite{icarus}. The live integration generates a controller around the connected design. Its timing contract determines when a value is read. Comparing a pre-edge value from one implementation with a post-edge value from another would confound scheduling with logic.
+
+\lead{What is being reconstructed}
+The target is an interoperable application based on the pinned code \cite{cb}. Exact reproduction of an external solver requires its own source, build and device data. Suggested checks on atlas pages are experimental designs. The register separately identifies tests actually executed.
+
+\clearpage\section{Methods and reconstruction}
+\subsection{A circuit through three representations}
+\begin{center}
+\begin{tikzpicture}[every node/.style={font=\sffamily\small,align=center},b/.style={draw=teal,fill=pale,rounded corners=3pt,minimum width=4.1cm,minimum height=1.28cm},a/.style={->,thick,teal}]
+\node[b](ui)at(0,0){Desktop editor\\selection and geometry};
+\node[b](p)at(5.2,0){Project\\parts, wires, profiles};
+\node[b](py)at(10.4,0){Python session\\explicit project or active};
+\node[b](s)at(5.2,-2.2){Electrical snapshot\\devices and ordered nets};
+\node[b](l)at(0,-4.4){SPICE deck\\ngspice};
+\node[b](m)at(5.2,-4.4){Native digital design\\event queue};
+\node[b](r)at(10.4,-4.4){Generated HDL\\Icarus and vvp};
+\node[b](res)at(5.2,-6.6){Result consumers\\plots, tables, reports};
+\draw[a](ui)--(p);\draw[a](py)--(p);\draw[a](p)--(s);
+\draw[a](s)-|(l);\draw[a](s)--(m);\draw[a](s)-|(r);
+\draw[a](l)|-(res);\draw[a](m)--(res);\draw[a](r)|-(res);
+\end{tikzpicture}
+\end{center}
+\fig{Data flow for main-canvas runs. The lower paths are alternatives. The standalone HDL path can start directly from source files.}
+A project is mutable because editing requires incomplete intermediate states. A compiled representation answers which terminal connects where, with which device parameters. A result has another identity entirely. It must remain interpretable after the user changes the project.
+
+\lead{Implementation order}
+Build the serializable project and pin transform first. Implement connectivity and test it on tiny drawings. Add the electrical snapshot, then a deck printer and raw-file parser. Test a divider before attaching widgets. For digital circuits begin with a two-input gate and a timestamped history. Add memory after defining simultaneous updates. Finally connect the editor and verify the document associated with each completion event.
+
+\topic{Persistence and reversible edits}
+The serializer writes a JSON object marked version 2. The loader accepts versions 1 and 2 and rejects unsupported versions. Compatibility therefore depends on the payload as well as the file extension. Reproducing an older drawing requires checking terminal locations, wires, annotations, models and analysis settings after loading.
+
+\lead{Round-trip experiment}
+\begin{lstlisting}
+from circuitbench.model import Project, example
+import circuitbench as cb
+p = example()
+copy = Project.load(p.dump())
+assert cb.netlist.generate(copy) == cb.netlist.generate(p)
+assert cb.net.get("OUT", copy) == cb.net.get("out", p)
+print(cb.circuit.describe(copy))
+\end{lstlisting}
+Deck equality is a strict regression for one deterministic fixture. A more general comparison matches devices by reference, then compares partitions of terminal identifiers. Generated names may differ if contact ordering changes. Named external terminals and ground require explicit checks even if the partition is unchanged.
+
+\lead{Moving a wired selection}
+The move command serializes the original document. Each attempt reloads this baseline, translates the selection and tries a routing preference. It tries terminal rerouting with horizontal then vertical preference, followed by the two preferences without terminal rerouting. A rejected trial cannot leak its partly moved wires into the next one. The public move API returns a draft. Its caller decides whether to adopt it.
+
+For undo, preserve the original before a valid mutation and restore related metadata, including references used by current and power markers. For an inspector, invalid input should leave a recoverable edit. For an asynchronous run, the saved revision must outlive subsequent undo. These are separate uses of snapshots with different lifetimes.
+
+\topic{Geometric incidence and net resolution}
+Let $P$ contain all pins, wire ends and explicit junctions. For wire endpoints $a,b$ and candidate $p$, incidence requires
+\begin{equation}
+(p_x-a_x)(b_y-a_y)=(p_y-a_y)(b_x-a_x)
+\end{equation}
+and inclusion in both closed coordinate intervals. The bounding check excludes points on an extension of the segment. Integer coordinates avoid a tolerance ambiguity at the grid scale.
+
+\begin{center}
+\begin{tikzpicture}[thick,teal]
+\foreach \x in {0,5,10}{\draw (\x-1.7,0)--(\x+1.7,0);}
+\draw(0,-1)--(0,1);\draw(5,-1)--(5,1);\fill(5,0)circle(.105);
+\draw(10,0)--(10,1);\fill(10,0)circle(.08);
+\foreach \x/\t in {0/Crossing,5/Explicit junction,10/Endpoint tap}{\node[ink,font=\small\sffamily] at (\x,-1.4){\t};}
+\end{tikzpicture}
+\end{center}
+\fig{An unmarked interior intersection supplies no candidate point on its own. An explicit junction or a segment endpoint does. Another pin at a crossing would also change the contact set.}
+The resolver maintains a parent map. Initialize each terminal as its own representative. Join each wire origin with its contacts. Join equivalent port groups, then connect repeated normalized labels through an anchor. Assign a representative name to each class and reserve explicit names before allocating generated ones.
+
+\lead{Complexity of contact discovery}
+For $P$ distinct points and $W$ orthogonal wires, sorting the points costs $O(P\log P)$. Row and column searches require $O(W\log P+K)$ for $K$ returned contacts. This estimate excludes union operations, model validation and painting. The exhaustive baseline examines $PW$ point--wire pairs. Dense collinear contacts can still make $K$ large. The bound does not apply to a general nonorthogonal fallback.
+
+\topic{Hierarchy, naming and component models}
+The port record carries a stable identifier alongside its label, internal net, domain, side, direction, width and description. Consider two copies of a divider. Their midpoint may have the same local name, yet the parent can drive them independently. An instance maps formal pins to external nets. Scope internal symbols during emission and preserve formal terminal order.
+
+\lead{An interface test}
+\begin{lstlisting}[language={}]
+.subckt div hi lo mid
+R1 hi mid 1k
+R2 mid lo 1k
+.ends div
+V1 a 0 10
+V2 b 0 4
+X1 a 0 left div
+X2 b 0 right div
+\end{lstlisting}
+This illustrative fragment predicts 5 V on left and 2 V on right with unloaded outputs. A mistaken global midpoint gives a different result. Changing only the symbol's displayed pin order should leave the logical bindings unchanged.
+
+\lead{Compilation boundary}
+Snapshot capture resolves contacts, keeps the effect of labels and ground, and excludes their drawing devices from the emitted device list. It recursively examines referenced definitions. The capture guard rejects depth greater than eight. An ordinary dictionary inside a frozen record can still be mutable, so independent copying of nested device data matters.
+
+\lead{Naming and external data}
+For unnamed digital nets the naming procedure prefers clock candidates over descriptive pin names and generic input or output names. Repeated candidates receive numerical suffixes. Explicit names remain reserved. For device imports preserve the model name, parameters, library path and included dependencies. Archive a library digest with any experiment using a manufacturer model.
+
+\topic{Run planning and the analog backend}
+A session copies the project. A profile object, stored profile name or mode alias can select an analysis. Start and end overrides map onto frequency fields for AC, transient bounds for time analysis and sweep fields for DC. A user who changes a stored profile during a run should expect that change to affect a later run.
+
+\begin{center}\small
+\begin{tabular}{@{}lll@{}}\toprule
+Question & Configuration & Observable\\\midrule
+Bias at fixed excitation & Operating point & Node and branch values\\
+Transfer over an input range & DC sweep & Response versus source\\
+Linear response about bias & AC sweep & Complex phasors\\
+Time evolution & Transient & Samples on a time grid\\
+Noise versus frequency & Noise & Spectral quantities\\
+Small-signal variation & Sensitivity & Derivatives\\
+Harmonics of a periodic signal & Fourier & Harmonic components\\\bottomrule
+\end{tabular}\end{center}
+\tab{Examples of analysis semantics. Availability depends on the model and backend.}
+For the example source \texttt{DC 10 AC 1}, the bias calculation uses 10 V and AC uses a unit phasor. A sinusoidal transient declaration has its own amplitude. A flat small-signal trace can follow a successful transient experiment if the AC excitation is absent. Inspect the emitted source statement before investigating the filter.
+
+\lead{Failure boundaries}
+Resolve the executable, prepare the deck and create the run directory. Collect process output, status and raw data. Parse vector names and complex samples before delivering a result. Keep a cancellation distinct from a timeout and preserve standard error even on success. In persistent studies, each job needs its assignment and revision. For two sweep axes the assignment generator rejects repeated targets and Cartesian products larger than 64. Budget the number of solver invocations before launching a sweep.
+
+\input{bridges}
+\topic{Native digital events and sequential state}
+A digital net holds a fixed-width string of symbols. At each bit position discard high-impedance drivers and collect the remaining distinct values $A$. The resolver implements
+\begin{equation}
+r(A)=\begin{cases}z&|A|=0,\\a&A=\{a\},\\x&|A|>1.\end{cases}
+\end{equation}
+An unknown driver alone remains unknown. Equal active drivers agree. This rule does not rank drivers by electrical strength. Reading a high-impedance net as logic zero would change both bus behavior and sequential control.
+
+\lead{Scheduler reconstruction}
+\begin{lstlisting}[language={}]
+Take the next event time t.
+Repeat while t has pending drives or a gate is dirty
+    Drain the drives scheduled at t into per-driver values.
+    Resolve changed nets in sorted name order.
+    Record value changes and mark listening gates.
+    Evaluate dirty gates in index order.
+    Schedule output events using the gate delays.
+    Enforce the event bound against unstable feedback.
+Advance only when the current time has settled.
+\end{lstlisting}
+The work for one time slice depends on driver updates, listener fan-out and same-time rounds. Heap insertion and removal depend logarithmically on the pending event count. Feedback can trigger many rounds even if physical time never advances.
+
+\lead{A minimal observable device}
+For a positive-edge D flip-flop with inactive reset, define $Q^+=D$ at the sampling edge and $Q^+=Q$ between edges. An input sequence alone cannot specify the output. One also needs clock phase, reset behavior, initial conditions and a convention for coincident changes. Change the input away from the active edge before testing simultaneous events.
+
+\topic{Compiled logic and continuous observation}
+A Verilog component requires source text, a module identity, port directions, widths and a mapping to schematic nets. The interface reader handles a subset of declaration syntax and integer expressions. A general compiler can accept constructs a pin extractor cannot represent. Treat successful interface extraction and successful elaboration as separate milestones.
+
+\begin{lstlisting}[language={}]
+module counter(input clk, reset, en, output reg [3:0] count);
+  always @(posedge clk or posedge reset)
+    if (reset) count <= 0;
+    else if (en) count <= count + 1;
+endmodule
+\end{lstlisting}
+The counter fixture in \texttt{tests/test\_hdl\_live.py} detects loss of sequential state across commands. When a simulator complains that a root called \texttt{test} cannot be found, compare the configured top with the module declaration. A filename alone does not establish an elaboration root \cite{icarus}.
+
+\lead{Why endpoint polling misses a pulse}
+\begin{center}\begin{tikzpicture}[x=1.65cm,y=1cm]
+\draw[ink!40,->](0,0)--(8.4,0)node[right]{ps};
+\foreach \x in {0,2.375,4.625,8}{\draw[ink!30,dashed](\x,0)--(\x,2.5);\node[below,font=\small]at(\x,0){\x};}
+\draw[teal,very thick](0,.65)--(2.375,.65)--(2.375,2)--(4.625,2)--(4.625,.65)--(8,.65);
+\foreach \x in {0,8}\fill[rust](\x,.65)circle(.065);
+\end{tikzpicture}\end{center}
+\fig{Timing constructed from the delay fixture. A command at 0 and a read at 8 ps can both see low while the signal is high for 2.25 ps.}
+The Icarus controller accepts integer-picosecond commands, samples one femtosecond after applying changes and reports live VCD transitions with femtosecond resolution. Retain returned timestamps rather than substituting GUI refresh times. A persistent process and its temporary workspace require cleanup even if the HDL exits unexpectedly.
+
+\topic{Waveforms, measurements and spectral analysis}
+A raw plot consists of vector names and numerical rows. A complex AC output $z$ supports several representations. Magnitude $|z|$, phase $\arg z$ and real part $\Re z$ answer different questions. For voltage gain compute $20\log_{10}|V_o/V_i|$ only where $V_i$ is nonzero. Using the output alone implicitly assumes a unit input.
+
+\lead{The sample distribution matters}
+For equally weighted observations $y_i$ the sample RMS is $\sqrt{\sum |y_i|^2/N}$. For a real signal interpolated linearly from $u$ to $v$ over duration $h$, the integral of the squared interpolant is
+\begin{equation}
+\int_0^h \left(u+\frac{t}{h}(v-u)\right)^2dt
+=\frac h3(u^2+uv+v^2).
+\end{equation}
+Summing this expression and dividing by total duration before taking a square root yields a time-weighted RMS. A ramp sampled only at 0 and 1 has sample RMS $1/\sqrt{2}$ and continuous RMS $1/\sqrt{3}$. A denser adaptive grid can change the first estimate while leaving the second unchanged. The code includes sample RMS and segment integration. Verify which quantity a selected measurement requests.
+
+\lead{The displayed spectrum}
+The Hann spectrum routine sorts the selected time samples and requires at least eight and a nonzero span $T$. It chooses $N=2^{\min(15,\lfloor\log_2 n\rfloor)}$, interpolates at $t_0+iT/N$, removes the mean and applies $w_i=(1-\cos(2\pi i/N))/2$. A recursive even--odd FFT computes bins. The displayed half uses $4|X_k|/N$ and the dominant search omits DC. Bin separation is $1/T$. Interpolation cannot reconstruct an oscillation absent from the acquired samples.
+
+\clearpage\section{Experimental results}
+\subsection{A divider as the first reference}
+The built-in fixture uses two 1 k$\Omega$ resistors, a 10 V DC source and a labeled midpoint. The measured result was $5+0j$ V. A current check follows immediately from the series resistance, $10/2000=5$ mA. The current is an analytical prediction here.
+
+\begin{center}
+\begin{tikzpicture}[thick,ink]
+\draw(0,0)--(0,1) (0,2)--(0,3)--(2,3) (3.8,3)--(6,3)--(6,2.35) (6,.65)--(6,0)--(0,0);
+\draw(0,1.5)circle(.5);\node at(0,1.72){$+$};\node at(0,1.28){$-$};
+\draw[fill=pale](2,2.74)rectangle(3.8,3.26);\draw[fill=pale](5.74,.65)rectangle(6.26,2.35);
+\node at(2.9,3.72){$R_1$};\node at(6.85,1.5){$R_2$};\node at(-1.15,1.5){10 V};
+\draw[teal](6,3)--(8,3)node[right]{out};\fill[teal](6,3)circle(.08);
+\draw(3,0)--(3,-.35)++(-.45,0)--++(.9,0) (2.72,-.52)--(3.28,-.52) (2.87,-.69)--(3.13,-.69);
+\end{tikzpicture}\end{center}
+\fig{Electrical redraw of the example. Replacing the vertical resistor with a capacitor gives the two dynamic experiments.}
+\begin{lstlisting}
+from circuitbench.model import example, Part
+import circuitbench as cb
+p = example()
+print(cb.netlist.generate(p))
+print(cb.simulate(p).voltage("out"))
+p.parts[2] = Part("C2", "C", 5, 0, "1u", 1)
+run = cb.simulate(p, analysis="AC")
+\end{lstlisting}
+The replacement depends on this fixture's part order and orientation. In arbitrary projects select by reference and verify terminal positions. In both experiments the source resistance is $R=1000\,\Omega$ and the capacitance is $C=10^{-6}$ F, giving a time constant $\tau=RC=1$ ms.
+
+\topic{Frequency response and complex residuals}
+Kirchhoff's current law at the unloaded output gives $(V_i-V_o)/R=j2\pi f C V_o$. Solving for the voltage ratio yields
+\begin{equation}
+H(f)=\frac{1}{1+j2\pi f\tau},\qquad f_c=\frac{1}{2\pi\tau}=159.154943\ {\rm Hz}.
+\end{equation}
+\begin{center}\begin{tikzpicture}
+\begin{semilogxaxis}[xlabel={Frequency (Hz)},ylabel={Voltage magnitude (V)},xmin=10,xmax=100000,ymin=0,ymax=1.05,legend style={draw=none,font=\small}]
+\addplot[thick,teal] table[x=axis,y=reference,col sep=comma]{AC.csv};
+\addplot[only marks,mark=*,rust,mark size=1.5pt] table[x=axis,y=amplitude,col sep=comma,each nth point=8]{AC.csv};
+\legend{Analytical,ngspice subsample}
+\end{semilogxaxis}\end{tikzpicture}\end{center}
+\fig{Low-pass response for a unit AC drive. The reference uses the actual reported frequencies. Symbols show every eighth solver sample.}
+At 100 Hz the observed voltage was approximately $0.716957-j0.450477$ V. Its magnitude was 0.846733 V. Across all 201 frequencies from 10 Hz to 100 kHz, $\max|V_o-H|$ was $3.51\times10^{-16}$ V for the unit drive. This compares both quadratures. A magnitude-only test could miss an inverted phase sign.
+
+\lead{Interpretation}
+The agreement describes a simple linear network in floating-point arithmetic. Component tolerance, loading and parasitic capacitance would affect a physical measurement. This residual measures consistency of the implemented numerical path with an ideal model.
+
+\topic{Estimating a cutoff from sparse data}
+An AC trace can agree with every analytical sample and still yield an approximate bandwidth. To isolate the estimator, retain every $j$th sample in the measured sweep and locate adjacent magnitudes $a,b$ bracketing $h=1/\sqrt 2$. For corresponding frequencies $x,y$ use
+\begin{equation}
+\widehat f=x(y/x)^{(a-h)/(a-b)}.
+\end{equation}
+This experiment interpolates linear magnitude against logarithmic frequency. It is an independent estimator implemented in the experiment script.
+
+\begin{center}\begin{tabular}{rrrr}\toprule
+Stride & Samples & Estimate (Hz) & Signed error (\%)\\\midrule
+20 &11 &159.13106 &$-0.01501$\\
+10 &21 &159.11369 &$-0.02592$\\
+5 &41 &159.12605 &$-0.01816$\\
+2 &101 &159.14160 &$-0.00838$\\
+1 &201 &159.14825 &$-0.00421$\\\bottomrule
+\end{tabular}\end{center}
+\tab{Cutoff estimates from the same underlying sweep. Every grid includes both endpoints.}
+The 21-point estimate is worse than the 11-point estimate. The crossing happens to lie in a region where interpolation errors partially cancel on the coarser grid. Refining an interval changes its curvature and the relative position of the target within it. The smallest error in this sample belongs to the full grid.
+
+\lead{Practical consequence}
+Archive the trace and the measurement definition together. For a high-Q bandpass filter, first locate the peak and then sample both threshold neighborhoods more densely. A sweep with a missed peak can also move the threshold itself. Report when the measured interval contains only one of the two required crossings.
+
+\topic{A delayed step and finite solver steps}
+Use a pulse rising from 0 to 1 V at $t_d=100\,\mu$s with a 1 ns rise, 1 ns fall, 10 ms width and 20 ms period. The observed window ends at 5 ms, before the falling edge. Compare the simulation with an ideal discontinuous step,
+\begin{equation}
+v_o(t)=1-\exp[-\max(0,t-t_d)/\tau].
+\end{equation}
+\begin{center}\begin{tikzpicture}
+\begin{axis}[height=54mm,xmin=0,xmax=5,ylabel={Output (V)},xticklabels={}]
+\addplot[teal,thick]table[x expr=\thisrow{axis}*1000,y=reference,col sep=comma]{TRAN.csv};
+\addplot[only marks,mark=*,mark size=1.35pt,rust]table[x expr=\thisrow{axis}*1000,y=real,col sep=comma,each nth point=18]{TRAN.csv};
+\end{axis}\end{tikzpicture}\par
+\begin{tikzpicture}\begin{axis}[height=50mm,xmin=0,xmax=5,xlabel={Time (ms)},ylabel={Absolute error ($\mu$V)}]
+\addplot[rust,thick]table[x expr=\thisrow{axis}*1000,y expr=\thisrow{error}*1000000,col sep=comma]{TRAN.csv};
+\end{axis}\end{tikzpicture}\end{center}
+\fig{Top, analytical voltage and solver subsample. Bottom, absolute departure for all 529 samples on their original time grid.}
+Maximum departure was 2.8614 $\mu$V near 1.1721 ms. At 5 ms the solver returned 0.9925537165 V against 0.9925534169 V. Finite input rise and numerical integration both enter this comparison. The experiment cannot assign the entire residual to one cause.
+
+\topic{Cost of finding wire contacts}
+For each row $y=0,\ldots,n-1$, draw one wire from $(0,y)$ to $(3,y)$ and place contacts at all four integer positions. The reference scans all $4n$ candidates per wire using the exact incidence predicate. The indexed version builds its tables on every call. We verified equality of ordered outputs before measuring nine calls to each implementation per size, alternating which went first. The timer was Python's monotonic performance counter in nanoseconds.
+
+\begin{center}\begin{tikzpicture}
+\begin{loglogaxis}[xlabel={Number of horizontal wires},ylabel={Elapsed time (ms)},xtick={32,64,128,256,512},xticklabels={32,64,128,256,512},legend style={draw=none,font=\small},legend pos=north west]
+\addplot[teal,thick,mark=*]coordinates{(32,.0676)(64,.153)(128,.2832)(256,.6309)(512,1.1408)};
+\addplot[rust,thick,mark=square*]coordinates{(32,.672)(64,2.5693)(128,10.2712)(256,42.0905)(512,174.4949)};
+\addplot[only marks,teal!60,mark size=1pt]table[x=rows,y=indexed_ms,col sep=comma]{contacts.csv};
+\addplot[only marks,rust!60,mark size=1pt]table[x=rows,y=scan_ms,col sep=comma]{contacts.csv};
+\legend{Indexed median,Scan median}
+\end{loglogaxis}\end{tikzpicture}\end{center}
+\fig{Individual timings and medians on logarithmic scales. Each pair returns $4n$ contacts. The full measurements are in \texttt{contacts.csv}.}
+At 512 wires the indexed calls ranged from 1.02 to 3.08 ms. Their median was 1.1408 ms compared with 174.4949 ms for the scan, a ratio of approximately 153. At 32 wires the ratio was about 10. These are ratios of medians on synthetic, already ordered rows. They are neither whole-editor speedups nor evidence of a hardware-independent bound. A stronger benchmark would randomize point order, include long common rails and separate sorting time from lookup time.
+
+\topic{Digital verification with independent oracles}
+The half adder gives a small exhaustive test. The identity $a+b=2c+s$ relates the integer sum to carry $c$ and sum bit $s$. Using integer addition to check a circuit built with AND and XOR avoids repeating the same gate implementation in the oracle.
+
+\begin{lstlisting}
+from circuitbench import digital
+d = digital.Design()
+d.input("a")
+d.input("b")
+d.gate("XOR", ["a", "b"], "sum")
+d.gate("AND", ["a", "b"], "carry")
+for ins, out in d.truth_table(["sum", "carry"]):
+    actual = int(out["carry"] + out["sum"], 2)
+    assert actual == int(ins["a"]) + int(ins["b"])
+\end{lstlisting}
+All four combinations passed the companion experiment. Enumeration grows as $2^b$ with total input bits $b$. With two eight-bit operands and four select bits a full sweep already needs 1,048,576 vectors. Use directed boundary tests before attempting broad enumeration.
+
+\lead{Why timing requires additional assertions}
+The main-canvas testbench regression builds a four-bit inverter with 2 ns delay. The saved stimulus sets input A in hexadecimal at 5 ns. The input was initially zero. A combinational oracle predicts the eventual complement, but only the intermediate check tests for premature propagation.
+
+\begin{center}\begin{tabular}{rlll}\toprule
+Time & Input & Expected output & Reason\\\midrule
+2 ns & 0000 &1111 & Initialization has propagated\\
+6 ns & 1010 &1111 & Old output still present\\
+7 ns & 1010 &0101 & New output has arrived\\\bottomrule
+\end{tabular}\end{center}
+\tab{Assertions from \texttt{inverter\_bench} after saving and reopening a CWB document. The regression also changes an expectation to exercise the failure path.}
+
+\topic{How many states did the circuit visit?}
+Use the supplied data schedule $(5,0),(20,1),(50,0),(60,1)$ in nanoseconds. Before the first assignment, data is unspecified. For this controlled experiment we add a clock initially low that toggles every 5 ns through 70 ns. The clock is an explicit experimental assumption.
+
+\begin{center}\begin{tikzpicture}[x=.187cm,y=1cm,thick]
+\foreach \x in {0,5,10,20,30,40,50,60,70}{\draw[ink!16](\x,0)--(\x,3.6);\node[below,font=\footnotesize]at(\x,0){\x};}
+\node[left]at(0,2.85){$D$};\node[left]at(0,1.15){CLK};
+\draw[rust,dashed](0,2.85)--(5,2.85);
+\draw[teal,very thick](5,2.4)--(20,2.4)--(20,3.3)--(50,3.3)--(50,2.4)--(60,2.4)--(60,3.3)--(70,3.3);
+\foreach \x in {0,10,...,60}{\draw[ink](\x,.7)--++(5,0)--++(0,.9)--++(5,0)--++(0,-.9);}
+\node[below,font=\small] at (35,-.48){Time (ns)};
+\end{tikzpicture}\end{center}
+\fig{Data with a constructed clock. Dashed input marks an unknown interval. Simultaneous events form one vector.}
+\begin{center}\begin{tabular}{lrrl}\toprule
+Projection& Known vectors & Changes & First appearances (ns)\\\midrule
+$D$ & 2 & 3 & 5, 20\\
+$(D,CLK)$ & 4 & 13 & 5, 10, 20, 25\\\bottomrule
+\end{tabular}\end{center}
+\tab{Measured using \texttt{observed\_transitions}. Changes count occurrences, including repeated directed edges.}
+A graph of all selected nets records distinct observed combinations. Six rows in a seven-signal trace are compatible with two input values. The count is insufficient to identify a six-state machine. For an observed register-state diagram, select the independent stored bits, choose a sampling phase relative to the active edge and use data inputs as transition conditions. A minimized machine requires a further equivalence argument about future outputs. The example does not recover the full original circuit from the four input events.
+
+\topic{Regression against an earlier implementation}
+The script \texttt{tests/regression/numerical\_matrix.py} extracts the earlier implementation from Git revision \texttt{d36f965}. It evaluates the same fixtures with one executable and compares the resulting records. The numerical acceptance condition for a finite baseline scalar $b$ and candidate $c$ is
+\begin{equation}
+|b-c|\leq 10^{-12}+10^{-9}|b|.
+\end{equation}
+The absolute term protects comparisons near zero. For complex data the recorded real and imaginary components are tested separately.
+
+\begin{center}\begin{tabular}{lrrrr}\toprule
+Analysis & Rows & Vectors & Vector entries & Metrics\\\midrule
+Operating point & 1 & 3 & 3 & 1\\
+DC sweep & 11 & 4 & 44 & 1\\
+AC sweep & 201 & 4 & 804 & 1\\
+Transient & 529 & 4 & 2,116 & 4\\\midrule
+Total &742 & & 2,967 &7\\\bottomrule
+\end{tabular}\end{center}
+\tab{All four comparisons matched. Vector entries include the axis where present. The AC regression uses a 2 V drive at 90 degrees, distinct from the unit-drive analytical study.}
+The transient measurement set includes an intentionally absent vector. Reproducing the error is evidence about diagnostic compatibility. It is not a fourth physically measured quantity.
+
+\lead{Design studies}
+The seeded Monte Carlo regression returned four in-specification trials out of five attempts and zero execution failures. A trial can run successfully and miss a specification. Under a binomial interpretation the approximate 95\% Wilson interval for four successes in five trials spans 38\% to 96\%. This fixture tests repeatability and gives little precision about manufacturing yield. The five-candidate optimization selected 3 k$\Omega$ and 2.5 V, again with no execution failures. It establishes agreement on the best tested point only.
+
+\topic{Automated evidence and configuration effects}
+We first ran unittest discovery without Icarus on the search path. It reported 159 passes and 11 skips. A subsequent sandboxed PATH-only attempt produced HDL failures without a completed summary. We then exposed the staged runtime root explicitly and ran the full suite outside that restriction. This run completed with two failures. Both concerned visibility, one of the properties dock and one of the minimap.
+
+\begin{center}\begin{tikzpicture}
+\begin{axis}[xbar stacked,height=53mm,width=.92\linewidth,xmin=0,xmax=170,ytick={1,2,3},yticklabels={Isolated,Existing,No Icarus},bar width=11pt,xlabel={Test cases},legend style={at={(.5,-.46)},anchor=north,legend columns=3,font=\small,draw=none}]
+\addplot[fill=teal,draw=none]coordinates{(170,1)(168,2)(159,3)};
+\addplot[fill=rust,draw=none]coordinates{(0,1)(2,2)(0,3)};
+\addplot[fill=ink!32,draw=none]coordinates{(0,1)(0,2)(11,3)};
+\legend{Pass,Fail,Skip}
+\end{axis}\end{tikzpicture}\vspace{7mm}\end{center}
+\fig{Three completed suite runs. The intermediate incomplete attempt is excluded. Skips never count as passes.}
+For the final run, \texttt{suite.py} redirects only the default CircuitBench settings constructor to a temporary INI file. Test-specific files remain under the control of their tests. No assertion is changed. All 170 passed in 34.887 s. The paired comparison supports a settings-dependent explanation. It does not isolate an individual preference or prove that all migrated workspaces behave correctly.
+
+The register records the test identifier and method line. The 81 cases in the main GUI module account for almost half the suite. Counts measure the number of executed methods, not statement coverage. They provide no estimate of the probability of a defect in an arbitrary user project.
+
+\clearpage\section{Discussion and replication}
+\subsection{Usability as an engineering question}
+A workbench can return a correct answer for the wrong experiment. The most consequential usability failures often occur at the boundary between a selection and an active command. A code tab can have an owning schematic, a plot can show an older revision, and an input waveform can have different transient and frequency-domain meanings.
+
+\lead{A task-based evaluation protocol}
+Give participants a divider, a saved RC analysis and a digital inverter fixture. Counterbalance task order. Log task completion, elapsed time, wrong-document operations, recovery actions and numerical correctness. Separate experienced circuit designers from Python-first users. Do not classify a fast but electrically wrong answer as successful.
+
+\begin{enumerate}
+\item Move a component and verify its connections. Inspect the deck using Ctrl+L and compare the terminal names. Undo and compare again.
+\item Configure AC analysis with A, run with F5 and inspect the plot with F6. Ask for the approximate cutoff and units. Repeat with zero AC drive and observe the recovery path.
+\item Switch between code and schematic tabs with unsaved edits. Cancel a close request. Verify which document retains text and which circuit receives the run.
+\item Add a digital expectation before and after propagation. Open the trace underlying a failure, then explain the difference between a data value and an observed vector.
+\end{enumerate}
+\lead{Proposed measures}
+For each task report completed trials over attempts, median completion time for successes, and a separate failure analysis. Preserve censored trials when a time limit applies. A useful comparison would pair keyboard and pointer workflows within the same participant. This is a study design. The automated suite supplies no participant data from which to claim improved productivity.
+
+\topic{Reconstructing the desktop and extension boundary}
+Start the desktop with a document host. Associate each schematic tab with its own editor and each embedded code document with an owner. Resolve actions at invocation time. A common menu can then target the active document while allowing an editor to retain selection, zoom and undo state. A close operation is complete only after Save succeeds or Discard is selected.
+
+\lead{A practical interaction loop}
+Use W for wires, G for ground, L for net labels and M for voltage markers under the default schematic bindings. Escape cancels the drawing tool. An action that changes a component must also update any dependent inspector fields and schematic readings. The Simulation output dock offers the command interpreter, diagnostics, results and netlist. Its Python shortcuts include \texttt{describe()}, \texttt{parts()}, \texttt{op()}, \texttt{ac("10","10k")} and \texttt{bode()}. They depend on the desktop command context. A standalone Python process uses the package interfaces instead.
+
+\lead{Plugins and executable trust}
+A locally installed extension can add commands to the Help menu and ribbon. The Python handler receives the editor. Install only trusted packages. The manager checks package structure, but in-process code shares the user's privileges. Removing an extension moves files to a local removed area. Existing windows may require separate closure. Test with the example under \texttt{examples/gui-plugins} before modifying a shared installation.
+
+\lead{Handwriting and model uncertainty}
+The optional acquisition path accepts drawing records or images, recognizes candidates and reconstructs connections. Retain a human review of the pin-to-net mapping before simulation. Report symbol recognition and connection correctness separately. One false short can invalidate an otherwise high recognition score. The atlas describes the processing stages without assigning an unmeasured accuracy to them.
+
+\topic{Replication protocol}
+Use a separate checkout at the pinned revision with sufficient Git history for the baseline. Copy the research folder into it. The measured environment used Windows AMD64, Python 3.15.2 and Qt 6.12.0 as reported by the binding. The declared minimum Python version is 3.10. Record actual package versions before comparing results.
+\begin{lstlisting}[language={}]
+python -m pip install -e .
+python -m pip install -e packages/cb-gui
+$env:NGSPICE = (Resolve-Path runtime/ngspice/bin/ngspice_con.exe).Path
+$env:QT_QPA_PLATFORM = "offscreen"
+# Adapt to the local staged Icarus tree with bin, lib and share
+$env:CB_ICARUS_ROOT = (Resolve-Path .build/icarus-runtime).Path
+$env:PATH = "$env:CB_ICARUS_ROOT/bin;$env:PATH"
+python docs/research/suite.py
+python tests/regression/numerical_matrix.py
+python docs/research/experiment.py
+\end{lstlisting}
+The local staging path is an example, absent from a clean source checkout. Consult \texttt{docs/architecture/ICARUS.md} and \texttt{pack-icarus.ps1}. The ngspice binary used for the historical comparison had SHA-256\par
+{\small\ttfamily 22d5cae2bd32b2e39157a8d27bf45712\\2f68285b72a9ebefdf41551b628233ab\par}
+Run the experiment on a copy to preserve the supplied CSV observations. Run from the repository root. Unset the offscreen platform variable before launching the desktop with \texttt{python app.py}. For the PDF alone, use the included TeX sources, CSV files and bibliography without launching either solver.
+
+\lead{Acceptance criteria}
+Require exact contact equality, correct half-adder arithmetic and agreement with the numerical matrix. The example script also guards the largest AC and transient residuals at $10^{-9}$ and $10^{-3}$ V respectively. These are replication checks for these fixtures. They are not general solver tolerances. Repeat timing measurements on the target host.
+
+\topic{Threats to validity and conclusions}
+\textbf{Internal validity.} The same model and executable appear in both sides of the historical comparison. A common numerical defect would survive it. The analytical checks partially address this dependence for linear circuits. They leave nonlinear convergence, semiconductor process variation and mixed-domain timing largely open.
+
+\textbf{External validity.} Horizontal rows with four contacts are favorable to the index. Real drawings include shared rails, nested definitions, dense pin fields and interactive edits. The single-host timing study cannot establish performance on a different processor or an Android device. The source suite also cannot certify a distributed Windows executable.
+
+\textbf{Construct validity.} A measured signal vector describes an observation. A sequential state represents memory sufficient to predict future behavior given inputs. Adding derived signals may preserve the number of combinations or increase it. Removing memory bits can merge states that later diverge. A defensible state extraction study would identify storage elements, sample at defined phases, explore reachable inputs and check behavioral equivalence.
+
+\lead{Conclusions}
+The strongest evidence for the design is the ability to cross-check a transformation at more than one level. The divider exposes terminal errors. The RC response exposes phase and sampling errors. The inverter exposes premature propagation. The state projection exposes an interpretation error even when the underlying waveform is correct. The preference experiment shows that a desktop reproduction needs a known initial workspace.
+
+\lead{Reading the implementation atlas}
+The following 84 module studies identify source locations, give an implementation excerpt and propose a reconstruction check. Line counts include comments and whitespace. Excerpts can omit surrounding definitions and normalize non-ASCII glyphs. For exact bodies, signatures and enclosing scopes use \texttt{Reference.html}. Its 1,442 named function definitions and 106 classes span 133 tracked Python files. Nested helpers count separately. Direct call expressions are syntactic observations and cannot resolve dynamic dispatch.
+\clearpage\markboth{Sources and data}{}
+\addcontentsline{toc}{section}{Sources and data}
+\bibliographystyle{unsrt}
+\bibliography{refs}
+\lead{Source and data availability}
+The implementation revision is \par{\small\ttfamily f84c050b8eb4516d651409fcdd080e9f7dfde808.}\par
+The companion folder preserves AC and transient data, all paired contact measurements, test outcomes, experiment code and the printed source extracts. The repository includes the original test fixtures and the numerical baseline comparator. The contact timing rows are observations from one run. New trials will differ. Preserve them in a separate directory when comparing environments.
+
+\lead{Attribution}
+The project source and tests are the primary evidence. The analog solver, HDL tools and Qt provide independent engineering and presentation capabilities. The analytical curves and timing illustrations were prepared for this study. No external participant data or private project files were used.

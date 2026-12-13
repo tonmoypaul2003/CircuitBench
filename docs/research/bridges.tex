@@ -1,0 +1,26 @@
+\topic{Crossing the analog and digital boundary}
+The analog compiler recognizes a specific pair of gate representations. For these parts it emits a chain of XSPICE devices. The design stays within one ngspice run. This differs from a native digital session where an input already has a logic value and a voltage threshold would have no meaning.
+
+\begin{center}\begin{tikzpicture}[every node/.style={align=center,font=\sffamily\small},b/.style={draw=teal,fill=pale,minimum width=3cm,minimum height=1.2cm,rounded corners=3pt}]
+\node[b](a)at(0,0){ADC bridge\\1 V and 3 V};
+\node[b](g)at(5,0){Digital gate\\1 ns delay};
+\node[b](d)at(10,0){DAC bridge\\0 V or 5 V};
+\draw[->,teal,thick](-2.8,0)--(a);\draw[->,teal,thick](a)--(g);\draw[->,teal,thick](g)--(d);\draw[->,teal,thick](d)--(12.8,0);
+\end{tikzpicture}\end{center}
+\fig{Bridge parameters in the electrical regression. The compiler supplies equal rising and falling delays for this gate representation.}
+For a two-input gate, collect the analog input nodes in their declared order and allocate a private digital bus. The ADC model declares low and high thresholds. Feed the bus to the gate, then send the digital result through the DAC model to the external analog output. An inverter takes a single input. Private intermediate node and model names prevent adjacent gates from unintentionally sharing state.
+
+\begin{center}\begin{tabular}{lrrr}\toprule
+Gate & A (V) & B (V) & Expected output (V)\\\midrule
+AND &5&5&5\\
+AND &0&5&0\\
+XOR &5&5&0\\
+OR &0&5&5\\
+XNOR &5&5&5\\
+NOR &0&0&5\\
+NAND &5&5&0\\
+INV &0& --- &5\\
+INV &5& --- &0\\\bottomrule
+\end{tabular}\end{center}
+\tab{All nine subcases in the XSPICE gate regression passed the six-decimal-place comparison. They count as one unittest method.}
+The values exercise rail inputs and settled outputs. They leave the ambiguous input interval, propagation timing, supply variation, fan-out and loading behavior open. General synchronization between arbitrary analog and HDL models cannot be inferred from these subcases.

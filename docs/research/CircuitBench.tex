@@ -1,0 +1,50 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=23mm,top=25mm,bottom=24mm,headheight=16pt]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,amsmath,booktabs,xcolor,fancyhdr,listings,tikz,pgfplots}
+\pgfplotsset{compat=1.17}
+\definecolor{ink}{HTML}{132E46}
+\definecolor{teal}{HTML}{006C6A}
+\definecolor{pale}{HTML}{EFF5F6}
+\definecolor{rust}{HTML}{AB481B}
+\usepackage[colorlinks=true,linkcolor=teal,urlcolor=teal,citecolor=teal,pdftitle={CircuitBench and CB-Engine: A reproducible study of schematic simulation}]{hyperref}
+\setlength{\parindent}{0pt}\setlength{\parskip}{6pt}\raggedbottom
+\setlength{\emergencystretch}{4em}
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\small\sffamily\bfseries\color{teal}CIRCUITBENCH\quad / \quad RESEARCH EDITION}
+\fancyhead[R]{\small\sffamily\color{ink}\nouppercase{\leftmark}}
+\renewcommand{\sectionmark}[1]{\markboth{#1}{}}
+\fancyfoot[L]{\footnotesize\sffamily\color{teal}CB-ENGINE \quad / \quad DESKTOP \qquad f84c050}
+\fancyfoot[R]{\sffamily\bfseries\thepage}
+\lstset{language=Python,basicstyle=\ttfamily\fontsize{9}{11.4}\selectfont\color{ink},backgroundcolor=\color{pale},keywordstyle=\bfseries\color{teal},stringstyle=\color{rust},commentstyle=\itshape\color{teal},columns=fullflexible,breaklines=true,keepspaces=true,showstringspaces=false,frame=single,rulecolor=\color{pale},framesep=5pt,xleftmargin=6pt,xrightmargin=6pt}
+\newcommand{\plate}[3]{\subsection{#1}{\sffamily\small\color{teal}#2\hfill #3}\par\medskip}
+\newcommand{\topic}[1]{\clearpage\subsection{#1}}
+\newcommand{\lead}[1]{\par\medskip{\large\sffamily\bfseries\color{teal}#1}\par}
+\newcommand{\fig}[1]{\refstepcounter{figure}\par{\small\sffamily\textbf{\color{teal}Figure \thefigure.} #1}\par}
+\newcommand{\tab}[1]{\refstepcounter{table}\par{\small\sffamily\textbf{\color{teal}Table \thetable.} #1}\par}
+\pgfplotsset{every axis/.append style={width=.96\linewidth,height=67mm,grid=major,grid style={ink!12},tick label style={font=\footnotesize},label style={font=\small\sffamily},axis line style={ink!50}}}
+\begin{document}
+\color{ink}
+\begin{titlepage}
+\begin{tikzpicture}[remember picture,overlay]
+\fill[ink] (current page.north west) rectangle (current page.south east);
+\begin{scope}[shift={(current page.center)},x=1cm,y=1cm]
+\foreach \x in {-10,...,10}{\foreach \y in {-7,...,1}\fill[white!22!ink] (\x,\y) circle (.026);}
+\draw[line width=1.4pt,white!80!teal](-11,-5)--(-6,-5)--(-6,-1)--(11,-1);
+\draw[line width=2.6pt,teal!52!white](-11,-5)--(-6,-5) plot[domain=-6:11,samples=150](\x,{-1-4*exp(-(\x+6)/3)});
+\foreach \x in {-6,-3,0,3,6,9}{\fill[orange!80!white] (\x,{-1-4*exp(-(\x+6)/3)}) circle (.095);}
+\end{scope}\end{tikzpicture}
+\color{white}\sffamily
+{\small RESEARCH MONOGRAPH \hfill 13 DECEMBER 2026}\par\vspace{24mm}
+{\fontsize{44}{49}\selectfont\bfseries CircuitBench\\and CB-Engine\par}
+\vspace{8mm}{\Large From schematic geometry to reproducible\\[4pt]analog and digital experiments\par}
+\vfill
+{\large Architecture \quad / \quad Algorithms \quad / \quad Verification}\par
+\medskip\hrule\medskip
+Desktop source study \hfill Revision f84c050
+\end{titlepage}
+\setcounter{page}{2}
+\input{study}
+\input{atlas}
+\input{ledger}
+\end{document}

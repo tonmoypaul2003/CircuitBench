@@ -1,0 +1,2177 @@
+\clearpage\section{Engine implementation}
+\begingroup\plate{Session ownership}{circuitbench/\_\_init\_\_.py}{98 lines / 1 class / 8 functions}
+A session binds a project, a backend choice and the latest successful result. Before selecting a profile the engine serializes and reloads the circuit. That boundary lets a frequency override expire with one call. A named profile can carry more settings than a mode alias.\par\smallskip\textbf{Reconstruction check.} Run two sessions on different divider ratios. Check each latest voltage and compare the original project dumps before and after an AC override.
+\subsubsection*{Implementation detail}\small \texttt{EngineSession.simulate} \hfill Definition at line 30\par\begin{lstlisting}
+def simulate(self, circuit=None, *, analysis=None, start=None, end=None,
+             timeout=60, cancel=None, notify=None):
+    project = self.require_project() if circuit is None else circuit
+    snapshot = Project.load(project.dump())
+    profile = snapshot.profiles[snapshot.active]
+    if isinstance(analysis, Profile):
+        profile = replace(analysis)
+    elif analysis in snapshot.profiles:
+        snapshot.active = analysis
+        profile = snapshot.profiles[analysis]
+    elif analysis is not None:
+        aliases = {"operating_point": "OP", "ac_sweep": "AC", "dc_sweep": "DC", "transient": "TRAN"}
+        mode = aliases.get(analysis, analysis.upper())
+        if profile.mode != mode:
+            matching = next((name for name, candidate in snapshot.profiles.items()
+                             if candidate.mode == mode), None)
+            if matching is not None:
+                snapshot.active = matching
+                profile = snapshot.profiles[matching]
+            else:
+                profile = replace(profile, mode=mode)
+    # excerpt continues in Reference.html
+\end{lstlisting}
+\footnotesize\raggedright\textbf{Related definitions}\quad EngineSession.\allowbreak{}\_\allowbreak{}\_\allowbreak{}init\_\allowbreak{}\_\allowbreak{}, EngineSession.\allowbreak{}activate, EngineSession.\allowbreak{}require\_\allowbreak{}project, EngineSession.\allowbreak{}\_\allowbreak{}run\_\allowbreak{}snapshot, default\_\allowbreak{}session .\allowbreak{}.\allowbreak{}.\allowbreak{}\par
+\footnotesize\raggedright\textbf{Selected imports}\quad contextlib, contextvars, dataclasses, digital\_session, digital\_testbench, model, pathlib, simulation\par
+\endgroup
+\clearpage
+\begingroup\plate{Planning a run}{circuitbench/analysis.py}{130 lines / 2 classes / 11 functions}
+A readable run folder includes a sanitized prefix, an ordinal and wall time. Two callers may observe the same preceding ordinal. The operation that decides ownership is directory creation. Retrying a conflicting name prevents a later job from reusing an earlier output file.\par\smallskip\textbf{Reconstruction check.} Allocate twice for the same label and second. Write a sentinel into the first directory and verify that the second starts empty.
+\subsubsection*{Implementation detail}\small \texttt{allocate\_run} \hfill Definition at line 10\par\begin{lstlisting}
+def allocate_run(parent,path,label):
+    prefix = re.sub(r'[^\w.-]+','_',((path.stem+'_') if path else '')+label).strip('.')[:120]
+    if len(str(parent))+len(prefix)>223:
+        prefix = prefix[:max(8,223-len(str(parent)))]
+    pattern = re.compile(re.escape(prefix)+r'_(\d+)_')
+    n = max((int(m[1]) for p in parent.iterdir() if (m:=pattern.match(p.name))),default=0)+1
+    while True:
+        dest = parent/f"{prefix}_{n:04}_{datetime.now():%Y%m%d-%H%M%S}"
+        try:
+            dest.mkdir()
+            return dest
+        except FileExistsError:
+            n+=1
+\end{lstlisting}
+\footnotesize\raggedright\textbf{Related definitions}\quad targets, set\_\allowbreak{}target, assignments, plan\_\allowbreak{}jobs, jobs, AnalysisBatch.\allowbreak{}\_\allowbreak{}\_\allowbreak{}init\_\allowbreak{}\_\allowbreak{}, AnalysisBatch.\allowbreak{}\_\allowbreak{}\_\allowbreak{}bool\_\allowbreak{}\_\allowbreak{}, AnalysisBatch.\allowbreak{}next\_\allowbreak{}job .\allowbreak{}.\allowbreak{}.\allowbreak{}\par
+\footnotesize\raggedright\textbf{Selected imports}\quad collections, dataclasses, datetime, itertools, model, simulation\par
+\endgroup
+\clearpage
+\begingroup\plate{Constructing an active document}{circuitbench/circuit.py}{60 lines / 1 class / 8 functions}
+Loading yields a project. Constructing also changes the session. A script that inspects a second file while preserving its original target should keep explicit project references. Validation attempts compilation and packages selected exceptions, so it describes the chosen compilation path.\par\smallskip\textbf{Reconstruction check.} Load two distinct files, construct one and inspect the other explicitly. Confirm which one a subsequent argument-free call describes.
+\subsubsection*{Implementation detail}\small \texttt{construct} \hfill Definition at line 21\par\begin{lstlisting}
+def construct(path=None, *, session=None):
+    from . import default_session
+    context = session if session is not None else default_session()
+    return context.activate(load(path) if path is not None else Project())
+\end{lstlisting}
+\footnotesize\raggedright\textbf{Related definitions}\quad Validation.\allowbreak{}valid, load, active, describe, validate, save, move\par
+\footnotesize\raggedright\textbf{Selected imports}\quad commands, dataclasses, model, pathlib\par
+\endgroup
+\clearpage
+\begingroup\plate{Edits as transactions}{circuitbench/commands.py}{209 lines / 0 classes / 10 functions}
+Changing a reference affects current and power probes. Validate uniqueness before requesting an undo snapshot, then propagate the rename to dependent objects. Ordering matters because a failed validation must leave both the project and undo history intact.\par\smallskip\textbf{Reconstruction check.} Attach a current marker, attempt a duplicate reference and then perform a valid rename. Undo once and inspect the marker.
+\subsubsection*{Implementation detail}\small \texttt{edit\_part} \hfill Definition at line 6\par\begin{lstlisting}
+def edit_part(project, reference, *, new_reference=None, value=None, hidden_parameters=None,
+              before_edit=None):
+    part = next((item for item in project.parts if item.ref.casefold() == reference.casefold()), None)
+    if part is None:
+        raise KeyError(reference)
+    ref = part.ref if new_reference is None else new_reference.strip()
+    value = part.value if value is None else value.strip()
+    if not ref or any(item is not part and item.ref.upper() == ref.upper() for item in project.parts):
+        raise ValueError("Component references must be nonempty and unique")
+    if part.kind in "VI":
+        source_value(value)
+    elif part.kind in "RCL":
+        variables = resolve_design(project.design_variables, number)
+        if design_scalar(value, variables, number) <= 0:
+            raise ValueError("Component value must be positive")
+    if before_edit is not None:
+        before_edit()
+    for marker in project.markers:
+        if marker["kind"] in ("I", "P") and marker["ref"].upper() == part.ref.upper():
+            marker["ref"] = ref
+    if part.ref in project.instance_variables:
+        project.instance_variables[ref] = project.instance_variables.pop(part.ref)
+    # excerpt continues in Reference.html
+\end{lstlisting}
+\footnotesize\raggedright\textbf{Related definitions}\quad routed\_\allowbreak{}move, restore\_\allowbreak{}snapshot, wire\_\allowbreak{}bend, add\_\allowbreak{}wire, add\_\allowbreak{}junction, remove\_\allowbreak{}selection, transform\_\allowbreak{}part, arrange\_\allowbreak{}parts, rename\_\allowbreak{}net\par
+\footnotesize\raggedright\textbf{Selected imports}\quad connectivity, digital\_schematic, model, plot\_math, statistics\par
+\endgroup
+\clearpage
+\begingroup\plate{Part lookup and mutation}{circuitbench/component.py}{21 lines / 0 classes / 3 functions}
+The facade separates finding a component from applying a validated edit. Keeping edits behind a shared command avoids divergent parsing rules for Python and Inspector clients. A returned object still belongs to a particular project revision.\par\smallskip\textbf{Reconstruction check.} Compare the compiled resistor statement before and after a value edit. Repeat with a negative resistance and check the prior statement survives.
+\subsubsection*{Implementation detail}\small \texttt{edit} \hfill Definition at line 16\par\begin{lstlisting}
+"""Public component queries."""
+from .circuit import active
+
+
+def list(project=None):
+    return tuple((active() if project is None else project).parts)
+
+
+def get(reference, project=None):
+    for component in list(project):
+        if component.ref.casefold() == reference.casefold():
+            return component
+    raise KeyError(reference)
+
+
+def edit(reference, project=None, *, new_reference=None, value=None):
+    """Validate and edit a component, retaining associated markers and variables."""
+    from .commands import edit_part
+    from .circuit import active
+    return edit_part(active() if project is None else project, reference,
+                     new_reference=new_reference, value=value)
+\end{lstlisting}
+\footnotesize\raggedright\textbf{Related definitions}\quad list, get\par
+\footnotesize\raggedright\textbf{Selected imports}\quad circuit, commands\par
+\endgroup
+\clearpage
+\begingroup\plate{Contacts on a wire}{circuitbench/connectivity.py}{130 lines / 0 classes / 12 functions}
+A horizontal wire only needs the sorted abscissas of points in its own row. Two binary searches delimit a closed interval. Sorting once turns a repeated full scan into a search plus the cost of emitting the contacts. A vertical wire uses the transposed index.\par\smallskip\textbf{Reconstruction check.} Reverse the endpoints, add a midpoint tap, and cross the wire elsewhere without a junction. Only the explicit contact should merge nets.
+\subsubsection*{Implementation detail}\small \texttt{wire\_contacts} \hfill Definition at line 14\par\begin{lstlisting}
+def wire_contacts(wires, points):
+    """Yield each wire's existing contacts in lexicographic coordinate order."""
+    rows = defaultdict(list)
+    columns = defaultdict(list)
+    ordered = sorted(points)
+    for x, y in ordered:
+        rows[y].append(x)
+        columns[x].append(y)
+
+    for wire in wires:
+        (ax, ay), (bx, by) = wire
+        if ay == by:
+            xs = rows[ay]
+            start = bisect_left(xs, min(ax, bx))
+            stop = bisect_right(xs, max(ax, bx))
+            yield wire, tuple((x, ay) for x in xs[start:stop])
+        elif ax == bx:
+            ys = columns[ax]
+            start = bisect_left(ys, min(ay, by))
+            stop = bisect_right(ys, max(ay, by))
+            yield wire, tuple((ax, y) for y in ys[start:stop])
+        else:
+            start = bisect_left(ordered, min(ax, bx), key=lambda point: point[0])
+            stop = bisect_right(ordered, max(ax, bx), key=lambda point: point[0])
+    # excerpt continues in Reference.html
+\end{lstlisting}
+\footnotesize\raggedright\textbf{Related definitions}\quad on\_\allowbreak{}wire, port\_\allowbreak{}groups, shared\_\allowbreak{}port\_\allowbreak{}pins, normalized\_\allowbreak{}label, resolve\_\allowbreak{}nets, resolve\_\allowbreak{}nets.\allowbreak{}find, resolve\_\allowbreak{}nets.\allowbreak{}join, connectivity .\allowbreak{}.\allowbreak{}.\allowbreak{}\par
+\footnotesize\raggedright\textbf{Selected imports}\quad bisect, collections\par
+\endgroup
+\clearpage
+\begingroup\plate{Settling a time slice}{circuitbench/digital.py}{511 lines / 4 classes / 35 functions}
+The simulator drains simultaneous driver events before resolving each changed net. Listeners of a net become dirty only when its value changes. Sorting pending gate indices gives a reproducible evaluation order. A zero-delay output may add another round at the same timestamp.\par\smallskip\textbf{Reconstruction check.} Drive opposite values onto a shared bus and then disable one driver. Expect disagreement only on the contested bits.
+\subsubsection*{Implementation detail}\small \texttt{Simulator.\_settle} \hfill Definition at line 401\par\begin{lstlisting}
+def _settle(self, dirty, limit):
+    events = 0
+    while dirty or (self._queue and self._queue[0][0] == self.time):
+        changed = set()
+        while self._queue and self._queue[0][0] == self.time:
+            _, _, name, driver, value = heapq.heappop(self._queue)
+            self._drivers[name][driver] = value
+            changed.add(name)
+            events += 1
+        for name in sorted(changed):
+            value = _resolve(self._drivers[name].values(), self.design.nets[name])
+            if value != self.values[name]:
+                self.values[name] = value
+                self.history.append((self.time, name, value))
+                dirty.update(self._listeners[name])
+        for index in sorted(dirty):
+            gate = self.design.gates[index]
+            inputs = tuple(self.values[name] for name in gate.inputs)
+            value = _evaluate(gate, inputs, self.design.nets[gate.output],
+                              self._previous[index], self._state[index])
+            self._previous[index], self._state[index] = inputs, value
+            self._push(self.time + gate.delay, gate.output, index, value)
+            events += 1
+        dirty.clear()
+        if events > limit:
+    # excerpt continues in Reference.html
+\end{lstlisting}
+\footnotesize\raggedright\textbf{Related definitions}\quad bits, \_\allowbreak{}overflow, format\_\allowbreak{}bits, time\_\allowbreak{}ps, clock, Design.\allowbreak{}signal, Design.\allowbreak{}input, Design.\allowbreak{}gate, Design.\allowbreak{}port, Design.\allowbreak{}place\_\allowbreak{}chip .\allowbreak{}.\allowbreak{}.\allowbreak{}\par
+\footnotesize\raggedright\textbf{Selected imports}\quad collections, dataclasses, decimal, itertools, pathlib, tempfile\par
+\endgroup
+\clearpage
+\begingroup\plate{From pins to logic}{circuitbench/digital\_schematic.py}{232 lines / 0 classes / 6 functions}
+The canvas identifies endpoints geometrically. The compiled design needs named nets, bus widths, sources and gate connections. Keep the point-to-name map for highlighting. A pin label shared by several devices cannot by itself establish electrical identity.\par\smallskip\textbf{Reconstruction check.} Create two independent clock nets with matching pin captions. Check the trace list distinguishes them and a manual net label survives recompilation.
+\subsubsection*{Implementation detail}\small \texttt{compile\_design} \hfill Definition at line 69\par\begin{lstlisting}
+def compile_design(project, *, duration="100ns", _ports=(), _depth=0):
+    if _depth>8:
+        raise ValueError("Subcircuits can be nested up to eight levels.")
+    circuit = project if isinstance(project, ElectricalSnapshot) else capture(project, depth=_depth)
+    design = digital.Design("Schematic")
+    names = digital_names(circuit.devices, circuit.nets, circuit.explicit_nets, circuit.net_order)
+    parts = [part for part in circuit.devices if part.kind == "DL"]
+    instances = [part for part in circuit.devices if part.kind == "X" and
+                 "circuit" in circuit.definitions.get(part.value, {})]
+    if not parts and not instances:
+        raise ValueError("Place a digital component first.")
+    analog = [part.ref for part in circuit.devices if part.kind != "DL" and part not in instances]
+    if analog:
+        raise ValueError("Digital simulation requires a digital-only schematic. Analog parts present: " +
+                         ", ".join(analog))
+    wires = {part.ref: [names[net] for net in part.terminals] for part in parts}
+    widths = {}
+
+    def require(net, width):
+        digital.bits(0,width)
+        if net in widths and widths[net]!=width:
+    # excerpt continues in Reference.html
+\end{lstlisting}
+\footnotesize\raggedright\textbf{Related definitions}\quad pinout, digital\_\allowbreak{}net\_\allowbreak{}names, compile\_\allowbreak{}design.\allowbreak{}require, run\_\allowbreak{}schematic, simulate\_\allowbreak{}design\par
+\footnotesize\raggedright\textbf{Selected imports}\quad connectivity, electrical\par
+\endgroup
+\clearpage
+\begingroup\plate{Incremental digital execution}{circuitbench/digital\_session.py}{106 lines / 1 class / 13 functions}
+An interactive session retains state between commands. Staging several inputs together gives a different experiment from advancing time after each assignment. The selected backend exposes which observations it can return. Preserve its history cursor when refreshing the canvas.\par\smallskip\textbf{Reconstruction check.} Reset a counter, enable it, advance three rising edges and disable it. A fourth edge should leave the count unchanged.
+\subsubsection*{Implementation detail}\small \texttt{DigitalSession.set\_inputs} \hfill Definition at line 51\par\begin{lstlisting}
+def set_inputs(self, updates, *, radix=2):
+    drives = {}
+    for reference,value in updates.items():
+        nets = self.pin_nets.get(reference,())
+        if len(nets)!=1 or nets[0] not in self.design.inputs or reference not in self.input_refs:
+            raise ValueError("Select a controllable input block.")
+        net = nets[0]
+        drives[net] = bits(value,self.design.nets[net],radix)
+    if isinstance(self.simulator,LiveVerilog):
+        target = self.time + 1
+        if target>self.limit:
+            raise ValueError("The live session reached its configured duration.")
+        return self._hdl_advance(target,drives)
+    for net,value in drives.items():
+        self.simulator.set(net,value)
+    return self.simulator.run(self.time)
+\end{lstlisting}
+\footnotesize\raggedright\textbf{Related definitions}\quad DigitalSession.\allowbreak{}\_\allowbreak{}\_\allowbreak{}init\_\allowbreak{}\_\allowbreak{}, DigitalSession.\allowbreak{}capabilities, DigitalSession.\allowbreak{}time, DigitalSession.\allowbreak{}values, DigitalSession.\allowbreak{}set\_\allowbreak{}input .\allowbreak{}.\allowbreak{}.\allowbreak{}\par
+\footnotesize\raggedright\textbf{Selected imports}\quad collections, digital, digital\_schematic, hdl\_live\par
+\endgroup
+\clearpage
+\begingroup\plate{Two kinds of truth table}{circuitbench/digital\_tables.py}{47 lines / 1 class / 2 functions}
+An exhaustive native combinational table enumerates at most eight independent input bits here. An observed table instead assigns IDs to known vectors in arrival order and permits up to 1024 states. Its transition rows contain occurrence counts and first times.\par\smallskip\textbf{Reconstruction check.} Compare a two-input XOR with a trace that visits only 00 and 11. Exhaustive enumeration must also include the two high-output rows.
+\subsubsection*{Implementation detail}\small \texttt{observed\_tables} \hfill Definition at line 34\par\begin{lstlisting}
+def observed_tables(traces, names):
+    """Build state and transition tables independently of the graph drawing limit."""
+    names = tuple(names)
+    states, edges, first = observed_transitions(traces, names, limit=1024)
+    order = {state: f"S{i}" for i, state in enumerate(states)}
+    truth = DigitalTable(("State", *names, "First seen (ps)"), tuple(
+        (order[state], *state, time) for state, time in states.items()
+    ), "Known signal combinations observed in this run. X and Z intervals are excluded.")
+    transitions = DigitalTable(("Present state", "Present values", "Next state", "Next values",
+                                "Occurrences", "First seen (ps)"), tuple(
+        (order[a], " / ".join(a), order[b], " / ".join(b), count, first[a, b])
+        for (a, b), count in edges.items()
+    ), "Observed transitions. Value order: " + ", ".join(names) + ".")
+    return truth, transitions
+\end{lstlisting}
+\footnotesize\raggedright\textbf{Related definitions}\quad combinational\_\allowbreak{}truth\_\allowbreak{}table\par
+\footnotesize\raggedright\textbf{Selected imports}\quad dataclasses, digital, digital\_schematic, state\_diagram\par
+\endgroup
+\clearpage
+\begingroup\plate{Timed assertions}{circuitbench/digital\_testbench.py}{147 lines / 3 classes / 6 functions}
+A test vector binds names to drives or expectations at a specified time. Normalize radix and width before comparing. Retain a failed observation with its time and signal so a reader can locate the same event on a waveform.\par\smallskip\textbf{Reconstruction check.} Invert one expectation in a passing design. Inspect the failure record and verify the underlying signal history still represents the design.
+\subsubsection*{Implementation detail}\small \texttt{run\_testbench} \hfill Definition at line 116\par\begin{lstlisting}
+def run_testbench(project, *, duration=None, stimuli=None, expected=None):
+    """Execute one timing run and sample its traces at or before each check timestamp.
+
+    Rows are (time, exact signal name, value[, radix]). Numeric time arguments
+    use integer picoseconds. Four-state vectors compare exactly, including X and Z.
+    """
+    config = project.analysis_plan.get("digital",{})
+    saved = config.get("testbench",{})
+    duration = config.get("duration", "100ns") if duration is None else duration
+    if stimuli is None and expected is None and "verilog_source" in saved:
+        from .hdl import run_schematic_testbench
+        design, limit, _ = prepare_saved(project, duration=duration, saved=saved)
+        result, traces = run_schematic_testbench(
+            design, saved["verilog_source"], saved["verilog_top"], duration=limit)
+        log = result.compile_log + result.run_log
+        status = result.returncode
+        if not traces and not status:
+            status = 1
+            log += "\nNo schematic traces captured. Instantiate cb_schematic in the testbench."
+        return Report("Icarus Verilog", limit, (), traces, log, status)
+    design,limit,checks = prepare(project,duration=config.get("duration","100ns") if duration is None else duration,
+                                  stimuli=saved.get("stimuli",[]) if stimuli is None else stimuli,
+    # excerpt continues in Reference.html
+\end{lstlisting}
+\footnotesize\raggedright\textbf{Related definitions}\quad Check.\allowbreak{}passed, Report.\allowbreak{}passed, prepare, prepare.\allowbreak{}vectors, prepare\_\allowbreak{}saved\par
+\footnotesize\raggedright\textbf{Selected imports}\quad bisect, connectivity, dataclasses, digital, digital\_schematic, hdl\par
+\endgroup
+\clearpage
+\begingroup\plate{A detached electrical snapshot}{circuitbench/electrical.py}{149 lines / 3 classes / 3 functions}
+An ordered terminal tuple binds each logical port to a net. The electrical device record omits screen coordinates. A frozen dataclass alone cannot protect mutable dictionaries, so the copying of nested data is as important as the outer type.\par\smallskip\textbf{Reconstruction check.} Capture a digital block, edit its original configuration and check the captured configuration. Translate an entire connected circuit and compare terminal equivalence classes.
+\subsubsection*{Implementation detail}\small \texttt{capture} \hfill Definition at line 61\par\begin{lstlisting}
+def capture(project, *, include_markers=False, depth=0):
+    """Resolve contacts at the document boundary and capture nested definitions."""
+    from .model import Project
+
+    if depth > 8:
+        raise ValueError("Subcircuits can be nested up to eight levels.")
+    nodes = connectivity(project)
+    pins = [(part, tuple(nodes[point] for point in part.pins())) for part in project.parts]
+    devices = tuple(device_input(part, terminals)
+                    for part, terminals in pins if part.kind not in "GN")
+
+    definitions = {}
+    for part in devices:
+        if part.kind != "X" or part.value in definitions or part.value not in project.subcircuits:
+            continue
+        model = project.subcircuits[part.value]
+        if "source" in model:
+            child = Project.load(json.dumps(model["source"]))
+            definitions[part.value] = {
+                "ports": tuple(model["ports"]),
+                "pin_groups": port_groups(model),
+                "circuit": capture(child, depth=depth+1),
+            }
+    # excerpt continues in Reference.html
+\end{lstlisting}
+\footnotesize\raggedright\textbf{Related definitions}\quad device\_\allowbreak{}input, digital\_\allowbreak{}names\par
+\footnotesize\raggedright\textbf{Selected imports}\quad collections, connectivity, copy, dataclasses, model\par
+\endgroup
+\clearpage
+\begingroup\plate{Elaborating a bus width}{circuitbench/hdl.py}{489 lines / 2 classes / 24 functions}
+Finding a module name is simpler than evaluating a port range. Integer parameters can appear inside arithmetic expressions. The parser supports a bounded expression vocabulary. The compiler remains the authority for language constructs beyond that subset.\par\smallskip\textbf{Reconstruction check.} Use WIDTH equal to 8 in a descending range, then try an undefined parameter. Reject unresolved widths before creating pins.
+\subsubsection*{Implementation detail}\small \texttt{\_integer} \hfill Definition at line 42\par\begin{lstlisting}
+def _integer(text, parameters):
+    def literal(match):
+        _,base,value = match.groups()
+        return str(int(value.replace("_",""),{"b":2,"o":8,"d":10,"h":16}[base.lower()]))
+    text = re.sub(r"(\d*)'[sS]?([bodhBODH])([a-fA-F0-9_]+)",literal,text)
+    def visit(node):
+        if isinstance(node,ast.Constant) and type(node.value) is int:
+            return node.value
+        if isinstance(node,ast.Name) and node.id in parameters:
+            return parameters[node.id]
+        if isinstance(node,ast.UnaryOp) and isinstance(node.op,(ast.UAdd,ast.USub)):
+            return -visit(node.operand) if isinstance(node.op,ast.USub) else visit(node.operand)
+        if isinstance(node,ast.BinOp) and type(node.op) in _CONST_OPS:
+            a,b = visit(node.left),visit(node.right)
+            if max(abs(a),abs(b))>1_000_000 or isinstance(node.op,(ast.LShift,ast.RShift)) and not 0<=b<=30:
+                raise ValueError("Bus bound arithmetic is too large.")
+            return _CONST_OPS[type(node.op)](a,b)
+        raise ValueError("Use integer parameter defaults in port widths.")
+    try:
+        return visit(ast.parse(text.strip(),mode="eval").body)
+    except (SyntaxError,ArithmeticError,RecursionError) as error:
+        raise ValueError(f"Unsupported constant bus bound {text.strip()!r}.") from error
+\end{lstlisting}
+\footnotesize\raggedright\textbf{Related definitions}\quad modules, \_\allowbreak{}source\_\allowbreak{}text, \_\allowbreak{}integer.\allowbreak{}literal, \_\allowbreak{}integer.\allowbreak{}visit, ports, ports.\allowbreak{}group, ports.\allowbreak{}decode, configure\_\allowbreak{}tool\_\allowbreak{}paths, \_\allowbreak{}tool .\allowbreak{}.\allowbreak{}.\allowbreak{}\par
+\footnotesize\raggedright\textbf{Selected imports}\quad copy, dataclasses, digital, pathlib, tempfile, vcd\par
+\endgroup
+\clearpage
+\begingroup\plate{A clock shared with Icarus}{circuitbench/hdl\_live.py}{236 lines / 2 classes / 13 functions}
+A generated controller stages drives at integer picoseconds and samples one femtosecond later. This observation offset allows same-time updates to settle. Intermediate transitions require a trace stream because two endpoint samples may agree despite a pulse between them.\par\smallskip\textbf{Reconstruction check.} Schedule a pulse from 2.375 to 4.625 ps relative to a trigger. Ask for a later observation and verify both events in the trace.
+\subsubsection*{Implementation detail}\small \texttt{LiveVerilog.transact} \hfill Definition at line 176\par\begin{lstlisting}
+def transact(self, at, drives=None):
+    at = time_ps(at)
+    if not self.time < at <= (1 << 52)//1000:
+        raise ValueError("Live HDL transactions require a strictly increasing picosecond timestamp.")
+    drives = drives or {}
+    stages = []
+    for name,value in drives.items():
+        if name not in self._inputs:
+            raise ValueError(f"{name} is not an input driver.")
+        stages.append(f"0 {self._inputs[name]} {bits(value,self._widths[name])}\n")
+    if not self.running:
+        raise ValueError("The live Icarus process is closed.")
+    commands = "".join(stages)+f"1 {at-self.time} 0\n"
+    try:
+        self._process.stdin.write(commands)
+        self._process.stdin.flush()
+        self.values = self._snapshot()
+        self._trace.read(self._trace_path)
+        self.time = at
+    except (OSError,ValueError) as error:
+        self.close()
+        raise ValueError(f"Live Icarus transaction failed: {error}") from error
+    return dict(self.values)
+\end{lstlisting}
+\footnotesize\raggedright\textbf{Related definitions}\quad \_\allowbreak{}wrapper, LiveVerilog.\allowbreak{}\_\allowbreak{}\_\allowbreak{}init\_\allowbreak{}\_\allowbreak{}, LiveVerilog.\allowbreak{}\_\allowbreak{}\_\allowbreak{}init\_\allowbreak{}\_\allowbreak{}.\allowbreak{}trace\_\allowbreak{}name, LiveVerilog.\allowbreak{}process\_\allowbreak{}id, LiveVerilog.\allowbreak{}running, LiveVerilog.\allowbreak{}\_\allowbreak{}read .\allowbreak{}.\allowbreak{}.\allowbreak{}\par
+\footnotesize\raggedright\textbf{Selected imports}\quad collections, dataclasses, digital, pathlib, queue, tempfile, threading, uuid, vcd\par
+\endgroup
+\clearpage
+\begingroup\plate{Definition and instance}{circuitbench/hierarchy.py}{128 lines / 2 classes / 7 functions}
+A port has an identity, a display name, an internal net, a side, a domain, a direction and a width. These fields answer different questions. Reusing a definition requires remapping the interface of every affected instance while preserving distinct external connections.\par\smallskip\textbf{Reconstruction check.} Place two copies on different inputs. Rename a port and examine both bindings. Attempt to delete a connected port and inspect the diagnostic.
+\subsubsection*{Implementation detail}\small \texttt{update\_definition} \hfill Definition at line 78\par\begin{lstlisting}
+def update_definition(parent, name, child):
+    """Validate a draft and update all instances atomically after attachment checks."""
+    from .model import on_wire
+
+    old = parent.subcircuits[name]
+    previous = Project.load(json.dumps(old["source"]))
+    old_ports = [Port.read(row) for row in previous.subcircuit_design["ports"]]
+    child = Project.load(child.dump())
+    child.subcircuit_design["name"] = name
+    for row in child.subcircuit_design["ports"]:
+        row.setdefault("id",next((port.id for port in old_ports if port.name==row["name"]),None)
+                       or uuid4().hex)
+    _, model = reusable_subcircuit(child)
+    new_ports = [Port.read(row) for row in child.subcircuit_design["ports"]]
+    by_id = {port.id: i for i,port in enumerate(new_ports)}
+    from dataclasses import replace
+    updates = []
+    for part in parent.parts:
+        if part.kind!="X" or part.value!=name:
+            continue
+        draft = replace(part,port_names=model["ports"].copy(),port_sides=model["sides"].copy())
+        for port, point in zip(old_ports,part.pins()):
+            attached = (any(on_wire(point,wire) for wire in parent.wires)
+    # excerpt continues in Reference.html
+\end{lstlisting}
+\footnotesize\raggedright\textbf{Related definitions}\quad Port.\allowbreak{}read, Instance.\allowbreak{}read, domains, child\_\allowbreak{}project, new\_\allowbreak{}definition, import\_\allowbreak{}definition\par
+\footnotesize\raggedright\textbf{Selected imports}\quad dataclasses, model, uuid\par
+\endgroup
+\clearpage
+\begingroup\plate{Lowering a project to SPICE}{circuitbench/model.py}{1156 lines / 3 classes / 46 functions}
+Device order, pin order, model scope and analysis directives all influence the deck. Resolve connectivity before constructing device cards. A child circuit needs a namespace for internal references and a mapping from formal terminals to the instance nets.\par\smallskip\textbf{Reconstruction check.} Compile the example divider. Replace the shunt resistor with a capacitor and compare the changed component line and retained output label.
+\subsubsection*{Implementation detail}\small \texttt{compile\_circuit} \hfill Definition at line 946\par\begin{lstlisting}
+def compile_circuit(project, measurements, ports=None, scope="", depth=0):
+    if not isinstance(project, ElectricalSnapshot):
+        _require_analog(project.parts)
+        project = capture(project, include_markers=ports is None, depth=depth)
+    _require_analog(project.devices)
+    nodes = project.nets
+    devices = sorted(project.devices, key=lambda part: part.ref.upper())
+    if not devices or (ports is None and "0" not in nodes):
+        raise ValueError("Place electrical components and connect a ground reference")
+    neighbors = {}
+    refs, models, pin_counts = set(), set(), {}
+    subcircuits = {}
+    for ref,overrides in project.instance_variables.items():
+        if not isinstance(overrides,dict) or not any(p.ref==ref and p.kind=="X" for p in devices):
+            raise ValueError(f"Invalid subcircuit override for {ref}")
+    lines = []
+    names = {}
+    if ports is not None:
+        reserved = {value.lower() for value in ports.values()}
+        for i, node in enumerate(sorted(nodes)):
+            local = f"cbn_{i}"
+            while local in reserved:
+                local += "_"
+            names[node] = ports.get(node, "0" if node == "0" else local)
+    # excerpt continues in Reference.html
+\end{lstlisting}
+\footnotesize\raggedright\textbf{Related definitions}\quad validate\_\allowbreak{}plot\_\allowbreak{}layouts, validate\_\allowbreak{}plot\_\allowbreak{}layouts.\allowbreak{}finite, validate\_\allowbreak{}plot\_\allowbreak{}layouts.\allowbreak{}pair, validate\_\allowbreak{}plot\_\allowbreak{}layouts.\allowbreak{}strings .\allowbreak{}.\allowbreak{}.\allowbreak{}\par
+\footnotesize\raggedright\textbf{Selected imports}\quad collections, connectivity, dataclasses, electrical, hashlib, hierarchy, pathlib, plot\_math, qucs\_library .\allowbreak{}.\allowbreak{}.\allowbreak{}\par
+\endgroup
+\clearpage
+\begingroup\plate{Querying electrical identity}{circuitbench/net.py}{15 lines / 0 classes / 2 functions}
+A net can occupy many points. A case-insensitive search returns the coordinates associated with its name. This is useful for cross-probing a trace back to the canvas. A missing name is distinguishable from an empty selection.\par\smallskip\textbf{Reconstruction check.} Query out and OUT on the divider. Compare both point sets and then request a nonexistent name.
+\subsubsection*{Implementation detail}\small \texttt{get} \hfill Definition at line 10\par\begin{lstlisting}
+"""Public electrical net queries."""
+from .circuit import active
+from .model import connectivity
+
+
+def list(project=None):
+    return tuple(sorted(set(connectivity(active() if project is None else project).values())))
+
+
+def get(name, project=None):
+    points = tuple(point for point, net in connectivity(active() if project is None else project).items()
+                   if net.casefold() == name.casefold())
+    if not points:
+        raise KeyError(name)
+    return points
+\end{lstlisting}
+\footnotesize\raggedright\textbf{Related definitions}\quad list\par
+\footnotesize\raggedright\textbf{Selected imports}\quad circuit, model\par
+\endgroup
+\clearpage
+\begingroup\plate{Deck generation and export}{circuitbench/netlist.py}{12 lines / 0 classes / 2 functions}
+This small public boundary exposes compilation independently of running ngspice. Text export is useful for reproducing solver differences. Preserve the relative location of included libraries when moving a deck to another host.\par\smallskip\textbf{Reconstruction check.} Generate and export a deck for the same project. Compare lines after normalizing line endings and inspect the final directive.
+\subsubsection*{Implementation detail}\small \texttt{generate} \hfill Definition at line 7\par\begin{lstlisting}
+"""Public SPICE compilation and export."""
+from pathlib import Path
+from .circuit import active
+from .model import netlist
+
+
+def generate(project=None):
+    return netlist(active() if project is None else project)
+
+
+def export(path, project=None):
+    Path(path).write_text(generate(project), encoding="ascii")
+\end{lstlisting}
+\footnotesize\raggedright\textbf{Related definitions}\quad export\par
+\footnotesize\raggedright\textbf{Selected imports}\quad circuit, model, pathlib\par
+\endgroup
+\clearpage
+\begingroup\plate{Comparing runs}{circuitbench/overlays.py}{38 lines / 0 classes / 2 functions}
+Saved runs can use different sampling grids. Identify shared signals before mapping values to the reference axis. The size guard limits the expansion of a comparison. A missing interval must not appear as a measured zero.\par\smallskip\textbf{Reconstruction check.} Overlay two linear ramps on offset grids. Compare interpolated values in their common interval and inspect uncovered endpoints.
+\subsubsection*{Implementation detail}\small \texttt{overlay\_plot} \hfill Definition at line 17\par\begin{lstlisting}
+def overlay_plot(runs, title, signals):
+    """Align traces on the first sweep axis, preserving existing interpolation."""
+    first = runs[0][1]
+    op = "operating point" in first.title.lower()
+    if len(first.rows)*(1+len(runs)*len(signals))>2_000_000:
+        raise ValueError("Comparison exceeds the plot size limit.")
+    xs = [r[0].real for r in first.rows]
+    rows = [[x] for x in xs]
+    for label, plot in runs:
+        if plot.title != first.title or plot.names[0] != first.names[0]:
+            raise ValueError("Choose runs of the same analysis.")
+        axis = [r[0].real for r in plot.rows]
+        if not op and axis != xs and any(a >= b for a,b in zip(axis, axis[1:])):
+            raise ValueError("Resampling requires an increasing sweep.")
+        for signal in signals:
+            ys = [r[plot.names.index(signal)] for r in plot.rows]
+            for i,row in enumerate(rows):
+                row.append(ys[i] if op or xs == axis else sample(axis,ys,xs[i]))
+    names = [first.names[0]]+[f"{signal} [{label}]" for label,_ in runs for signal in signals]
+    suffix = " operating point" if op else " \xb7 AC" if first.names[0].lower()=="frequency" else ""
+    units = [first.units[first.names.index(signal)] for _,_plot in runs for signal in signals]
+    return Plot(title+suffix,names,[first.units[0]]+units,rows)
+\end{lstlisting}
+\footnotesize\raggedright\textbf{Related definitions}\quad common\_\allowbreak{}vectors\par
+\footnotesize\raggedright\textbf{Selected imports}\quad waveform\_math, waveforms\par
+\endgroup
+\clearpage
+\begingroup\plate{Expressions over vectors}{circuitbench/plot\_math.py}{271 lines / 0 classes / 14 functions}
+Design variables introduce a dependency graph before simulation. Resolving a dependency requires an evaluation context and a way to detect a cycle. Plot expressions operate later over numerical samples. Their syntax can look similar even when the valid names differ.\par\smallskip\textbf{Reconstruction check.} Resolve a chain with two derived resistances, then close a dependency cycle. Verify a diagnostic replaces an unbounded recursive evaluation.
+\subsubsection*{Implementation detail}\small \texttt{resolve\_design} \hfill Definition at line 239\par\begin{lstlisting}
+def resolve_design(expressions,number):
+    if (not isinstance(expressions,dict) or len(expressions)>64
+            or any(not isinstance(k,str) or not DESIGN_IDENTIFIER.fullmatch(k) for k in expressions)):
+        raise ValueError("Use up to 64 design variables with identifier names.")
+    resolved = {}
+    active = set()
+    def get(name):
+        if name in resolved:
+            return resolved[name]
+        if name in active:
+            raise ValueError(f"Cyclic design variable: {name}")
+        if name not in expressions:
+            raise ValueError(f"Unknown design variable: {name}")
+        active.add(name)
+        resolved[name] = evaluate_design(expressions[name],get,number)
+        active.remove(name)
+        return resolved[name]
+    for name in expressions:
+        get(name)
+    return resolved
+\end{lstlisting}
+\footnotesize\raggedright\textbf{Related definitions}\quad \_\allowbreak{}power, sample\_\allowbreak{}rms, linear\_\allowbreak{}square\_\allowbreak{}integral, level\_\allowbreak{}crossings, series\_\allowbreak{}transform, evaluate, evaluate.\allowbreak{}signal, evaluate.\allowbreak{}compile\_\allowbreak{}node .\allowbreak{}.\allowbreak{}.\allowbreak{}\par
+\footnotesize\raggedright\textbf{Selected imports}\quad itertools\par
+\endgroup
+\clearpage
+\begingroup\plate{Energy over an interval}{circuitbench/power.py}{31 lines / 0 classes / 2 functions}
+A terminal current has a reference direction. For a two-terminal load the passive convention gives power from the voltage drop times current entering its positive terminal. Signed power permits sources to deliver energy. Integrating over an irregular time grid requires the actual interval lengths.\par\smallskip\textbf{Reconstruction check.} Compare the energy in a 1 kilohm resistor at 5 V for 2 ms against 50 microjoules. Reverse the current reference to inspect sign handling.
+\subsubsection*{Implementation detail}\small \texttt{interval\_power} \hfill Definition at line 25\par\begin{lstlisting}
+def interval_power(rows, lo, hi):
+    """Return time-weighted mean and peak power for sampled bounds."""
+    points = [(row[0].real, row[1]) for row in rows if lo <= row[0].real <= hi]
+    if len(points) < 2 or points[-1][0] <= points[0][0]:
+        raise ValueError("Select at least two transient samples.")
+    area = sum((b-a)*(u+v)/2 for (a,u),(b,v) in zip(points,points[1:]))
+    return area/(points[-1][0]-points[0][0]), max(v for _,v in points)
+\end{lstlisting}
+\footnotesize\raggedright\textbf{Related definitions}\quad transient\_\allowbreak{}rows\par
+\footnotesize\raggedright\textbf{Selected imports}\quad model, simulation, waveforms\par
+\endgroup
+\clearpage
+\begingroup\plate{Translating diode models}{circuitbench/qucs\_library.py}{65 lines / 1 class / 1 function}
+A library record and a SPICE model card encode parameters differently. Preserve device identity and verify the units of each transferred quantity. A parsed record alone gives little evidence about the resulting current curve.\par\smallskip\textbf{Reconstruction check.} Use the 1N4148 electrical regression as a starting point. Compare forward current at several voltages and record the temperature.
+\subsubsection*{Implementation detail}\small \texttt{import\_diodes} \hfill Definition at line 24\par\begin{lstlisting}
+def import_diodes(path, parse_number):
+    with path.open(encoding="utf-8-sig", errors="replace") as file:
+        source = file.read(4_000_001)
+    if len(source) > 4_000_000 or not re.match(r'<Qucs Library 0\.0\.10\s+"[^"]+">', source.lstrip()):
+        raise ValueError("Expected a Qucs-S 0.0.10 library")
+    entries = []
+    for name, block in re.findall(r"<Component ([^<>\r\n]+)>(.*?)</Component>", source, re.S):
+        rows = re.findall(r"^\s*<Diode ([^<>\r\n]+)>", block, re.M)
+        if len(rows) != 1:
+            continue
+        model = re.search(r"<Model>\s*<Diode [^<>\r\n]+>\s*</Model>", block)
+        if model is None:
+            continue
+        values = re.findall(r'"([^"]*)"\s+[01](?=\s|$)', rows[0])
+        if len(values) not in (17, 27):
+            continue
+        if len(values) == 27:
+            try:
+                if parse_number(values[26]) != 1:
+                    continue
+            except ValueError:
+                continue
+        parameters = {}
+    # excerpt continues in Reference.html
+\end{lstlisting}
+\footnotesize\raggedright\textbf{Selected imports}\quad dataclasses\par
+\endgroup
+\clearpage
+\begingroup\plate{Retrieving a completed run}{circuitbench/results.py}{13 lines / 0 classes / 2 functions}
+The latest result belongs to a session. A durable export must identify which run produced it. Keep the independent variable alongside the traces, particularly for complex AC results where magnitude alone loses phase.\par\smallskip\textbf{Reconstruction check.} Export a nonzero-phase AC sweep. Check how the columns represent complex values before using them in another program.
+\subsubsection*{Implementation detail}\small \texttt{export} \hfill Definition at line 9\par\begin{lstlisting}
+"""Public result access and CSV export."""
+
+
+def latest(*, session=None):
+    from . import default_session
+    return (session if session is not None else default_session()).latest
+
+
+def export(path, result=None):
+    result = latest() if result is None else result
+    if result is None:
+        raise ValueError("Run an analysis before exporting results.")
+    result.plot.export(path)
+\end{lstlisting}
+\footnotesize\raggedright\textbf{Related definitions}\quad latest\par
+\endgroup
+\clearpage
+\begingroup\plate{Process and result boundaries}{circuitbench/simulation.py}{185 lines / 7 classes / 14 functions}
+The backend receives a prepared directory. The engine coordinates execution, logs and result parsing. Cancellation and a successful return with missing raw data require separate handling. Treat completion as an engineering event only after parsing succeeds.\par\smallskip\textbf{Reconstruction check.} Cancel a long job, then submit a short divider run. Verify no stale plot is assigned to the new revision.
+\subsubsection*{Implementation detail}\small \texttt{execute\_run} \hfill Definition at line 141\par\begin{lstlisting}
+def execute_run(backend, folder, *, prepared=None, assignment=None, cancel=None,
+                timeout=None, notify=None):
+    """Execute an existing run directory and emit ordered lifecycle notifications."""
+    if notify is not None:
+        notify(RunEvent("pending", folder))
+        notify(RunEvent("running", folder))
+    code = -1
+    try:
+        code = backend.execute(folder, cancel=cancel, timeout=timeout)
+        if cancel is not None and cancel.is_set():
+            raise SimulationCancelled("Simulation cancelled.")
+        if code:
+            event = RunEvent("failed", folder, code)
+        else:
+            result = read_run(folder, prepared, assignment=assignment) if prepared is not None else None
+            event = RunEvent("completed", folder, code, result)
+    except SimulationCancelled:
+        event = RunEvent("cancelled", folder)
+    except (OSError, ValueError) as error:
+        event = RunEvent("failed", folder, code, error=str(error))
+    if notify is not None:
+        notify(event)
+    return event
+\end{lstlisting}
+\footnotesize\raggedright\textbf{Related definitions}\quad discover\_\allowbreak{}solver, PreparedRun.\allowbreak{}write, prepare, SimulationResult.\allowbreak{}signal, SimulationResult.\allowbreak{}time, SimulationResult.\allowbreak{}frequency .\allowbreak{}.\allowbreak{}.\allowbreak{}\par
+\footnotesize\raggedright\textbf{Selected imports}\quad contextlib, dataclasses, model, pathlib, tempfile, threading, time, typing, waveforms\par
+\endgroup
+\clearpage
+\begingroup\plate{Resolving model dependencies}{circuitbench/spice\_library.py}{210 lines / 0 classes / 6 functions}
+Library text can include another file. Resolve references with respect to their containing source and detect a cycle along the current dependency chain. A project moved between machines should be tested with the original search directories unavailable.\par\smallskip\textbf{Reconstruction check.} Prepare two model files that include one another. Confirm the loader terminates with an actionable error.
+\subsubsection*{Implementation detail}\small \texttt{library\_source} \hfill Definition at line 120\par\begin{lstlisting}
+def library_source(path, root, active, remaining):
+    path = path.resolve()
+    if path in active:
+        raise ValueError(f"Cyclic SPICE include: {path.name}")
+    if len(active)>=8 or not path.is_relative_to(root):
+        raise ValueError("SPICE includes must stay within the selected library directory (depth at most eight).")
+    with path.open(encoding="utf-8-sig",errors="replace") as file:
+        source = file.read(remaining[0]+1)
+    remaining[0] -= len(source)
+    if remaining[0]<0:
+        raise ValueError("SPICE library exceeds the import size limit")
+    output = []
+    for line in source.splitlines():
+        if line.strip().lower().startswith(".include"):
+            match = INCLUDE.fullmatch(line.strip())
+            if not match:
+                raise ValueError("Invalid SPICE include directive")
+            relative = Path(next(name for name in match.groups() if name is not None))
+            if relative.is_absolute() or relative.drive:
+                raise ValueError("Use a project-relative SPICE include.")
+            output.append(library_source(path.parent/relative,root,active|{path},remaining))
+        else:
+            output.append(line)
+    # excerpt continues in Reference.html
+\end{lstlisting}
+\footnotesize\raggedright\textbf{Related definitions}\quad model\_\allowbreak{}statement, parse\_\allowbreak{}model, validate\_\allowbreak{}subcircuit, read\_\allowbreak{}library, read\_\allowbreak{}subcircuits\par
+\footnotesize\raggedright\textbf{Selected imports}\quad pathlib\par
+\endgroup
+\clearpage
+\begingroup\plate{Merging transitions}{circuitbench/state\_diagram.py}{42 lines / 0 classes / 2 functions}
+A heap merge interleaves ordered streams. Grouping by time applies simultaneous changes atomically. Unknown vectors erase the predecessor so the next known vector cannot imply a transition across missing data. Repeated visits increment an edge count.\par\smallskip\textbf{Reconstruction check.} Feed 00, 11, XX, 00. Expect two states and one recorded directed transition. Repeat with both bits changing at the same instant.
+\subsubsection*{Implementation detail}\small \texttt{observed\_transitions} \hfill Definition at line 8\par\begin{lstlisting}
+def observed_transitions(traces, signals, *, limit=24):
+    """Return states, edge counts and first observed times in picoseconds.
+
+    Apply simultaneous signal updates atomically. Ignore unknown or incomplete
+    states and break the transition chain across those intervals.
+    """
+    signals = tuple(signals)
+    if not signals or len(set(signals)) != len(signals) or any(s not in traces for s in signals):
+        raise ValueError("Choose distinct state signals from the captured trace.")
+    values = {}
+    states = {}
+    edges = Counter()
+    first = {}
+    previous = None
+
+    def stream(signal):
+        return ((time, signal, str(value).lower()) for time, value in traces[signal])
+
+    for time, changes in groupby(merge(*(stream(signal) for signal in signals),
+                                       key=lambda event: event[0]), key=lambda event: event[0]):
+        values.update((signal, value) for _, signal, value in changes)
+        state = tuple(values.get(signal, "x") for signal in signals)
+        if any(not value or set(value) - {"0", "1"} for value in state):
+    # excerpt continues in Reference.html
+\end{lstlisting}
+\footnotesize\raggedright\textbf{Related definitions}\quad observed\_\allowbreak{}transitions.\allowbreak{}stream\par
+\footnotesize\raggedright\textbf{Selected imports}\quad collections, heapq, itertools\par
+\endgroup
+\clearpage
+\begingroup\plate{Sampling design alternatives}{circuitbench/study\_math.py}{103 lines / 0 classes / 5 functions}
+A study specifies candidate values separately from how a trial is run. A finite search can only identify the best candidate tested. Sampling a distribution adds dependence on the seed, bounds and number of draws.\par\smallskip\textbf{Reconstruction check.} Record the candidate list, rerun with unchanged settings and compare trial values before comparing solver outputs.
+\subsubsection*{Implementation detail}\small \texttt{trial\_values} \hfill Definition at line 27\par\begin{lstlisting}
+def trial_values(settings,mode):
+    count = settings.get("count",21)
+    seed = settings.get("seed",0)
+    low,high = (number(str(settings[key])) for key in ("min","max"))
+    if type(count) is not int or not 2<=count<=64 or not low<high:
+        raise ValueError("Choose 2-64 trials and increasing bounds.")
+    if mode=="Monte Carlo":
+        rng = random.Random(seed)
+        distribution = settings.get("distribution","uniform")
+        if distribution=="normal":
+            return [rng.gauss((low+high)/2,(high-low)/6) for _ in range(count)]
+        if distribution!="uniform":
+            raise ValueError("Choose uniform or normal distribution.")
+        return [rng.uniform(low,high) for _ in range(count)]
+    return [low+(high-low)*i/(count-1) for i in range(count)]
+\end{lstlisting}
+\footnotesize\raggedright\textbf{Related definitions}\quad fourier\_\allowbreak{}data, trial\_\allowbreak{}result, run\_\allowbreak{}trials, summarize\_\allowbreak{}trials\par
+\footnotesize\raggedright\textbf{Selected imports}\quad analysis, model, simulation\par
+\endgroup
+\clearpage
+\begingroup\plate{Streaming a value change dump}{circuitbench/vcd.py}{109 lines / 2 classes / 8 functions}
+A VCD identifier can have several hierarchical names. Track scopes and aliases while reading declarations. Buffer incomplete records across reads. Time conversion has to preserve precision at the simulator boundary.\par\smallskip\textbf{Reconstruction check.} Cut a dump in the middle of a vector and process both fragments. Compare all aliases and event times with a single read.
+\subsubsection*{Implementation detail}\small \texttt{VCDReader.\_directive} \hfill Definition at line 75\par\begin{lstlisting}
+def _directive(self, fields):
+    kind = fields[0]
+    if kind=="$scope":
+        self._scope.append(fields[2])
+    elif kind=="$upscope":
+        self._scope.pop()
+    elif kind=="$timescale":
+        spec = "".join(fields[1:-1])
+        split = next(i for i,c in enumerate(spec) if c.isalpha())
+        self._tick_fs = int(spec[:split])*self._SCALES[spec[split:]]
+    elif kind == "$var" and fields[1] not in ("real", "realtime", "string"):
+        if fields[1] == "event" and not self._include_events:
+            return
+        path = ".".join([*self._scope,fields[4].lstrip("\\")])
+        name = path if self._filter is None else self._filter(path)
+        if name is not None:
+            width = int(fields[2])
+            self.signals[name] = width
+            self._vectors.setdefault(fields[3],[]).append((name,width))
+    elif kind=="$enddefinitions":
+        self._header = False
+\end{lstlisting}
+\footnotesize\raggedright\textbf{Related definitions}\quad picoseconds, VCDReader.\allowbreak{}\_\allowbreak{}\_\allowbreak{}init\_\allowbreak{}\_\allowbreak{}, VCDReader.\allowbreak{}read, VCDReader.\allowbreak{}\_\allowbreak{}record, VCDReader.\allowbreak{}\_\allowbreak{}consume, read\_\allowbreak{}traces, read\_\allowbreak{}traces.\allowbreak{}store\par
+\footnotesize\raggedright\textbf{Selected imports}\quad dataclasses\par
+\endgroup
+\clearpage
+\begingroup\plate{Interpolation on uneven grids}{circuitbench/waveform\_math.py}{158 lines / 0 classes / 6 functions}
+Binary search locates the sample at or immediately before a query. A linear interpolation preserves affine signals exactly up to rounding. Queries outside the measured range return a nonfinite complex value. The search assumes an ordered axis.\par\smallskip\textbf{Reconstruction check.} Use samples at 0, 1 and 4 with values 1, 3 and 9. Query at 2 and expect 5. Query at 5 and check for missing data.
+\subsubsection*{Implementation detail}\small \texttt{sample} \hfill Definition at line 7\par\begin{lstlisting}
+def sample(xs, ys, x):
+    i = bisect_right(xs, x)-1
+    if i < 0 or x > xs[-1]:
+        return complex(math.nan)
+    if xs[i] == x or i+1 == len(xs):
+        return ys[i]
+    return ys[i]+(ys[i+1]-ys[i])*(x-xs[i])/(xs[i+1]-xs[i])
+\end{lstlisting}
+\footnotesize\raggedright\textbf{Related definitions}\quad fft, visible\_\allowbreak{}segments, hann\_\allowbreak{}spectrum, measure\_\allowbreak{}visible, measure\_\allowbreak{}visible.\allowbreak{}crossings\par
+\footnotesize\raggedright\textbf{Selected imports}\quad bisect, plot\_math\par
+\endgroup
+\clearpage
+\begingroup\plate{Extracting a passband}{circuitbench/waveforms.py}{306 lines / 1 class / 14 functions}
+A sampled peak estimates the maximum. Crossing estimates depend on grid spacing and how the implementation interpolates between samples. Record the ordinate representation when interpreting a half-power threshold.\par\smallskip\textbf{Reconstruction check.} Sweep a narrow bandpass with two point densities. Report the change in peak frequency and both crossing estimates.
+\subsubsection*{Implementation detail}\small \texttt{bandwidth} \hfill Definition at line 54\par\begin{lstlisting}
+def bandwidth(plot, column, start, stop):
+    from .plot_math import level_crossings
+
+    if plot.names[0].casefold() != "frequency":
+        raise ValueError("-3 dB bandwidth requires a frequency sweep.")
+    low = number(start) if start else 0
+    high = number(stop) if stop else math.inf
+    samples = sorted((math.log(row[0].real), abs(row[column])) for row in plot.rows
+                     if low <= row[0].real <= high and row[0].real > 0 and math.isfinite(row[0].real))
+    if not samples:
+        raise ValueError("No samples in the measurement interval")
+    peak_x, peak = max(samples, key=lambda pair: pair[1] if math.isfinite(pair[1]) else -math.inf)
+    if not math.isfinite(peak) or peak == 0:
+        raise ValueError("No finite nonzero peak in the measurement interval")
+    x, y = zip(*samples)
+    crossings = list(level_crossings(x, y, peak / math.sqrt(2), x[0], x[-1]))
+    lower = next((point for point in reversed(crossings) if point < peak_x), None)
+    upper = next((point for point in crossings if point > peak_x), None)
+    if lower is None or upper is None:
+        raise ValueError("Two -3 dB crossings must lie inside the measurement interval.")
+    return math.exp(upper) - math.exp(lower)
+\end{lstlisting}
+\footnotesize\raggedright\textbf{Related definitions}\quad ac\_\allowbreak{}excitation\_\allowbreak{}missing, measurement\_\allowbreak{}result, measurement\_\allowbreak{}text, named\_\allowbreak{}measurements, Plot.\allowbreak{}describe, Plot.\allowbreak{}marker\_\allowbreak{}columns, Plot.\allowbreak{}export .\allowbreak{}.\allowbreak{}.\allowbreak{}\par
+\footnotesize\raggedright\textbf{Selected imports}\quad dataclasses, itertools, model, pathlib, plot\_math\par
+\endgroup
+\clearpage\section{Desktop implementation}
+\begingroup\plate{Analysis as a saved configuration}{circuitbench\_gui/analysis\_setup.py}{214 lines / 0 classes / 7 functions}
+A dialog translates user intent into a profile. Active fields depend on the selected analysis. A transient stop time and an AC stop frequency have different dimensions even when the controls occupy the same space.\par\smallskip\textbf{Reconstruction check.} Switch AC to transient and back. Inspect both stored profiles and compare the generated directives.
+\subsubsection*{Implementation detail}\small \texttt{setup.configure} \hfill Definition at line 58\par\begin{lstlisting}
+def configure(name):
+    profile = draft.profiles[name]
+    detail = QDialog(dialog)
+    detail.setWindowTitle(name)
+    fields = QFormLayout(detail)
+    keys = ANALYSIS_FIELDS[profile.mode]
+    inputs = {}
+    for key in keys:
+        inputs[key] = QLineEdit(str(getattr(profile,key)))
+        fields.addRow(key.replace("_"," ").capitalize(),inputs[key])
+    if not keys:
+        fields.addRow(QLabel("Calculate steady-state node voltages and currents."))
+    buttons(detail,fields)
+    if detail.exec():
+        try:
+            args = vars(profile).copy()
+            args.update({k:int(v.text()) if k=="points" else v.text().strip() for k,v in inputs.items()})
+            candidate = Profile(**args)
+            candidate.directive()
+            draft.profiles[name] = candidate
+        except ValueError as error:
+    # excerpt continues in Reference.html
+\end{lstlisting}
+\footnotesize\raggedright\textbf{Related definitions}\quad setup, setup.\allowbreak{}update\_\allowbreak{}testbench\_\allowbreak{}button, setup.\allowbreak{}edit\_\allowbreak{}testbench, buttons, annotation, export\_\allowbreak{}canvas\par
+\footnotesize\raggedright\textbf{Selected imports}\quad PyQt6.\allowbreak{}QtCore, PyQt6.\allowbreak{}QtGui, PyQt6.\allowbreak{}QtWidgets, circuitbench.\allowbreak{}analysis, circuitbench.\allowbreak{}digital .\allowbreak{}.\allowbreak{}.\allowbreak{}\par
+\endgroup
+\clearpage
+\begingroup\plate{The editor as coordinator}{circuitbench\_gui/app.py}{3169 lines / 3 classes / 162 functions}
+The editor mediates selection, undo, dialogs and run presentation. A source edit illustrates why presentation state matters. The transient signal, DC bias and small-signal phasor coexist in a single component, yet each analysis reads a different part of it.\par\smallskip\textbf{Reconstruction check.} Set sine amplitude to five and AC magnitude to zero. Compare transient behavior with a linear AC sweep and then restore unit AC magnitude.
+\subsubsection*{Implementation detail}\small \texttt{Editor.open\_ac\_source} \hfill Definition at line 2918\par\begin{lstlisting}
+def open_ac_source(self):
+    self.return_to_schematic()
+    sources = [part for part in self.project.parts if part.kind in "VI"]
+    if not sources:
+        self.statusBar().showMessage("Place a voltage or current source to drive the sweep.", 6000)
+        return
+    if len(sources) > 1:
+        refs = [part.ref for part in sources]
+        ref, accepted = QInputDialog.getItem(self, "Edit AC source", "Source", refs, 0, False)
+        if not accepted:
+            return
+        source = sources[refs.index(ref)]
+    else:
+        source = sources[0]
+    self.select(source)
+    self.properties_dock.show()
+    self.inspector_tabs.setCurrentIndex(0)
+    self.parameter_section.setChecked(True)
+    field = self.source_form.findChild(QLineEdit, "acMagnitude")
+    field.setFocus()
+    field.selectAll()
+\end{lstlisting}
+\footnotesize\raggedright\textbf{Related definitions}\quad DiagnosticsLog.\allowbreak{}\_\allowbreak{}\_\allowbreak{}init\_\allowbreak{}\_\allowbreak{}, DiagnosticsLog.\allowbreak{}display\_\allowbreak{}entry, DiagnosticsLog.\allowbreak{}appendPlainText, DiagnosticsLog.\allowbreak{}setPlainText .\allowbreak{}.\allowbreak{}.\allowbreak{}\par
+\footnotesize\raggedright\textbf{Selected imports}\quad PyQt6.\allowbreak{}QtCore, PyQt6.\allowbreak{}QtGui, PyQt6.\allowbreak{}QtWidgets, analysis\_setup, canvas, circuitbench, circuitbench.\allowbreak{}analysis .\allowbreak{}.\allowbreak{}.\allowbreak{}\par
+\endgroup
+\clearpage
+\begingroup\plate{From gestures to annotations}{circuitbench\_gui/canvas.py}{1177 lines / 1 class / 53 functions}
+A canvas has document coordinates and screen coordinates. Inline text editing needs a screen rectangle while the saved annotation needs a persistent anchor. Temporary widgets must leave the viewport clean when editing ends.\par\smallskip\textbf{Reconstruction check.} Start an annotation after zooming and panning. Cancel once and commit once. Check the anchor after changing zoom.
+\subsubsection*{Implementation detail}\small \texttt{Canvas.begin\_annotation} \hfill Definition at line 1022\par\begin{lstlisting}
+def begin_annotation(self, point, index=None):
+    self.finish_annotation(save=True)
+    self.editor.select(None)
+    self.annotation_index = index
+    self.annotation_draft = point, index
+    self.drag = None
+    self.editor.update_inspector_heading()
+    field = QLineEdit(self)
+    field.setObjectName("inlineAnnotation")
+    field.setAccessibleName("Schematic annotation text")
+    field.setPlaceholderText("Type annotation")
+    if index is not None:
+        field.setText(self.editor.project.annotations[index][2])
+    self.annotation_editor = field
+    field.textChanged.connect(self.position_annotation_editor)
+    field.editingFinished.connect(lambda: self.finish_annotation(save=True))
+    self.position_annotation_editor()
+    field.show()
+    field.setFocus()
+    field.selectAll()
+    self.update()
+\end{lstlisting}
+\footnotesize\raggedright\textbf{Related definitions}\quad parameter\_\allowbreak{}label, engineering, Canvas.\allowbreak{}\_\allowbreak{}\_\allowbreak{}init\_\allowbreak{}\_\allowbreak{}, Canvas.\allowbreak{}vertical\_\allowbreak{}wires, Canvas.\allowbreak{}origin, Canvas.\allowbreak{}grid, Canvas.\allowbreak{}ink, Canvas.\allowbreak{}paintEvent .\allowbreak{}.\allowbreak{}.\allowbreak{}\par
+\footnotesize\raggedright\textbf{Selected imports}\quad PyQt6.\allowbreak{}QtCore, PyQt6.\allowbreak{}QtGui, PyQt6.\allowbreak{}QtWidgets, circuitbench.\allowbreak{}commands, circuitbench.\allowbreak{}connectivity .\allowbreak{}.\allowbreak{}.\allowbreak{}\par
+\endgroup
+\clearpage
+\begingroup\plate{Python in the active document}{circuitbench\_gui/command\_bar.py}{271 lines / 2 classes / 22 functions}
+An interactive interpreter maintains a namespace across submissions. Capturing standard streams gives immediate feedback, while a completed engine run needs a separate publication path to reach the result widgets. Only run trusted commands.\par\smallskip\textbf{Reconstruction check.} Submit a calculation and a simulation in sequence. Compare console output, the active run and the selected plot.
+\subsubsection*{Implementation detail}\small \texttt{CommandBar.submit} \hfill Definition at line 202\par\begin{lstlisting}
+def submit(self):
+    line = self.input.text()
+    self.input.clear()
+    if not line and not self.python.buffer:
+        return
+    if line and (not self.history or line != self.history[-1]):
+        self.history.append(line)
+        self.history = self.history[-100:]
+    self.history_index = len(self.history)
+    self.draft = ""
+    self.transcript.appendPlainText(f"{self.prompt.text()} {line}")
+
+    def push():
+        more = self.python.push(line)
+        self.prompt.setText("..." if more else ">>>")
+
+    self.execute(push)
+\end{lstlisting}
+\footnotesize\raggedright\textbf{Related definitions}\quad command\_\allowbreak{}catalog, DesktopScriptSession.\allowbreak{}\_\allowbreak{}\_\allowbreak{}init\_\allowbreak{}\_\allowbreak{}, DesktopScriptSession.\allowbreak{}simulate, DesktopScriptSession.\allowbreak{}\_\allowbreak{}run\_\allowbreak{}snapshot .\allowbreak{}.\allowbreak{}.\allowbreak{}\par
+\footnotesize\raggedright\textbf{Selected imports}\quad PyQt6.\allowbreak{}QtCore, PyQt6.\allowbreak{}QtGui, PyQt6.\allowbreak{}QtWidgets, contextlib, inspect, io, pathlib\par
+\endgroup
+\clearpage
+\begingroup\plate{Validating a study}{circuitbench\_gui/design\_studies.py}{563 lines / 0 classes / 32 functions}
+The desktop converts text and selections into a bounded plan. Reject invalid bounds before scheduling trials. Preserve the measurement signal and unit alongside the numerical target so optimization results remain interpretable.\par\smallskip\textbf{Reconstruction check.} Try reversed bounds and an absent output. Compare the resulting diagnostic with a valid five-candidate study.
+\subsubsection*{Implementation detail}\small \texttt{edit\_variables.validate} \hfill Definition at line 101\par\begin{lstlisting}
+def validate(rows):
+    values = dict(rows)
+    if len(values)!=len(rows):
+        raise ValueError("Each variable needs a unique name.")
+    resolve_design(values,number)
+    return values
+\end{lstlisting}
+\footnotesize\raggedright\textbf{Related definitions}\quad fourier\_\allowbreak{}table, edit\_\allowbreak{}rows, edit\_\allowbreak{}rows.\allowbreak{}append, edit\_\allowbreak{}rows.\allowbreak{}add\_\allowbreak{}row, edit\_\allowbreak{}rows.\allowbreak{}text\_\allowbreak{}at, edit\_\allowbreak{}rows.\allowbreak{}submit, edit\_\allowbreak{}variables, edit\_\allowbreak{}options .\allowbreak{}.\allowbreak{}.\allowbreak{}\par
+\footnotesize\raggedright\textbf{Selected imports}\quad PyQt6.\allowbreak{}QtCore, PyQt6.\allowbreak{}QtWidgets, analysis\_setup, circuitbench.\allowbreak{}model, circuitbench.\allowbreak{}plot\_math .\allowbreak{}.\allowbreak{}.\allowbreak{}\par
+\endgroup
+\clearpage
+\begingroup\plate{Run history and titles}{circuitbench\_gui/desktop04.py}{340 lines / 0 classes / 17 functions}
+A plot can outlive the project revision that generated it. A useful title distinguishes analysis, run number and revision. Durable comparisons also need the original project data and result files.\par\smallskip\textbf{Reconstruction check.} Run twice, change a resistor and return to the earlier tab. Check that its identity and displayed waveform remain tied to the first run.
+\subsubsection*{Implementation detail}\small \texttt{run\_title} \hfill Definition at line 65\par\begin{lstlisting}
+def run_title(path, profile=None):
+    try:
+        if profile is None:
+            profile = json.loads((path/"status.json").read_text(encoding="utf8")).get("profile")
+    except (OSError,ValueError):
+        pass
+    match = re.fullmatch(r"(.+)_(\d+)_(\d{8}-\d{6})",path.name)
+    if not match:
+        return path.name.replace("_"," ")
+    old_label,sequence,timestamp = match.groups()
+    label = profile or old_label.replace("_"," ")
+    parametric = re.fullmatch(r"Parametric_([^_]+)_(.+)",label)
+    if parametric:
+        label = f"Sweep \xb7 {parametric[1]} = {parametric[2]}"
+    try:
+        when = datetime.strptime(timestamp,"%Y%m%d-%H%M%S")
+    except ValueError:
+        return label
+    return f"{label} \xb7 Run {int(sequence)} \xb7 {when:%d %b %Y, %H:%M:%S}"
+\end{lstlisting}
+\footnotesize\raggedright\textbf{Related definitions}\quad history\_\allowbreak{}root, session\_\allowbreak{}folder, load\_\allowbreak{}selected, populate, refresh\_\allowbreak{}history, wire\_\allowbreak{}history, wire\_\allowbreak{}history.\allowbreak{}remove, wire\_\allowbreak{}history.\allowbreak{}context .\allowbreak{}.\allowbreak{}.\allowbreak{}\par
+\footnotesize\raggedright\textbf{Selected imports}\quad PyQt6.\allowbreak{}QtCore, PyQt6.\allowbreak{}QtGui, PyQt6.\allowbreak{}QtWidgets, circuitbench.\allowbreak{}model, circuitbench.\allowbreak{}waveforms, datetime, design\_studies .\allowbreak{}.\allowbreak{}.\allowbreak{}\par
+\endgroup
+\clearpage
+\begingroup\plate{Action glyphs and palettes}{circuitbench\_gui/desktop\_theme.py}{180 lines / 0 classes / 7 functions}
+A symbol drawn on a toolbar must retain contrast in different palettes. Use the same action identity across quick access and ribbon surfaces. A cache key for rendered art must distinguish variations that affect the pixels.\par\smallskip\textbf{Reconstruction check.} Switch themes with an active selection. Inspect disabled actions, hover states and icons on both surfaces.
+\subsubsection*{Implementation detail}\small \texttt{action\_icon} \hfill Definition at line 55\par\begin{lstlisting}
+def action_icon(name,color):
+    pix = QPixmap(48,48)
+    pix.setDevicePixelRatio(2)
+    pix.fill(Qt.GlobalColor.transparent)
+    pen = QPen(QColor(color),1.7,Qt.PenStyle.SolidLine,Qt.PenCapStyle.RoundCap,Qt.PenJoinStyle.RoundJoin)
+    painter = QPainter(pix)
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+    painter.setPen(pen)
+    if name in ("Run", "Cancel run"):
+        painter.setBrush(QColor(color))
+    for line in glyphs[name]:
+        polygon = QPolygonF([QPointF(*p) for p in line])
+        if name in ("Run", "Cancel run"):
+            painter.drawPolygon(polygon)
+        else:
+            painter.drawPolyline(polygon)
+    if name == "Junction":
+        painter.setBrush(QColor(color))
+        painter.drawEllipse(QPointF(12,12),2.4,2.4)
+    painter.end()
+    return QIcon(pix)
+\end{lstlisting}
+\footnotesize\raggedright\textbf{Related definitions}\quad read\_\allowbreak{}theme, reload\_\allowbreak{}theme, mix, accent\_\allowbreak{}palette, desktop\_\allowbreak{}colors, apply\_\allowbreak{}desktop\_\allowbreak{}theme\par
+\footnotesize\raggedright\textbf{Selected imports}\quad PyQt6.\allowbreak{}QtCore, PyQt6.\allowbreak{}QtGui, functools, pathlib\par
+\endgroup
+\clearpage
+\begingroup\plate{Geometry of device glyphs}{circuitbench\_gui/device\_symbols.py}{81 lines / 0 classes / 3 functions}
+A drawn arrow conveys direction. The compiler reads ordered terminals independently. Consistency requires testing the transformation of both representations through rotations and reflections.\par\smallskip\textbf{Reconstruction check.} Rotate a dependent source four times. Compare output polarity and controlling terminal order against the initial deck.
+\subsubsection*{Implementation detail}\small \texttt{draw\_device.arrow} \hfill Definition at line 14\par\begin{lstlisting}
+def arrow(tail, tip):
+    tip = QPointF(*tip)
+    delta = tip - QPointF(*tail)
+    length = (delta.x()**2 + delta.y()**2)**.5
+    direction = delta/length
+    normal = QPointF(-direction.y(), direction.x())
+    base = tip-direction*.37
+    painter.save()
+    painter.setBrush(color)
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.drawPolygon(QPolygonF([tip, base+normal*.14, base-normal*.14]))
+    painter.restore()
+\end{lstlisting}
+\footnotesize\raggedright\textbf{Related definitions}\quad draw\_\allowbreak{}device, draw\_\allowbreak{}device.\allowbreak{}path\par
+\footnotesize\raggedright\textbf{Selected imports}\quad PyQt6.\allowbreak{}QtCore, PyQt6.\allowbreak{}QtGui\par
+\endgroup
+\clearpage
+\begingroup\plate{Rendering a report figure}{circuitbench\_gui/diagrams.py}{252 lines / 0 classes / 15 functions}
+Report generation needs a stable view of the design independent of the window size and selection. Rendering from a project gives the exporter control of framing and scale. Check very long labels and sparse schematics separately.\par\smallskip\textbf{Reconstruction check.} Export the same circuit at two zoom factors with different panels visible. Compare the circuit bounds and legibility in the result.
+\subsubsection*{Implementation detail}\small \texttt{schematic\_image} \hfill Definition at line 22\par\begin{lstlisting}
+def schematic_image(project):
+    """Paint circuit objects directly onto a white document figure."""
+    bounds = schematic_bounds(project) or (-4, -2, 4, 2)
+    left, top, right, bottom = bounds
+    width = max(1, right - left) + 10
+    height = max(1, bottom - top) + 6
+    scale = min(68, 2200 / max(width, height))
+    image = QImage(round(width * scale), round(height * scale), QImage.Format.Format_RGB32)
+    image.fill(0xFFFFFFFF)
+    preview = SourcePreview(project, connectivity(project))
+    preview.editor.dark_theme = False
+    preview.label_hits = []
+    preview.cell = scale / 3
+    painter = QPainter(image)
+    try:
+        painter.scale(3, 3)
+        preview.paint_schematic(painter, QPointF((5-left)*preview.cell, (3-top)*preview.cell))
+    finally:
+        painter.end()
+        preview.deleteLater()
+    return image
+\end{lstlisting}
+\footnotesize\raggedright\textbf{Related definitions}\quad diagram\_\allowbreak{}svg, flow\_\allowbreak{}svg, show\_\allowbreak{}diagram, show\_\allowbreak{}diagram.\allowbreak{}set\_\allowbreak{}svg, show\_\allowbreak{}diagram.\allowbreak{}action, show\_\allowbreak{}diagram.\allowbreak{}save, terminal\_\allowbreak{}labels, pinout\_\allowbreak{}svg .\allowbreak{}.\allowbreak{}.\allowbreak{}\par
+\footnotesize\raggedright\textbf{Selected imports}\quad PyQt6.\allowbreak{}QtCore, PyQt6.\allowbreak{}QtGui, PyQt6.\allowbreak{}QtSvgWidgets, PyQt6.\allowbreak{}QtWidgets, circuitbench.\allowbreak{}digital\_schematic .\allowbreak{}.\allowbreak{}.\allowbreak{}\par
+\endgroup
+\clearpage
+\begingroup\plate{Showing the current logic value}{circuitbench\_gui/digital\_canvas.py}{774 lines / 0 classes / 31 functions}
+A display consumes the current simulated value. A seven-segment glyph is a visual encoding of a vector, so segment order is part of the interface. Unknown inputs require a distinct interpretation from an all-zero bus.\par\smallskip\textbf{Reconstruction check.} Exercise 0, 1, 8 and an unknown vector. Check the displayed segments against the input bits and probe trace.
+\subsubsection*{Implementation detail}\small \texttt{draw\_display} \hfill Definition at line 41\par\begin{lstlisting}
+def draw_display(canvas, painter, part, selected):
+    from PyQt6.QtCore import Qt
+    ink = canvas.ink("#d46127" if selected else "#173d37")
+    painter.setPen(QPen(ink,.09))
+    painter.drawRect(QRectF(-1.03,-1.48,2.06,2.96))
+    painter.drawLine(QPointF(-3,0),QPointF(-1.03,0))
+    pin = part.pins()[0]
+    logic = (getattr(canvas.editor,"digital_values",{}).get(
+        getattr(canvas.editor,"digital_nodes",{}).get(pin)) if canvas.editor.bias_action.isChecked() else None)
+    active = SEGMENTS[int(logic,2)] if logic and set(logic)<=set("01") and len(logic)==4 else ""
+    segments = [(-.5,-1,.49,-1),(.55,-.92,.55,-.08),(.55,.08,.55,.92),
+                (-.5,1,.49,1),(-.55,.08,-.55,.92),(-.55,-.92,-.55,-.08),(-.5,0,.49,0)]
+    for name,(x,y,a,b) in zip("abcdefg",segments):
+        color = canvas.ink("#ce3121" if name in active else "#a0aeb0")
+        pen = QPen(color,.16)
+        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+        painter.setPen(pen)
+        painter.drawLine(QPointF(x,y),QPointF(a,b))
+\end{lstlisting}
+\footnotesize\raggedright\textbf{Related definitions}\quad reading, draw, \_\allowbreak{}draw, import\_\allowbreak{}module, edit\_\allowbreak{}part, edit\_\allowbreak{}part.\allowbreak{}field, toggle, run, run.\allowbreak{}collect, run.\allowbreak{}collect.\allowbreak{}open\_\allowbreak{}result\_\allowbreak{}waveforms .\allowbreak{}.\allowbreak{}.\allowbreak{}\par
+\footnotesize\raggedright\textbf{Selected imports}\quad PyQt6.\allowbreak{}QtCore, PyQt6.\allowbreak{}QtGui, PyQt6.\allowbreak{}QtWidgets, circuitbench, circuitbench.\allowbreak{}digital\_schematic .\allowbreak{}.\allowbreak{}.\allowbreak{}\par
+\endgroup
+\clearpage
+\begingroup\plate{Reading a timing lane}{circuitbench\_gui/digital\_lanes.py}{229 lines / 1 class / 10 functions}
+Digital history is piecewise constant. A pointer identifies the most recent transition at or before its time. Interpolating numerically between two levels would invent a voltage the engine never reported.\par\smallskip\textbf{Reconstruction check.} Place the cursor immediately before a rising edge, on it and after it. Repeat after panning.
+\subsubsection*{Implementation detail}\small \texttt{SignalLaneView.update\_cursor} \hfill Definition at line 84\par\begin{lstlisting}
+def update_cursor(self):
+    start, stop = self.range
+    cursor = self.cursor if self.cursor is not None and start <= self.cursor <= stop else None
+    if self.cursor_line is not None:
+        self.cursor_line.setVisible(cursor is not None)
+        if cursor is not None:
+            self.cursor_line.setX(self.gutter + (cursor-start)*self.chart_width/(stop-start))
+        selection = stop if cursor is None else cursor
+        for events, item in self.value_items:
+            sample = bisect_right(events, selection, key=lambda event: event[0])-1
+            state = format_bits(events[sample][1], self.radix).upper() if sample >= 0 else "-"
+            item.setText(self.metrics.elidedText(state, Qt.TextElideMode.ElideRight, 52))
+            item.setToolTip(state)
+    self.cursor_changed(cursor)
+    return cursor
+\end{lstlisting}
+\footnotesize\raggedright\textbf{Related definitions}\quad time\_\allowbreak{}text, rows, SignalLaneView.\allowbreak{}\_\allowbreak{}\_\allowbreak{}init\_\allowbreak{}\_\allowbreak{}, SignalLaneView.\allowbreak{}resizeEvent, SignalLaneView.\allowbreak{}mousePressEvent, SignalLaneView.\allowbreak{}draw .\allowbreak{}.\allowbreak{}.\allowbreak{}\par
+\footnotesize\raggedright\textbf{Selected imports}\quad PyQt6.\allowbreak{}QtCore, PyQt6.\allowbreak{}QtGui, PyQt6.\allowbreak{}QtWidgets, bisect, circuitbench.\allowbreak{}digital, desktop\_theme, plotting, preferences\par
+\endgroup
+\clearpage
+\begingroup\plate{Provenance in table export}{circuitbench\_gui/digital\_tables.py}{28 lines / 0 classes / 3 functions}
+The viewer can be open after the user edits the schematic. Reconstructing the captured revision ties enumeration to the simulated circuit. A selected subset of signals must stay associated with the trace it came from.\par\smallskip\textbf{Reconstruction check.} Edit a gate after a run and inspect the earlier truth table. Start a new run and check the table follows the new revision.
+\subsubsection*{Implementation detail}\small \texttt{captured\_project} \hfill Definition at line 16\par\begin{lstlisting}
+"""Bind digital tables to the captured run and its selected state signals."""
+
+from circuitbench.digital_tables import combinational_truth_table, observed_tables
+from circuitbench.model import Project
+
+
+TRUTH_TABLE = "Digital truth table"
+STATE_TABLE = "State transition truth table"
+
+
+def selected_signals(editor, traces):
+    selection = getattr(editor, "state_table_selection", None)
+    return tuple(selection[1]) if selection is not None and selection[0] is traces else tuple(traces)
+
+
+def captured_project(editor):
+    revision = getattr(editor, "digital_revision", None)
+    return Project.load(revision) if revision else editor.project
+
+
+def digital_table(editor, traces, names, title):
+    if title == TRUTH_TABLE:
+        try:
+            return combinational_truth_table(captured_project(editor))
+    # excerpt continues in Reference.html
+\end{lstlisting}
+\footnotesize\raggedright\textbf{Related definitions}\quad selected\_\allowbreak{}signals, digital\_\allowbreak{}table\par
+\footnotesize\raggedright\textbf{Selected imports}\quad circuitbench.\allowbreak{}digital\_tables, circuitbench.\allowbreak{}model\par
+\endgroup
+\clearpage
+\begingroup\plate{Importing testbench source}{circuitbench\_gui/digital\_testbench.py}{240 lines / 1 class / 11 functions}
+A file name and the top module declaration can differ. The selected top controls elaboration. Keep the source with the configuration and distinguish a compiler error from a failing expected value.\par\smallskip\textbf{Reconstruction check.} Use a file called test.v whose top is alu\_tb. Verify which module is selected and inspect compiler output with an intentionally wrong top.
+\subsubsection*{Implementation detail}\small \texttt{configure.import\_verilog} \hfill Definition at line 122\par\begin{lstlisting}
+def import_verilog():
+    from pathlib import Path
+    from circuitbench.hdl import modules
+
+    filename, _ = QFileDialog.getOpenFileName(dialog, "Import Verilog testbench", "",
+                                             "Verilog (*.v *.sv);;All files (*)")
+    if not filename:
+        return
+    try:
+        path = Path(filename)
+        if path.stat().st_size > 1_000_000:
+            raise ValueError("Import a Verilog testbench up to 1 MB.")
+        content = path.read_text(encoding="utf-8-sig")
+        candidates = modules(path)
+    except (OSError, ValueError) as error:
+        message.setText(str(error))
+        return
+    source.setPlainText(content)
+    if len(candidates) == 1:
+        top.setText(candidates[0])
+    message.clear()
+\end{lstlisting}
+\footnotesize\raggedright\textbf{Related definitions}\quad VectorTable.\allowbreak{}\_\allowbreak{}\_\allowbreak{}init\_\allowbreak{}\_\allowbreak{}, VectorTable.\allowbreak{}add\_\allowbreak{}row, VectorTable.\allowbreak{}remove\_\allowbreak{}row, VectorTable.\allowbreak{}rows, configure, configure.\allowbreak{}save, publish .\allowbreak{}.\allowbreak{}.\allowbreak{}\par
+\footnotesize\raggedright\textbf{Selected imports}\quad PyQt6.\allowbreak{}QtCore, PyQt6.\allowbreak{}QtWidgets, circuitbench.\allowbreak{}digital\_schematic, circuitbench.\allowbreak{}digital\_testbench, circuitbench.\allowbreak{}hdl .\allowbreak{}.\allowbreak{}.\allowbreak{}\par
+\endgroup
+\clearpage
+\begingroup\plate{Portable numerical tables}{circuitbench\_gui/engineering\_table.py}{100 lines / 2 classes / 9 functions}
+A sortable view may reorder the original data. CSV consumers need headings and reliable quoting. A comma inside a measurement name must stay in one field after export.\par\smallskip\textbf{Reconstruction check.} Sort numeric values 2 and 10, export, then parse the CSV with a standard reader. Check the header, order and row count.
+\subsubsection*{Implementation detail}\small \texttt{EngineeringTable.export\_csv} \hfill Definition at line 91\par\begin{lstlisting}
+def export_csv(self):
+    path, _ = QFileDialog.getSaveFileName(self, "Export table", filter="CSV (*.csv)")
+    if not path:
+        return
+    selected = sorted(index.row() for index in self.table.selectionModel().selectedRows())
+    try:
+        with open(path, "w", encoding="utf-8-sig", newline="") as output:
+            csv.writer(output).writerows(self.export_rows(selected or range(self.table.rowCount())))
+    except OSError as error:
+        QMessageBox.warning(self, "Export table", str(error))
+\end{lstlisting}
+\footnotesize\raggedright\textbf{Related definitions}\quad NumericItem.\allowbreak{}\_\allowbreak{}\_\allowbreak{}lt\_\allowbreak{}\_\allowbreak{}, EngineeringTable.\allowbreak{}\_\allowbreak{}\_\allowbreak{}init\_\allowbreak{}\_\allowbreak{}, EngineeringTable.\allowbreak{}set\_\allowbreak{}table\_\allowbreak{}actions\_\allowbreak{}visible, EngineeringTable.\allowbreak{}append\_\allowbreak{}rows .\allowbreak{}.\allowbreak{}.\allowbreak{}\par
+\footnotesize\raggedright\textbf{Selected imports}\quad PyQt6.\allowbreak{}QtCore, PyQt6.\allowbreak{}QtWidgets\par
+\endgroup
+\clearpage
+\begingroup\plate{Committing a child sheet}{circuitbench\_gui/hierarchy\_editor.py}{103 lines / 0 classes / 7 functions}
+Editing a child opens another scope. Committing must reconcile its public ports with the parent and update the shared definition. An imported project may have internal names unsuitable as external pins.\par\smallskip\textbf{Reconstruction check.} Import a divider, expose only its intended terminals and reopen the containing project. Verify the child and parent still agree.
+\subsubsection*{Implementation detail}\small \texttt{open\_child.commit} \hfill Definition at line 87\par\begin{lstlisting}
+def commit():
+    try:
+        draft = Project.load(parent.dump())
+        update_definition(draft,part.value,sheet.project)
+        editor.checkpoint()
+        update_definition(parent,part.value,sheet.project)
+    except (ValueError,KeyError) as error:
+        message.setText(str(error))
+        return
+    editor.refresh()
+    dialog.accept()
+\end{lstlisting}
+\footnotesize\raggedright\textbf{Related definitions}\quad begin\_\allowbreak{}placement, create, import\_\allowbreak{}cwb, open\_\allowbreak{}child, open\_\allowbreak{}child.\allowbreak{}edit\_\allowbreak{}ports, open\_\allowbreak{}child.\allowbreak{}export\_\allowbreak{}child\par
+\footnotesize\raggedright\textbf{Selected imports}\quad PyQt6.\allowbreak{}QtWidgets, app, circuitbench.\allowbreak{}hierarchy, circuitbench.\allowbreak{}model, pathlib, subcircuit\_designer\par
+\endgroup
+\clearpage
+\begingroup\plate{Source preview sampling}{circuitbench\_gui/inspector.py}{102 lines / 1 class / 5 functions}
+The preview synthesizes a small plot from the pending source parameters. It cannot establish how a connected circuit will respond. Distinguish the preview domain from AC magnitude and operating-point values.\par\smallskip\textbf{Reconstruction check.} Change a sine offset and frequency before Apply. Inspect the preview and confirm the compiled project changes only on commit.
+\subsubsection*{Implementation detail}\small \texttt{preview\_points} \hfill Definition at line 11\par\begin{lstlisting}
+def preview_points(mode, text, dc):
+    if mode == "None":
+        value = number(dc or "0")
+        return [(0, value), (1, value)]
+    values = [number(token) for token in text.replace(",", " ").split()]
+    if mode == "PWL":
+        points = list(zip(values[::2], values[1::2]))
+        if len(values) < 4 or len(values) % 2 or any(a[0] > b[0] for a, b in zip(points, points[1:])):
+            raise ValueError("Enter ordered time/value pairs.")
+        return points
+    if mode == "PULSE":
+        low, high, delay, rise, fall, width, period = values
+        if period <= 0 or min(delay, rise, fall, width) < 0 or rise + fall + width > period:
+            raise ValueError("Check the pulse timing and period.")
+        points = [(0, low)]
+        for cycle in range(2):
+            start = delay + cycle * period
+            points.extend([(start, low), (start + rise, high), (start + rise + width, high),
+                           (start + rise + width + fall, low)])
+        return points + [(delay + 2 * period, low)]
+    if mode == "SIN":
+        offset, amplitude, freq, delay, damping, degrees = values
+    # excerpt continues in Reference.html
+\end{lstlisting}
+\footnotesize\raggedright\textbf{Related definitions}\quad preview\_\allowbreak{}points.\allowbreak{}step, SourcePreview.\allowbreak{}\_\allowbreak{}\_\allowbreak{}init\_\allowbreak{}\_\allowbreak{}, SourcePreview.\allowbreak{}update\_\allowbreak{}source, SourcePreview.\allowbreak{}paintEvent\par
+\footnotesize\raggedright\textbf{Selected imports}\quad PyQt6.\allowbreak{}QtCore, PyQt6.\allowbreak{}QtGui, PyQt6.\allowbreak{}QtWidgets, circuitbench.\allowbreak{}model\par
+\endgroup
+\clearpage
+\begingroup\plate{Collapsible property groups}{circuitbench\_gui/inspector\_section.py}{35 lines / 1 class / 4 functions}
+An expandable group controls visibility. Folding an editor must preserve pending values. In a narrow dock the group also affects vertical scrolling and focus traversal.\par\smallskip\textbf{Reconstruction check.} Enter an unfinished value, collapse and reopen the section, then commit. Confirm the intended field receives the action.
+\subsubsection*{Implementation detail}\small \texttt{InspectorSection.set\_expanded} \hfill Definition at line 27\par\begin{lstlisting}
+def set_expanded(self, expanded):
+    self.header.setArrowType(Qt.ArrowType.DownArrow if expanded else Qt.ArrowType.RightArrow)
+    self.body.setVisible(expanded)
+\end{lstlisting}
+\footnotesize\raggedright\textbf{Related definitions}\quad InspectorSection.\allowbreak{}\_\allowbreak{}\_\allowbreak{}init\_\allowbreak{}\_\allowbreak{}, InspectorSection.\allowbreak{}setChecked, InspectorSection.\allowbreak{}isChecked\par
+\footnotesize\raggedright\textbf{Selected imports}\quad PyQt6.\allowbreak{}QtCore, PyQt6.\allowbreak{}QtWidgets\par
+\endgroup
+\clearpage
+\begingroup\plate{Routing keyboard focus}{circuitbench\_gui/keyboard\_commands.py}{143 lines / 0 classes / 5 functions}
+The schematic and plot can bind the same key to different operations. Focus classification protects text entry. A shortcut must resolve in the context of the active top-level window.\par\smallskip\textbf{Reconstruction check.} Type ordinary shortcut letters in a value editor. Return focus to the canvas and verify the corresponding tool activates.
+\subsubsection*{Implementation detail}\small \texttt{apply\_shortcuts} \hfill Definition at line 70\par\begin{lstlisting}
+def apply_shortcuts(action, spec):
+    action.setShortcuts([QKeySequence(key) for key in spec[1]])
+    action.setAutoRepeat(False)
+\end{lstlisting}
+\footnotesize\raggedright\textbf{Related definitions}\quad install\_\allowbreak{}plot\_\allowbreak{}shortcuts, install\_\allowbreak{}plot\_\allowbreak{}shortcuts.\allowbreak{}update, install\_\allowbreak{}plot\_\allowbreak{}shortcuts.\allowbreak{}focus\_\allowbreak{}changed, show\_\allowbreak{}shortcut\_\allowbreak{}reference\par
+\footnotesize\raggedright\textbf{Selected imports}\quad PyQt6.\allowbreak{}QtCore, PyQt6.\allowbreak{}QtGui, PyQt6.\allowbreak{}QtWidgets, preferences, settings\_pages\par
+\endgroup
+\clearpage
+\begingroup\plate{Transient feedback}{circuitbench\_gui/notifications.py}{179 lines / 1 class / 12 functions}
+A notification competes with editing for attention. Keeping a history separates the short display interval from the lifetime of a diagnostic. A deferred action should still point to its originating document.\par\smallskip\textbf{Reconstruction check.} Trigger a first-run error, let the card expire and open the diagnostic from history. Check the output dock only appears when requested.
+\subsubsection*{Implementation detail}\small \texttt{Notification.notify} \hfill Definition at line 85\par\begin{lstlisting}
+def notify(self, title, message, level, delay_ms=DEFAULT_DELAY_MS, action=None):
+    glyph = "warning" if level == "error" else level
+    self.icon.setPixmap(action_icon(f"Notice {glyph}", "#FFFFFF").pixmap(QSize(15, 15)))
+    self.icon.setAccessibleName(level.capitalize())
+    self.icon.setProperty("severity", level)
+    style = self.icon.style()
+    style.unpolish(self.icon)
+    style.polish(self.icon)
+    self.title.setText(title)
+    self.message.setText(message)
+    label, self.callback = action or ("", None)
+    self.action.setText(label)
+    self.action.setAccessibleName(label)
+    self.action.setVisible(self.callback is not None)
+    self.setAccessibleName(title)
+    self.setAccessibleDescription(message)
+    self.duration = delay_ms if level in ("success", "info") else 0
+    self.timer.stop()
+    self.fade.stop()
+    self.opacity.setOpacity(1.0)
+    self.ensurePolished()
+    self.show()
+    self.refresh_geometry()
+    QTimer.singleShot(0, self.refresh_geometry)
+    self.start_dismiss_timer()
+\end{lstlisting}
+\footnotesize\raggedright\textbf{Related definitions}\quad Notification.\allowbreak{}\_\allowbreak{}\_\allowbreak{}init\_\allowbreak{}\_\allowbreak{}, Notification.\allowbreak{}activate\_\allowbreak{}action, Notification.\allowbreak{}set\_\allowbreak{}placement, Notification.\allowbreak{}refresh\_\allowbreak{}geometry .\allowbreak{}.\allowbreak{}.\allowbreak{}\par
+\footnotesize\raggedright\textbf{Selected imports}\quad PyQt6.\allowbreak{}QtCore, PyQt6.\allowbreak{}QtGui, PyQt6.\allowbreak{}QtWidgets, desktop\_theme\par
+\endgroup
+\clearpage
+\begingroup\plate{Physical placement of HDL pins}{circuitbench\_gui/pinout\_view.py}{64 lines / 1 class / 4 functions}
+Moving a pin changes the package layout. Logical identity continues to come from the HDL declaration. Rebuilding the preview must preserve bus width and port direction even when side and order change.\par\smallskip\textbf{Reconstruction check.} Move a vector input across the symbol. Save and reopen, then inspect its generated HDL connection.
+\subsubsection*{Implementation detail}\small \texttt{PinoutView.mouseReleaseEvent} \hfill Definition at line 51\par\begin{lstlisting}
+def mouseReleaseEvent(self, event):
+    if self.drag_pin is not None:
+        point = self.mapToScene(event.position().toPoint())
+        x,y = point.x(), point.y()
+        distances = {"left":abs(x),"right":abs(x-320),"top":abs(y),"bottom":abs(y-210)}
+        side = min(distances,key=distances.__getitem__)
+        pin = self.pinout[self.drag_pin]
+        pin.side = side
+        pin.position = max(0,min(1,y/210 if side in ("left","right") else x/320))
+        self.drag_pin = None
+        self.show_pins(self.name,self.pinout,self.widths)
+        event.accept()
+        return
+    super().mouseReleaseEvent(event)
+\end{lstlisting}
+\footnotesize\raggedright\textbf{Related definitions}\quad PinoutView.\allowbreak{}\_\allowbreak{}\_\allowbreak{}init\_\allowbreak{}\_\allowbreak{}, PinoutView.\allowbreak{}show\_\allowbreak{}pins, PinoutView.\allowbreak{}mousePressEvent\par
+\footnotesize\raggedright\textbf{Selected imports}\quad PyQt6.\allowbreak{}QtGui, PyQt6.\allowbreak{}QtWidgets\par
+\endgroup
+\clearpage
+\begingroup\plate{Cursors and subplot coordinates}{circuitbench\_gui/plotting.py}{1932 lines / 4 classes / 95 functions}
+A plotted ordinate may be a magnitude, phase or expression. Recover the correct horizontal coordinate before sampling. Linked views should share a horizontal range while retaining independent vertical transforms.\par\smallskip\textbf{Reconstruction check.} Pin a reading, pan, zoom and move the live cursor. Check that the pinned data coordinate stays fixed.
+\subsubsection*{Implementation detail}\small \texttt{PlotPage.cursor\_at\_x} \hfill Definition at line 1042\par\begin{lstlisting}
+def cursor_at_x(self, value, column):
+    wave = self.wave
+    if column not in wave.columns:
+        raise ValueError("Choose a visible trace.")
+    wave.grab()
+    if not wave.screen_axes:
+        raise ValueError("Display a waveform first.")
+    _,xs,series,columns,*_ = wave.screen_axes
+    ys = series[columns.index(column)]
+    if wave.logarithmic():
+        if value<=0:
+            raise ValueError("Use a positive X coordinate on a logarithmic axis.")
+        value = math.log10(value)
+    for i,(x,y) in enumerate(zip(xs,ys)):
+        if not (math.isfinite(x) and math.isfinite(y)):
+            continue
+        if value==x:
+            return i,column
+        if i+1<len(xs) and min(x,xs[i+1])<value<max(x,xs[i+1]) and math.isfinite(ys[i+1]):
+            return i+(value-x)/(xs[i+1]-x),column
+    raise ValueError("The X coordinate does not intersect the selected trace.")
+\end{lstlisting}
+\footnotesize\raggedright\textbf{Related definitions}\quad display\_\allowbreak{}value, Waveform.\allowbreak{}\_\allowbreak{}\_\allowbreak{}init\_\allowbreak{}\_\allowbreak{}, Waveform.\allowbreak{}keyPressEvent, Waveform.\allowbreak{}mouseDoubleClickEvent, Waveform.\allowbreak{}mousePressEvent .\allowbreak{}.\allowbreak{}.\allowbreak{}\par
+\footnotesize\raggedright\textbf{Selected imports}\quad PyQt6.\allowbreak{}QtCore, PyQt6.\allowbreak{}QtGui, PyQt6.\allowbreak{}QtWidgets, bisect, canvas, circuitbench.\allowbreak{}model, circuitbench.\allowbreak{}plot\_math .\allowbreak{}.\allowbreak{}.\allowbreak{}\par
+\endgroup
+\clearpage
+\begingroup\plate{Loading a local extension}{circuitbench\_gui/plugin\_engine.py}{190 lines / 2 classes / 11 functions}
+Manifest discovery and code execution have different consequences. A callable handler receives the editor directly. A plugin therefore shares application privileges. Package validation and digest checks cannot make arbitrary Python safe.\par\smallskip\textbf{Reconstruction check.} Install the repository example, invoke it, disable it and reopen. Inspect the path containment regression separately.
+\subsubsection*{Implementation detail}\small \texttt{PluginEngine.run} \hfill Definition at line 170\par\begin{lstlisting}
+def run(self, plugin, handler, editor):
+    if not self.enabled(plugin) or handler not in dict(plugin.commands).values():
+        raise ValueError("This plugin command is unavailable.")
+    entry = self.root / plugin.identifier / "plugin" / "__init__.py"
+    import_name = self.module_name(plugin)
+    module = sys.modules.get(import_name)
+    if module is None:
+        spec = importlib.util.spec_from_file_location(import_name, entry)
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[import_name] = module
+        try:
+            spec.loader.exec_module(module)
+        except Exception:
+            for name in tuple(sys.modules):
+                if name == import_name or name.startswith(import_name + "."):
+                    sys.modules.pop(name, None)
+            raise
+    command = getattr(module, handler, None)
+    if not callable(command):
+        raise ValueError(f"Plugin command {handler!r} is missing.")
+    return command(editor)
+\end{lstlisting}
+\footnotesize\raggedright\textbf{Related definitions}\quad Plugin.\allowbreak{}read, PluginEngine.\allowbreak{}\_\allowbreak{}\_\allowbreak{}init\_\allowbreak{}\_\allowbreak{}, PluginEngine.\allowbreak{}installed, PluginEngine.\allowbreak{}enabled, PluginEngine.\allowbreak{}set\_\allowbreak{}enabled, PluginEngine.\allowbreak{}install .\allowbreak{}.\allowbreak{}.\allowbreak{}\par
+\footnotesize\raggedright\textbf{Selected imports}\quad PyQt6.\allowbreak{}QtCore, dataclasses, hashlib, pathlib, tempfile, uuid, zipfile\par
+\endgroup
+\clearpage
+\begingroup\plate{Refreshing extension actions}{circuitbench\_gui/plugin\_panel.py}{186 lines / 1 class / 13 functions}
+The plugin panel translates enabled contributions into ribbon actions. Rebuilding the action list must avoid duplicate callbacks and stale references after removal.\par\smallskip\textbf{Reconstruction check.} Enable and disable an extension twice. Count visible actions and handler invocations on a single click.
+\subsubsection*{Implementation detail}\small \texttt{refresh\_ribbon} \hfill Definition at line 156\par\begin{lstlisting}
+def refresh_ribbon(editor, engine=None):
+    engine = engine or PluginEngine()
+    groups = []
+    icon = editor.style().standardIcon(QStyle.StandardPixmap.SP_FileDialogContentsView)
+    for plugin in engine.installed():
+        if restricted() or not plugin.ribbon or not engine.enabled(plugin):
+            continue
+        commands = dict(plugin.commands)
+        actions = []
+        for title in plugin.ribbon:
+            action = QAction(icon, title, editor)
+            action.setToolTip(f"{plugin.name} \xb7 {title}")
+            action.triggered.connect(
+                lambda checked=False, p=plugin, h=commands[title]: launch(editor, engine, p, h))
+            actions.append(action)
+        groups.append((plugin.name, actions))
+    editor.workspace_ribbon.set_plugin_groups(groups)
+\end{lstlisting}
+\footnotesize\raggedright\textbf{Related definitions}\quad PluginPanel.\allowbreak{}\_\allowbreak{}\_\allowbreak{}init\_\allowbreak{}\_\allowbreak{}, PluginPanel.\allowbreak{}refresh, PluginPanel.\allowbreak{}selection\_\allowbreak{}changed, PluginPanel.\allowbreak{}show\_\allowbreak{}options, PluginPanel.\allowbreak{}changed .\allowbreak{}.\allowbreak{}.\allowbreak{}\par
+\footnotesize\raggedright\textbf{Selected imports}\quad PyQt6.\allowbreak{}QtCore, PyQt6.\allowbreak{}QtGui, PyQt6.\allowbreak{}QtWidgets, plugin\_engine, settings\_pages, zipfile\par
+\endgroup
+\clearpage
+\begingroup\plate{Defaults and document ownership}{circuitbench\_gui/preferences.py}{33 lines / 0 classes / 5 functions}
+A preference describes how to initialize a new project. Existing profiles may intentionally differ. Applying defaults on every load would silently alter earlier experiments.\par\smallskip\textbf{Reconstruction check.} Change the transient default, create a new project and reopen one with a saved stop time. Compare both values.
+\subsubsection*{Implementation detail}\small \texttt{apply\_new\_project\_defaults} \hfill Definition at line 25\par\begin{lstlisting}
+def apply_new_project_defaults(project, settings):
+    for key in ("temperature", "reltol", "abstol"):
+        value = pref(key, "", settings)
+        if value:
+            project.simulation_options[key] = value
+    profile = project.profiles.get("Transient")
+    if profile is not None:
+        profile.step = pref("transient_step", profile.step, settings)
+        profile.stop = pref("transient_stop", profile.stop, settings)
+\end{lstlisting}
+\footnotesize\raggedright\textbf{Related definitions}\quad preferences, pref, folder, recovery\_\allowbreak{}dir\par
+\footnotesize\raggedright\textbf{Selected imports}\quad PyQt6.\allowbreak{}QtCore, pathlib\par
+\endgroup
+\clearpage
+\begingroup\plate{Navigating global settings}{circuitbench\_gui/settings\_dialog.py}{274 lines / 1 class / 16 functions}
+Search reduces the number of visible categories. The settings model must preserve controls hidden by the filter and provide a predictable destination when the current page disappears.\par\smallskip\textbf{Reconstruction check.} Edit a value, filter to another category and clear the filter. Check whether Apply and Cancel preserve their documented effect.
+\subsubsection*{Implementation detail}\small \texttt{SettingsDialog.filter\_settings} \hfill Definition at line 225\par\begin{lstlisting}
+def filter_settings(self, text):
+    query = text.strip().casefold()
+    first = None
+    for i, form in enumerate(self.forms):
+        item = self.categories.item(i)
+        title = item.text().casefold()
+        labels = (form.itemAt(j).widget() for j in range(form.count()))
+        matched = not query or query in title or any(
+            query in widget.text().replace("&", "").casefold() for widget in labels
+            if isinstance(widget, (QLabel, QPushButton, QCheckBox)))
+        item.setHidden(not matched)
+        if matched and first is None:
+            first = i
+    if first is not None and (self.categories.currentItem() is None or self.categories.currentItem().isHidden()):
+        self.categories.setCurrentRow(first)
+\end{lstlisting}
+\footnotesize\raggedright\textbf{Related definitions}\quad SettingsDialog.\allowbreak{}\_\allowbreak{}\_\allowbreak{}init\_\allowbreak{}\_\allowbreak{}, SettingsDialog.\allowbreak{}\_\allowbreak{}\_\allowbreak{}init\_\allowbreak{}\_\allowbreak{}.\allowbreak{}change\_\allowbreak{}tool, SettingsDialog.\allowbreak{}\_\allowbreak{}\_\allowbreak{}init\_\allowbreak{}\_\allowbreak{}.\allowbreak{}browse, SettingsDialog.\allowbreak{}sort\_\allowbreak{}pages .\allowbreak{}.\allowbreak{}.\allowbreak{}\par
+\footnotesize\raggedright\textbf{Selected imports}\quad PyQt6.\allowbreak{}QtWidgets, analysis\_setup, circuitbench.\allowbreak{}hdl, notifications, plugin\_panel, settings\_pages\par
+\endgroup
+\clearpage
+\begingroup\plate{Validating configuration}{circuitbench\_gui/settings\_pages.py}{396 lines / 0 classes / 30 functions}
+Shortcut bindings depend on command context. Reject unknown commands and conflicts within a profile before replacing saved preferences.\par\smallskip\textbf{Reconstruction check.} Assign a duplicate key in one context. Verify the conflict is reported before applying the new profile.
+\subsubsection*{Implementation detail}\small \texttt{validate\_profile} \hfill Definition at line 379\par\begin{lstlisting}
+def validate_profile(context, bindings):
+    defaults = schematic_shortcut_definitions() if context == "Schematic" else PLOT_KEYS
+    if not isinstance(bindings, dict) or set(bindings) - defaults.keys():
+        raise ValueError("Unknown command in shortcut profile.")
+    seen = {}
+    for key, (label, keys) in defaults.items():
+        for value in ((bindings[key],) if key in bindings else keys):
+            if not isinstance(value, str):
+                raise ValueError("Shortcut values must be text.")
+            if not value:
+                continue
+            sequence = QKeySequence.fromString(value, QKeySequence.SequenceFormat.PortableText)
+            normalized = sequence.toString(QKeySequence.SequenceFormat.PortableText)
+            if not normalized:
+                raise ValueError(f"Invalid shortcut for {label}.")
+            if normalized in seen and seen[normalized] != label:
+                raise ValueError(f"{normalized} is already assigned to {seen[normalized]}.")
+            seen[normalized] = label
+\end{lstlisting}
+\footnotesize\raggedright\textbf{Related definitions}\quad run\_\allowbreak{}solver\_\allowbreak{}checks, settings\_\allowbreak{}pages, settings\_\allowbreak{}pages.\allowbreak{}change, settings\_\allowbreak{}pages.\allowbreak{}field, settings\_\allowbreak{}pages.\allowbreak{}field.\allowbreak{}save, settings\_\allowbreak{}pages.\allowbreak{}integer .\allowbreak{}.\allowbreak{}.\allowbreak{}\par
+\footnotesize\raggedright\textbf{Selected imports}\quad PyQt6.\allowbreak{}QtCore, PyQt6.\allowbreak{}QtGui, PyQt6.\allowbreak{}QtWidgets, analysis\_setup, circuitbench.\allowbreak{}digital, circuitbench.\allowbreak{}hdl .\allowbreak{}.\allowbreak{}.\allowbreak{}\par
+\endgroup
+\clearpage
+\begingroup\plate{Worker boundaries}{circuitbench\_gui/simulation\_worker.py}{69 lines / 3 classes / 7 functions}
+A worker owns the blocking call while Qt delivers completion information to the interface. Stopping work involves both a cancellation request and eventual cleanup. Reusing the output directory too early can race a terminating process.\par\smallskip\textbf{Reconstruction check.} Cancel while plotting another run. Verify UI responsiveness and inspect the directory belonging to each run.
+\subsubsection*{Implementation detail}\small \texttt{SimulationWorker.run} \hfill Definition at line 27\par\begin{lstlisting}
+def run(self):
+    event = execute_run(self.backend, self.folder, prepared=self.prepared,
+                        assignment=self.assignment, cancel=self.cancelled, timeout=self.timeout,
+                        notify=self.lifecycle.emit)
+    self.code, self.error, self.result = event.exit_code, event.error, event.result
+\end{lstlisting}
+\footnotesize\raggedright\textbf{Related definitions}\quad SimulationWorker.\allowbreak{}\_\allowbreak{}\_\allowbreak{}init\_\allowbreak{}\_\allowbreak{}, SimulationWorker.\allowbreak{}kill, StudyWorker.\allowbreak{}\_\allowbreak{}\_\allowbreak{}init\_\allowbreak{}\_\allowbreak{}, StudyWorker.\allowbreak{}run, TaskWorker.\allowbreak{}\_\allowbreak{}\_\allowbreak{}init\_\allowbreak{}\_\allowbreak{}, TaskWorker.\allowbreak{}run\par
+\footnotesize\raggedright\textbf{Selected imports}\quad PyQt6.\allowbreak{}QtCore, circuitbench.\allowbreak{}simulation, circuitbench.\allowbreak{}study\_math, threading\par
+\endgroup
+\clearpage
+\begingroup\plate{Distribution checks}{circuitbench\_gui/smoke\_test.py}{150 lines / 0 classes / 3 functions}
+A source test can locate a dependency from a developer machine. A packaged smoke test checks the assembled application and its embedded resources. Keep that evidence separate from the offscreen source suite.\par\smallskip\textbf{Reconstruction check.} On a clean test account launch the packaged build and run a known divider. Record the resolved executable and result before claiming distribution parity.
+\subsubsection*{Implementation detail}\small \texttt{run\_profile} \hfill Definition at line 15\par\begin{lstlisting}
+def run_profile(window, application, folder, profile):
+    window.project.active = profile
+    window.path = folder / "demo.cwb"
+    window.wave.plot = None
+    window.run()
+    deadline = time.monotonic() + 20
+    while window.process is not None and time.monotonic() < deadline:
+        loop = QEventLoop()
+        QTimer.singleShot(25, loop.quit)
+        loop.exec()
+    application.processEvents()
+    if window.process is not None:
+        window.cancel()
+        raise RuntimeError("Packaged solver timed out")
+    if window.wave.plot is None:
+        raise RuntimeError(window.log.toPlainText())
+    return window.wave.plot
+\end{lstlisting}
+\footnotesize\raggedright\textbf{Related definitions}\quad verify\_\allowbreak{}handwritten, verify\par
+\footnotesize\raggedright\textbf{Selected imports}\quad PyQt6.\allowbreak{}QtCore, circuitbench.\allowbreak{}hdl, circuitbench.\allowbreak{}model, handwritten.\allowbreak{}schematic\_bridge, handwritten.\allowbreak{}vision, pathlib\par
+\endgroup
+\clearpage
+\begingroup\plate{Geometry of a directed graph}{circuitbench\_gui/state\_graph.py}{166 lines / 0 classes / 6 functions}
+The renderer maps an ordered state dictionary and counted transitions to SVG. Forward and returning edges need distinguishable routes. Arrowheads must follow the final path direction even when a row reverses.\par\smallskip\textbf{Reconstruction check.} Create a cycle across a row break. Compare arrow direction and multiplicity with the transition table.
+\subsubsection*{Implementation detail}\small \texttt{render\_state\_graph.arrow} \hfill Definition at line 68\par\begin{lstlisting}
+def arrow(end, previous, color):
+    x, y = end
+    dx, dy = x-previous[0], y-previous[1]
+    length = hypot(dx, dy)
+    dx, dy = dx/length, dy/length
+    ax, ay = x-10*dx, y-10*dy
+    return (f'<polygon points="{x},{y} {ax+4*dy:.2f},{ay-4*dx:.2f} '
+            f'{ax-4*dy:.2f},{ay+4*dx:.2f}" fill="{color}"/>')
+\end{lstlisting}
+\footnotesize\raggedright\textbf{Related definitions}\quad render\_\allowbreak{}state\_\allowbreak{}graph, render\_\allowbreak{}state\_\allowbreak{}graph.\allowbreak{}lane, render\_\allowbreak{}state\_\allowbreak{}graph.\allowbreak{}text, render\_\allowbreak{}state\_\allowbreak{}graph.\allowbreak{}box, render\_\allowbreak{}state\_\allowbreak{}graph.\allowbreak{}stamp\par
+\footnotesize\raggedright\textbf{Selected imports}\quad collections, html, math, textwrap\par
+\endgroup
+\clearpage
+\begingroup\plate{Choosing a projection}{circuitbench\_gui/state\_viewer.py}{290 lines / 2 classes / 14 functions}
+Selecting signals changes the mathematical object being displayed. Dropping a clock can merge states and remove transitions. Recompute the table from the trace whenever the selected dimensions change.\par\smallskip\textbf{Reconstruction check.} Use the four data events from the experiment. Include the clock and then drop it. Check both the state count and the first occurrence times.
+\subsubsection*{Implementation detail}\small \texttt{StateViewer.redraw} \hfill Definition at line 253\par\begin{lstlisting}
+def redraw(self):
+    self.editor.state_table_selection = (self.traces, tuple(self.names))
+    self.show_table(self.tabs.currentIndex())
+    try:
+        data = observed_transitions(self.traces, self.names, limit=64)
+        if not data[0]:
+            raise ValueError("No time has known values for every included signal.")
+    except ValueError as error:
+        self.data = None
+        self.summary.setText(f"{len(self.names)} included signals")
+        self.empty_graph.setText(f"{error} Drop one or more signals to display a graph.")
+        self.empty_graph.show()
+        self.viewport.hide()
+        self.export_button.setEnabled(False)
+        for button in self.zoom_buttons:
+            button.setEnabled(False)
+        return
+    self.data = data
+    self.empty_graph.hide()
+    self.viewport.show()
+    self.export_button.setEnabled(True)
+    for button in self.zoom_buttons:
+        button.setEnabled(True)
+    states, edges, _ = self.data
+    # excerpt continues in Reference.html
+\end{lstlisting}
+\footnotesize\raggedright\textbf{Related definitions}\quad GraphViewport.\allowbreak{}\_\allowbreak{}\_\allowbreak{}init\_\allowbreak{}\_\allowbreak{}, GraphViewport.\allowbreak{}load, GraphViewport.\allowbreak{}set\_\allowbreak{}zoom, GraphViewport.\allowbreak{}zoom\_\allowbreak{}by, GraphViewport.\allowbreak{}resizeEvent .\allowbreak{}.\allowbreak{}.\allowbreak{}\par
+\footnotesize\raggedright\textbf{Selected imports}\quad PyQt6.\allowbreak{}QtCore, PyQt6.\allowbreak{}QtSvgWidgets, PyQt6.\allowbreak{}QtWidgets, circuitbench.\allowbreak{}state\_diagram, desktop\_theme, digital\_tables .\allowbreak{}.\allowbreak{}.\allowbreak{}\par
+\endgroup
+\clearpage
+\begingroup\plate{Persistent plot layouts}{circuitbench\_gui/studies.py}{589 lines / 0 classes / 23 functions}
+A saved arrangement combines trace choices and view parameters. A layout can remain meaningful for a later run only if the required signals exist. Preserve the distinction between plot configuration and measured data.\par\smallskip\textbf{Reconstruction check.} Save an AC layout, reopen it on the original run and then try a run missing one signal. Inspect how the missing trace is handled.
+\subsubsection*{Implementation detail}\small \texttt{save\_layout} \hfill Definition at line 202\par\begin{lstlisting}
+def save_layout(editor):
+    page = current_page(editor)
+    states = []
+    for sub in page.subplots:
+        w = sub.wave
+        state = {k:getattr(w,k) for k in LAYOUT_FIELDS}
+        state.update(columns=[page.plot.names[c] for c in w.columns], x=page.plot.names[w.x_column],
+                     styles={page.plot.names[c]:v for c,v in w.trace_styles.items()},
+                     colors={page.plot.names[c]:v.name() for c,v in w.trace_colors.items()},
+                     background=w.background.name() if w.background else None,
+                     grid_color=w.grid_color.name() if w.grid_color else None,grid=w.grid_visible,
+                     grid_density=w.grid_density, y_grid_density=w.y_grid_density, text_size=w.text_size,
+                     text_color=w.text_color.name() if w.text_color else None,cursor_lines=w.cursor_lines,
+                     cursor=w.cursor_enabled,presentation=w.presentation,zoom=w.zoom,origin=w.zoom_origin,
+                     expression_guides=w.expression_guides.copy(),cursor_step=w.cursor_step,
+                     keyboard_cursor=w.keyboard_cursor)
+        states.append(state)
+    editor.checkpoint()
+    # excerpt continues in Reference.html
+\end{lstlisting}
+\footnotesize\raggedright\textbf{Related definitions}\quad choose, prompt, current\_\allowbreak{}page, overlay, simulate, compare, inspect\_\allowbreak{}project, inspect\_\allowbreak{}selected, archive\_\allowbreak{}part, library, diagnostics .\allowbreak{}.\allowbreak{}.\allowbreak{}\par
+\footnotesize\raggedright\textbf{Selected imports}\quad PyQt6.\allowbreak{}QtCore, PyQt6.\allowbreak{}QtGui, PyQt6.\allowbreak{}QtPrintSupport, PyQt6.\allowbreak{}QtWidgets, bisect, circuitbench.\allowbreak{}model .\allowbreak{}.\allowbreak{}.\allowbreak{}\par
+\endgroup
+\clearpage
+\begingroup\plate{Creating a reusable model}{circuitbench\_gui/subcircuit\_designer.py}{309 lines / 3 classes / 17 functions}
+The exported interface is a contract. Document the external node order, local model dependencies and default parameters. Connect a simple source and load before placing the model into a larger hierarchy.\par\smallskip\textbf{Reconstruction check.} Build a two-port RC network with a common return. Compare its response against a flat equivalent at the cutoff frequency.
+\subsubsection*{Implementation detail}\small \texttt{SubcircuitDesigner.save\_design} \hfill Definition at line 274\par\begin{lstlisting}
+def save_design(self):
+    self.project.subcircuit_design = {"name": self.name.text().strip().upper(), "ports": self.rows()}
+    try:
+        reusable_subcircuit(self.project)
+    except ValueError as error:
+        self.message.setText(str(error))
+        return
+    if self.embedded:
+        self.accept()
+        return
+    default = self.source_path if self.original_is_design else self.source_path.with_name(
+        self.source_path.stem + "-subcircuit.cwb")
+    name, _ = QFileDialog.getSaveFileName(self, "Save reusable subcircuit", str(default),
+                                         "CircuitBench schematic (*.cwb)")
+    if not name:
+        return
+    target = Path(name)
+    if target.suffix.lower() != ".cwb":
+        target = target.with_suffix(".cwb")
+    try:
+        self.project.save(target)
+    except OSError as error:
+        self.message.setText(str(error))
+    # excerpt continues in Reference.html
+\end{lstlisting}
+\footnotesize\raggedright\textbf{Related definitions}\quad SymbolPreview.\allowbreak{}\_\allowbreak{}\_\allowbreak{}init\_\allowbreak{}\_\allowbreak{}, SymbolPreview.\allowbreak{}paintEvent, SymbolPreview.\allowbreak{}mousePressEvent, SymbolPreview.\allowbreak{}mouseReleaseEvent .\allowbreak{}.\allowbreak{}.\allowbreak{}\par
+\footnotesize\raggedright\textbf{Selected imports}\quad PyQt6.\allowbreak{}QtCore, PyQt6.\allowbreak{}QtGui, PyQt6.\allowbreak{}QtWidgets, canvas, circuitbench.\allowbreak{}model, pathlib, types, uuid\par
+\endgroup
+\clearpage
+\begingroup\plate{Progress and user choice}{circuitbench\_gui/update\_dialog.py}{89 lines / 1 class / 4 functions}
+The update dialog mediates a remote check and a user decision. Long work needs a progress surface and a recovery path. A failed check must leave the current project available.\par\smallskip\textbf{Reconstruction check.} Use a simulated network failure and cancel a proposed installation. Verify no application replacement occurs.
+\subsubsection*{Implementation detail}\small \texttt{run\_task} \hfill Definition at line 26\par\begin{lstlisting}
+def run_task(editor, label, task, total=0):
+    worker = UpdateWorker(editor, task)
+    progress = QProgressDialog(label, "Cancel", 0, total, editor)
+    progress.setWindowModality(Qt.WindowModality.WindowModal)
+    progress.setMinimumDuration(0)
+    progress.setAutoClose(False)
+    progress.setAutoReset(False)
+    progress.canceled.connect(worker.cancelled.set)
+    worker.progress.connect(progress.setValue, Qt.ConnectionType.QueuedConnection)
+    loop = QEventLoop()
+    worker.finished.connect(loop.quit, Qt.ConnectionType.QueuedConnection)
+    progress.show()
+    worker.start()
+    loop.exec()
+    worker.wait()
+    result, error, cancelled = worker.result, worker.error, worker.cancelled.is_set()
+    progress.close()
+    progress.deleteLater()
+    worker.deleteLater()
+    if cancelled:
+        if isinstance(result, Path):
+            result.unlink(missing_ok=True)
+        return None, True
+    if error is not None:
+        raise error
+    # excerpt continues in Reference.html
+\end{lstlisting}
+\footnotesize\raggedright\textbf{Related definitions}\quad UpdateWorker.\allowbreak{}\_\allowbreak{}\_\allowbreak{}init\_\allowbreak{}\_\allowbreak{}, UpdateWorker.\allowbreak{}run, check\_\allowbreak{}for\_\allowbreak{}updates\par
+\footnotesize\raggedright\textbf{Selected imports}\quad PyQt6.\allowbreak{}QtCore, PyQt6.\allowbreak{}QtWidgets, http.\allowbreak{}client, pathlib, simulation\_worker\par
+\endgroup
+\clearpage
+\begingroup\plate{Selecting a release asset}{circuitbench\_gui/updater.py}{171 lines / 2 classes / 6 functions}
+A release tag, an asset name and a digest describe different properties. Version ordering determines eligibility. Asset selection identifies what to fetch. A digest can detect changed bytes only relative to a trusted expected value.\par\smallskip\textbf{Reconstruction check.} Use synthetic release metadata with older, equal and newer versions. Test missing and mismatched assets without contacting the release service.
+\subsubsection*{Implementation detail}\small \texttt{newer\_release} \hfill Definition at line 54\par\begin{lstlisting}
+def newer_release(current):
+    with request(LATEST, "application/vnd.github+json") as response:
+        data = json.loads(response.read(2 * 1024 * 1024))
+    tag = data.get("tag_name", "")
+    if version_key(tag) <= version_key(current):
+        return None
+    url = f"https://github.com/{REPOSITORY}/releases/download/{tag}/{ASSET_NAME}"
+    assets = [asset for asset in data.get("assets", []) if asset.get("name") == ASSET_NAME]
+    if len(assets) != 1:
+        raise ValueError("The latest release does not include one Windows executable.")
+    asset = assets[0]
+    digest = re.fullmatch(r"sha256:([a-fA-F0-9]{64})", asset.get("digest") or "")
+    size = asset.get("size")
+    if (asset.get("browser_download_url") != url or asset.get("state") != "uploaded"
+            or type(size) is not int or not 1 <= size <= MAX_SIZE or digest is None):
+        raise ValueError("GitHub did not provide verifiable executable metadata.")
+    return Release(tag, url, size, digest[1].lower())
+\end{lstlisting}
+\footnotesize\raggedright\textbf{Related definitions}\quad version\_\allowbreak{}key, HttpsRedirect.\allowbreak{}redirect\_\allowbreak{}request, request, download, launch\_\allowbreak{}installer\par
+\footnotesize\raggedright\textbf{Selected imports}\quad dataclasses, pathlib, urllib.\allowbreak{}parse, urllib.\allowbreak{}request\par
+\endgroup
+\clearpage
+\begingroup\plate{Filtering commands}{circuitbench\_gui/workbench\_tools.py}{301 lines / 3 classes / 25 functions}
+The palette combines actions and schematic destinations. Search should make a reference such as R3 easy to distinguish from an unrelated command. Resolve the active target again when executing a command after switching documents.\par\smallskip\textbf{Reconstruction check.} Open two projects containing R3. Search and jump in each. Compare the highlighted objects.
+\subsubsection*{Implementation detail}\small \texttt{command\_palette.filter\_entries} \hfill Definition at line 24\par\begin{lstlisting}
+def filter_entries(query):
+    words = query.casefold().split()
+    results.clear()
+    if query.lstrip().startswith(">"):
+        line = query.lstrip()[1:].strip()
+        if line:
+            results.addItem(f"Run Python   \xb7   {line}")
+            results.item(0).setData(Qt.ItemDataRole.UserRole, line)
+            results.setCurrentRow(0)
+        return
+    matches = []
+    for index, (label, detail, _) in enumerate(entries):
+        name = label.casefold()
+        if all(word in f"{name} {detail.casefold()}" for word in words):
+            rank = (name != query.casefold(), not name.startswith(query.casefold()),
+                    not all(word in name for word in words))
+            matches.append((rank, index))
+    for _, index in sorted(matches):
+        label, detail, _ = entries[index]
+        results.addItem(f"{label}   \xb7   {detail}")
+        results.item(results.count() - 1).setData(Qt.ItemDataRole.UserRole, index)
+    results.setCurrentRow(0)
+\end{lstlisting}
+\footnotesize\raggedright\textbf{Related definitions}\quad command\_\allowbreak{}palette, command\_\allowbreak{}palette.\allowbreak{}move\_\allowbreak{}selection, PrecisionValue.\allowbreak{}\_\allowbreak{}\_\allowbreak{}init\_\allowbreak{}\_\allowbreak{}, PrecisionValue.\allowbreak{}keyPressEvent, CanvasMinimap.\allowbreak{}\_\allowbreak{}\_\allowbreak{}init\_\allowbreak{}\_\allowbreak{} .\allowbreak{}.\allowbreak{}.\allowbreak{}\par
+\footnotesize\raggedright\textbf{Selected imports}\quad PyQt6.\allowbreak{}QtCore, PyQt6.\allowbreak{}QtGui, PyQt6.\allowbreak{}QtWidgets, circuitbench.\allowbreak{}commands, circuitbench.\allowbreak{}model, command\_bar\par
+\endgroup
+\clearpage
+\begingroup\plate{Document close semantics}{circuitbench\_gui/workspace.py}{451 lines / 2 classes / 29 functions}
+The close operation is a three-way decision for unsaved work. A cancelled Save As must leave the document open. Embedded code also needs a stable relationship with the circuit that owns it.\par\smallskip\textbf{Reconstruction check.} Modify a code tab, cancel closing it, switch to a schematic and return. Check the cursor, contents and dirty flag.
+\subsubsection*{Implementation detail}\small \texttt{Workspace.approve} \hfill Definition at line 390\par\begin{lstlisting}
+def approve(self,pages):
+    # Validate all close decisions before removing any tab. Embedded saves may
+    # dirty the parent, so handle source decisions first.
+    for page in pages:
+        if isinstance(page,CodeDocument):
+            if page._future is not None:
+                QMessageBox.warning(self,"Verilog running","Wait for the active Verilog run to finish.")
+                return False
+            if not page.confirm_close():
+                return False
+    for page in pages:
+        if isinstance(page,CodeDocument):
+            continue
+        if page.process is not None or getattr(page,"digital_running",False):
+            page.error("Finish or cancel the active simulation before closing.")
+            return False
+        if not page.confirm_discard():
+            return False
+    return True
+\end{lstlisting}
+\footnotesize\raggedright\textbf{Related definitions}\quad confirm, CodeDocument.\allowbreak{}\_\allowbreak{}\_\allowbreak{}init\_\allowbreak{}\_\allowbreak{}, CodeDocument.\allowbreak{}title, CodeDocument.\allowbreak{}content, CodeDocument.\allowbreak{}dirty, CodeDocument.\allowbreak{}update\_\allowbreak{}title .\allowbreak{}.\allowbreak{}.\allowbreak{}\par
+\footnotesize\raggedright\textbf{Selected imports}\quad PyQt6.\allowbreak{}QtCore, PyQt6.\allowbreak{}QtGui, PyQt6.\allowbreak{}QtWidgets, app, circuitbench, circuitbench.\allowbreak{}model, concurrent.\allowbreak{}futures .\allowbreak{}.\allowbreak{}.\allowbreak{}\par
+\endgroup
+\clearpage
+\begingroup\plate{Sharing editor actions}{circuitbench\_gui/workspace\_ribbon.py}{146 lines / 1 class / 6 functions}
+The ribbon presents a subset of existing commands alongside extension contributions. Reusing action objects helps keep checked and enabled state synchronized with menu entries.\par\smallskip\textbf{Reconstruction check.} Toggle a reading from the menu and inspect its ribbon counterpart. Add and remove an extension group while another page is active.
+\subsubsection*{Implementation detail}\small \texttt{WorkspaceRibbon.set\_plugin\_groups} \hfill Definition at line 77\par\begin{lstlisting}
+def set_plugin_groups(self, groups):
+    active = self.plugin_page is not None and self.stack.currentWidget() is self.plugin_page
+    if self.plugin_page is not None:
+        index = self.stack.indexOf(self.plugin_page)
+        self.stack.removeWidget(self.plugin_page)
+        self.tabs.removeTab(index)
+        self.plugin_page.deleteLater()
+        self.plugin_page = None
+    if groups:
+        self.plugin_page = self.page(groups)
+        for _, actions in groups:
+            for action in actions:
+                action.setParent(self.plugin_page)
+        self.stack.addWidget(self.plugin_page)
+        index = self.tabs.addTab("Plugins")
+        if active:
+            self.tabs.setCurrentIndex(index)
+\end{lstlisting}
+\footnotesize\raggedright\textbf{Related definitions}\quad WorkspaceRibbon.\allowbreak{}\_\allowbreak{}\_\allowbreak{}init\_\allowbreak{}\_\allowbreak{}, WorkspaceRibbon.\allowbreak{}set\_\allowbreak{}analysis, WorkspaceRibbon.\allowbreak{}set\_\allowbreak{}expanded, WorkspaceRibbon.\allowbreak{}command, WorkspaceRibbon.\allowbreak{}page\par
+\footnotesize\raggedright\textbf{Selected imports}\quad PyQt6.\allowbreak{}QtCore, PyQt6.\allowbreak{}QtWidgets\par
+\endgroup
+\clearpage\section{Handwriting and reconstruction}
+\begingroup\plate{A paired drawing surface}{handwritten/canvas\_sharing.py}{313 lines / 1 class / 12 functions}
+An external drawing surface and the desktop can observe different revisions. Publishing an independent payload keeps a later local stroke from changing an in-flight message. Session identity matters when restarting sharing.\par\smallskip\textbf{Reconstruction check.} Connect a second surface in a controlled test network, make one stroke and stop sharing. Check the old session cannot update a new drawing.
+\subsubsection*{Implementation detail}\small \texttt{CanvasSharing.publish\_canvas} \hfill Definition at line 81\par\begin{lstlisting}
+def publish_canvas(self):
+    if self.share_photo[0]!=self.page_id:
+        photo=None if self.source.isNull() else "data:image/png;base64,"+base64.b64encode(png(self.source)).decode("ascii")
+        self.share_photo=(self.page_id,photo)
+    self.share.publish(copy.deepcopy({
+        "page":self.page_id,"size":self.size_px,
+        "records":[{key:record[key] for key in ("id","kind","rings","width","color","highlight","label","review","text_override","ocr")
+                    if key in record} for record in self.records
+                   if record.get("review") not in ("rejected","superseded")],
+        "annotations":self.annotations.isChecked(),
+        "photo_key":self.page_id if self.reference.isChecked() and self.share_photo[1] else None,
+        "opacity":.32,
+        "paper":"Plain",
+        "message":self.web_status,
+        "busy":self.share_busy(),
+    }),self.share_photo[1] if self.reference.isChecked() else None)
+\end{lstlisting}
+\footnotesize\raggedright\textbf{Related definitions}\quad CanvasSharing.\allowbreak{}share\_\allowbreak{}busy, CanvasSharing.\allowbreak{}toggle\_\allowbreak{}canvas\_\allowbreak{}share, CanvasSharing.\allowbreak{}show\_\allowbreak{}pairing, CanvasSharing.\allowbreak{}stop\_\allowbreak{}sharing .\allowbreak{}.\allowbreak{}.\allowbreak{}\par
+\footnotesize\raggedright\textbf{Selected imports}\quad PyQt6.\allowbreak{}QtCore, PyQt6.\allowbreak{}QtGui, PyQt6.\allowbreak{}QtNetwork, PyQt6.\allowbreak{}QtWidgets, drawing\_inputs, geometry, image\_conversion .\allowbreak{}.\allowbreak{}.\allowbreak{}\par
+\endgroup
+\clearpage
+\begingroup\plate{Reading component values}{handwritten/component\_values.py}{300 lines / 0 classes / 11 functions}
+A glyph near a component may be a reference, a unit or a value. Normalize recognized text carefully because a mistaken prefix can change resistance by several orders of magnitude. Keep the crop available for review.\par\smallskip\textbf{Reconstruction check.} Compare 1k, 10k and a poorly separated decimal point. Inspect the numerical value ultimately written to the deck.
+\subsubsection*{Implementation detail}\small \texttt{parse\_value} \hfill Definition at line 152\par\begin{lstlisting}
+def parse_value(text,kind):
+    if kind not in EXPECTED:
+        return None
+    cleaned="".join(text.strip().split()).replace("\u03bc","u").replace("u","u")
+    if len(cleaned)>1 and cleaned[0] in "Il|":
+        cleaned="1"+cleaned[1:]
+    match=VALUE.fullmatch(cleaned)
+    if not match:
+        return None
+    number,prefix,unit=match.groups()
+    if unit and unit.casefold() not in EXPECTED[kind]:
+        return None
+    if not unit and (kind!="R" or prefix.lower() not in {"k","m","meg"}):
+        return None
+    number=number.replace(",",".")
+    if float(number)<=0 and kind not in ("V","I"):
+        return None
+    suffix="meg" if prefix=="M" else prefix.lower()
+    return ("DC " if kind in ("V","I") else "")+number+suffix
+\end{lstlisting}
+\footnotesize\raggedright\textbf{Related definitions}\quad encoding, local\_\allowbreak{}text, text\_\allowbreak{}candidates, text\_\allowbreak{}candidates.\allowbreak{}clean, ohm\_\allowbreak{}prefix, read\_\allowbreak{}regions, values\_\allowbreak{}for\_\allowbreak{}text, assignment, assign\_\allowbreak{}values .\allowbreak{}.\allowbreak{}.\allowbreak{}\par
+\footnotesize\raggedright\textbf{Selected imports}\quad collections, handwriting\_ocr, pathlib, tempfile, vision\par
+\endgroup
+\clearpage
+\begingroup\plate{Preparing recognition inputs}{handwritten/drawing\_inputs.py}{33 lines / 0 classes / 3 functions}
+A drawn page can carry both rendered pixels and structured annotations. A crop changes the coordinate origin. All detections need the inverse transform before their locations can be compared with original ink.\par\smallskip\textbf{Reconstruction check.} Translate every stroke by the same offset and compare relative component positions after conversion.
+\subsubsection*{Implementation detail}\small \texttt{drawing\_payload} \hfill Definition at line 14\par\begin{lstlisting}
+def drawing_payload(records, size, transform=(1, 0, 0), **metadata):
+    return {
+        "format": "circuitbench-drawing", "version": 1,
+        "coordinates": "page pixels, origin top left",
+        "size": size, "transform": transform, "records": records, **metadata,
+    }
+\end{lstlisting}
+\footnotesize\raggedright\textbf{Related definitions}\quad png, annotation\_\allowbreak{}payload\par
+\footnotesize\raggedright\textbf{Selected imports}\quad PyQt6.\allowbreak{}QtCore\par
+\endgroup
+\clearpage
+\begingroup\plate{Editing ink}{handwritten/drawing\_window.py}{1246 lines / 4 classes / 90 functions}
+A partial erasure changes one continuous stroke into multiple fragments. The editor must replace the affected record without joining the endpoints across the gap. Undo should restore the original ordered points.\par\smallskip\textbf{Reconstruction check.} Erase the middle of a line, export it, then undo. Count the resulting continuous paths at each step.
+\subsubsection*{Implementation detail}\small \texttt{DrawingWindow.replace\_erased\_fragments} \hfill Definition at line 586\par\begin{lstlisting}
+def replace_erased_fragments(self, fragments):
+    if not fragments:
+        return
+    self.remember()
+    records=[]
+    for record in self.records:
+        if record["id"] in fragments:
+            records.extend(fragments[record["id"]])
+            continue
+        members=record.get("member_ids",[])
+        if set(members)&fragments.keys():
+            record["member_ids"]=[ident for member in members
+                                  for ident in ([item["id"] for item in fragments[member]]
+                                                if member in fragments else [member])]
+            record["review"]="pending"
+        records.append(record)
+    self.records=records
+    self.board.scene().clearSelection()
+    self.refresh()
+\end{lstlisting}
+\footnotesize\raggedright\textbf{Related definitions}\quad pen, shape, rasterize\_\allowbreak{}drawing, Board.\allowbreak{}\_\allowbreak{}\_\allowbreak{}init\_\allowbreak{}\_\allowbreak{}, Board.\allowbreak{}resizeEvent, Board.\allowbreak{}update\_\allowbreak{}zoom, Board.\allowbreak{}fit, Board.\allowbreak{}fit\_\allowbreak{}selection, Board.\allowbreak{}zoom .\allowbreak{}.\allowbreak{}.\allowbreak{}\par
+\footnotesize\raggedright\textbf{Selected imports}\quad PyQt6.\allowbreak{}QtCore, PyQt6.\allowbreak{}QtGui, PyQt6.\allowbreak{}QtWidgets, canvas\_sharing, component\_values, drawing\_inputs, geometry .\allowbreak{}.\allowbreak{}.\allowbreak{}\par
+\endgroup
+\clearpage
+\begingroup\plate{Validating a drawing}{handwritten/geometry.py}{33 lines / 0 classes / 1 function}
+Recognition assumes a well-formed collection of records. Shape metadata and point sequences must agree before geometric operations. Rejecting malformed input early keeps later diagnostics associated with the imported drawing.\par\smallskip\textbf{Reconstruction check.} Pass a non-list container and an invalid shape record. Confirm validation ends before a recognition job begins.
+\subsubsection*{Implementation detail}\small \texttt{validate} \hfill Definition at line 5\par\begin{lstlisting}
+def validate(records):
+    import math
+
+    if not isinstance(records, list):
+        raise ValueError("Project records must be a list.")
+    for record in records:
+        kind, rings = record["kind"], record["rings"]
+        minimum = {"outline": 3, "ink": 2, "component": 2, "terminal": 1, "note": 1}.get(kind)
+        if minimum is None or not isinstance(rings, list) or not rings:
+            raise ValueError("Invalid vector record.")
+        for ring in rings:
+            if len(ring) < minimum or any(
+                len(point) != 2 or any(type(value) not in (int, float) or not math.isfinite(value)
+                                       or abs(value) > 100_000 for value in point)
+                for point in ring
+            ):
+                raise ValueError("Invalid vector coordinates.")
+        if kind in ("ink", "component") and len(rings) != 1:
+            raise ValueError("Strokes and boxes must have one path.")
+        if kind == "ink" and (type(record["width"]) not in (int, float) or not 0 < record["width"] <= 30):
+            raise ValueError("Invalid pen width.")
+        if kind=="ink" and "color" in record and (
+    # excerpt continues in Reference.html
+\end{lstlisting}
+\endgroup
+\clearpage
+\begingroup\plate{Loading a recognizer}{handwritten/handwriting\_ocr.py}{76 lines / 0 classes / 4 functions}
+Character recognition depends on model files and preprocessing. Preserve the distinction between an unavailable recognizer and an inference that returned no usable text. Report accuracy separately for characters and complete values.\par\smallskip\textbf{Reconstruction check.} Prepare a fixed set of labeled crops. Record exact-string accuracy and the frequency of errors that alter a unit prefix.
+\subsubsection*{Implementation detail}\small \texttt{recognize} \hfill Definition at line 72\par\begin{lstlisting}
+def recognize(regions):
+    try:
+        return _recognize(regions)
+    except (ValueError, RuntimeError, OSError):
+        return [""]*len(regions)
+\end{lstlisting}
+\footnotesize\raggedright\textbf{Related definitions}\quad load, load.\allowbreak{}session, \_\allowbreak{}recognize\par
+\footnotesize\raggedright\textbf{Selected imports}\quad functools, model\_paths\par
+\endgroup
+\clearpage
+\begingroup\plate{Reading raster input}{handwritten/image\_conversion.py}{23 lines / 0 classes / 1 function}
+Imported images can differ in resolution, orientation and contrast. Geometric comparisons require consistent pixel coordinates. Keep an unmodified reference for auditing any conversion.\par\smallskip\textbf{Reconstruction check.} Load a test image with distinct corner marks. Verify the dimensions and inspect the ordering of those marks after conversion.
+\subsubsection*{Implementation detail}\small \texttt{read\_image} \hfill Definition at line 10\par\begin{lstlisting}
+def read_image(path):
+    reader = QImageReader(str(path))
+    reader.setAutoTransform(True)
+    size = reader.size()
+    if size.isValid() and max(size.width(), size.height()) > 2200:
+        reader.setScaledSize(size.scaled(2200, 2200, Qt.AspectRatioMode.KeepAspectRatio))
+    image = reader.read()
+    if image.isNull():
+        raise ValueError(reader.errorString())
+    source = QImage(image.size(), QImage.Format.Format_RGB32)
+    source.fill(QColor("white"))
+    with QPainter(source) as painter:
+        painter.drawImage(0, 0, image)
+    return source
+\end{lstlisting}
+\footnotesize\raggedright\textbf{Selected imports}\quad PyQt6.\allowbreak{}QtCore, PyQt6.\allowbreak{}QtGui\par
+\endgroup
+\clearpage
+\begingroup\plate{Segment erasure}{handwritten/ink\_tools.py}{47 lines / 0 classes / 3 functions}
+A stroke can cross an eraser even when neither stored endpoint lies inside it. Geometry at the segment level prevents a sparse sample from skipping the contact. Preserve ordering when joining surviving pieces.\par\smallskip\textbf{Reconstruction check.} Draw a long segment using only two points and erase its midpoint. Compare the result with a densely sampled copy.
+\subsubsection*{Implementation detail}\small \texttt{erase\_segments} \hfill Definition at line 7\par\begin{lstlisting}
+def erase_segments(points, area, step):
+    """Clip a polyline to the outside of an eraser path."""
+    def inside(point):
+        return area.contains(QPointF(*point))
+
+    def mix(a,b,fraction):
+        return [a[i]+(b[i]-a[i])*fraction for i in range(2)]
+
+    pieces=[]
+    run=[] if inside(points[0]) else [points[0]]
+    previous=points[0]
+    was_inside=inside(previous)
+    changed=was_inside
+    for a,b in zip(points,points[1:]):
+        count=max(1,ceil(dist(a,b)/step))
+        for i in range(1,count+1):
+            current=mix(a,b,i/count)
+            hit=inside(current)
+            if hit!=was_inside:
+                left,right=previous,current
+                for _ in range(8):
+                    middle=mix(left,right,.5)
+                    if inside(middle)==was_inside:
+                        left=middle
+                    else:
+    # excerpt continues in Reference.html
+\end{lstlisting}
+\footnotesize\raggedright\textbf{Related definitions}\quad erase\_\allowbreak{}segments.\allowbreak{}inside, erase\_\allowbreak{}segments.\allowbreak{}mix\par
+\footnotesize\raggedright\textbf{Selected imports}\quad PyQt6.\allowbreak{}QtCore, math\par
+\endgroup
+\clearpage
+\begingroup\plate{Serving the paired canvas}{handwritten/lan\_canvas.py}{146 lines / 3 classes / 12 functions}
+Serving a drawing exposes a boundary between a browser and the desktop. Pairing information belongs to a single session. Limit the lifetime of the session and keep access tokens out of saved research data.\par\smallskip\textbf{Reconstruction check.} Test access with a fresh pairing and after ending it. Verify the local drawing remains accessible independently.
+\subsubsection*{Implementation detail}\small \texttt{CanvasShare.\_\_init\_\_.Handler.authorize} \hfill Definition at line 68\par\begin{lstlisting}
+def authorize(self, claim=False):
+    token = self.headers.get("Authorization", "")
+    client = self.headers.get("X-Studio-Client", "")
+    if not hmac.compare_digest(token.encode(), f"Bearer {share.token}".encode()) or not (
+        16 <= len(client) <= 90 and all(c.isascii() and (c.isalnum() or c in "-_") for c in client)
+    ):
+        self.send_json(403, {"error": "Open the pairing link shown in CircuitBench."})
+        return False
+    with share.lock:
+        if claim and share.client is None:
+            share.client = client
+        allowed = share.client == client
+    if not allowed:
+        self.send_json(409, {"error": "Another device is paired. Stop sharing in CircuitBench to reset it."})
+    return allowed
+\end{lstlisting}
+\footnotesize\raggedright\textbf{Related definitions}\quad StudioServer.\allowbreak{}server\_\allowbreak{}bind, CanvasShare.\allowbreak{}\_\allowbreak{}\_\allowbreak{}init\_\allowbreak{}\_\allowbreak{}, CanvasShare.\allowbreak{}\_\allowbreak{}\_\allowbreak{}init\_\allowbreak{}\_\allowbreak{}.\allowbreak{}Handler.\allowbreak{}setup, CanvasShare.\allowbreak{}\_\allowbreak{}\_\allowbreak{}init\_\allowbreak{}\_\allowbreak{}.\allowbreak{}Handler.\allowbreak{}log\_\allowbreak{}message .\allowbreak{}.\allowbreak{}.\allowbreak{}\par
+\footnotesize\raggedright\textbf{Selected imports}\quad http.\allowbreak{}server, pathlib, queue, secrets, threading\par
+\endgroup
+\clearpage
+\begingroup\plate{Locating optional models}{handwritten/model\_paths.py}{16 lines / 0 classes / 1 function}
+A source checkout resolves assets relative to the module. A frozen executable has a different location and can use an adjacent model directory. Reproducible evaluation requires recording the chosen model bytes separately from the Python revision.\par\smallskip\textbf{Reconstruction check.} Compare resolved paths in source and packaged runs, then hash the model files. A shared filename alone cannot establish equality.
+\subsubsection*{Implementation detail}\small \texttt{model\_directory} \hfill Definition at line 6\par\begin{lstlisting}
+"""Locate user-provided local models in source and packaged installations."""
+from pathlib import Path
+import sys
+
+
+def model_directory():
+    if getattr(sys,"frozen",False):
+        directory=Path(sys.executable).resolve().parent
+        adjacent=directory/"models"
+        if directory.parent.name=="build" and not (adjacent/"best.onnx").is_file():
+            return directory.parent.parent/"models"
+        return adjacent
+    return Path(__file__).resolve().parent.parent/"models"
+
+
+MODELS=model_directory()
+\end{lstlisting}
+\footnotesize\raggedright\textbf{Selected imports}\quad pathlib\par
+\endgroup
+\clearpage
+\begingroup\plate{From a link to a QR image}{handwritten/pairing.py}{81 lines / 1 class / 4 functions}
+The QR image is an encoding of a connection link. Its readability depends on physical size and quiet margins. An image captured during testing can contain session information and should be handled as sensitive.\par\smallskip\textbf{Reconstruction check.} Encode an inert example link and decode it at two display scales. Verify the decoded string exactly.
+\subsubsection*{Implementation detail}\small \texttt{qr\_image} \hfill Definition at line 9\par\begin{lstlisting}
+def qr_image(link):
+    import segno
+
+    qr=segno.make_qr(link,error="m")
+    scale,border=7,4
+    width,height=qr.symbol_size(scale=scale,border=border)
+    image=QImage(width,height,QImage.Format.Format_RGB32)
+    image.fill(QColor("white"))
+    with QPainter(image) as painter:
+        ink=QColor("black")
+        for y,row in enumerate(qr.matrix):
+            for x,module in enumerate(row):
+                if module:
+                    painter.fillRect((x+border)*scale,(y+border)*scale,scale,scale,ink)
+    return image
+\end{lstlisting}
+\footnotesize\raggedright\textbf{Related definitions}\quad PairingDialog.\allowbreak{}\_\allowbreak{}\_\allowbreak{}init\_\allowbreak{}\_\allowbreak{}, PairingDialog.\allowbreak{}show\_\allowbreak{}link, PairingDialog.\allowbreak{}copy\_\allowbreak{}link\par
+\footnotesize\raggedright\textbf{Selected imports}\quad PyQt6.\allowbreak{}QtCore, PyQt6.\allowbreak{}QtGui, PyQt6.\allowbreak{}QtWidgets\par
+\endgroup
+\clearpage
+\begingroup\plate{Recovering wire geometry}{handwritten/reconstruction.py}{461 lines / 0 classes / 12 functions}
+Thick pen strokes occupy an area where a circuit graph needs a path. Thinning supports centerline reasoning. Small gaps and accidental contacts can still change the topology. Evaluate connectivity against labeled endpoints.\par\smallskip\textbf{Reconstruction check.} Compare a crossing and a marked junction at several stroke widths. Record false merges separately from missed connections.
+\subsubsection*{Implementation detail}\small \texttt{thin\_wire\_mask} \hfill Definition at line 89\par\begin{lstlisting}
+def thin_wire_mask(mask):
+    """Find four-way branches on a thinned mask before assigning connectivity."""
+    ink = np.pad(mask > 0, 1)
+    while True:
+        changed = False
+        for second in (False, True):
+            n = (ink[:-2,1:-1], ink[:-2,2:], ink[1:-1,2:], ink[2:,2:],
+                 ink[2:,1:-1], ink[2:,:-2], ink[1:-1,:-2], ink[:-2,:-2])
+            degree = sum(part.astype(np.uint8) for part in n)
+            turns = sum((~a & b).astype(np.uint8) for a,b in zip(n, n[1:]+n[:1]))
+            a,b,c,d = n[0],n[2],n[4],n[6]
+            protected = ((a & b & d) | (a & c & d)) if second else ((a & b & c) | (b & c & d))
+            body = ink[1:-1,1:-1]
+            remove = body & (degree >= 2) & (degree <= 6) & (turns == 1) & ~protected
+            if remove.any():
+                body[remove] = False
+                changed = True
+        if not changed:
+            break
+    return body.copy(), degree, turns
+\end{lstlisting}
+\footnotesize\raggedright\textbf{Related definitions}\quad boxes, layout, rotate, probe, unmarked\_\allowbreak{}crossings, repair\_\allowbreak{}gaps, repair\_\allowbreak{}gaps.\allowbreak{}tangent, recover\_\allowbreak{}payload, recover, recover.\allowbreak{}root .\allowbreak{}.\allowbreak{}.\allowbreak{}\par
+\footnotesize\raggedright\textbf{Selected imports}\quad collections, component\_values, source\_orientation, vision\par
+\endgroup
+\clearpage
+\begingroup\plate{Placing reviewed components}{handwritten/schematic\_bridge.py}{246 lines / 2 classes / 13 functions}
+Reconstruction converts continuous drawing positions to grid positions with space for pins. A visually similar layout may be electrically incorrect. Retain the mapping between candidate endpoints and placed terminals for subsequent routing.\par\smallskip\textbf{Reconstruction check.} Place two nearby resistors and verify each proposed connection against a hand-labeled net list before accepting the draft.
+\subsubsection*{Implementation detail}\small \texttt{placement\_lanes} \hfill Definition at line 20\par\begin{lstlisting}
+def placement_lanes(components, axis):
+    if not components:
+        return {}
+    # Group nearby source coordinates, then remove empty space between lanes.
+    ordered=sorted(components,key=lambda component:component["at"][axis])
+    span=median(c["bbox"][axis+2]-c["bbox"][axis] for c in components)
+    separation=max(7,span*(.72 if axis==1 else 1))
+    centers=[]
+    lanes={}
+    for component in ordered:
+        position=component["at"][axis]
+        if not centers or position-centers[-1]>separation:
+            centers.append(position)
+        lanes[component["ref"]]=len(centers)-1
+    return lanes
+\end{lstlisting}
+\footnotesize\raggedright\textbf{Related definitions}\quad trace\_\allowbreak{}guides, trace\_\allowbreak{}guides.\allowbreak{}convert, build\_\allowbreak{}project, build\_\allowbreak{}project.\allowbreak{}label\_\allowbreak{}part, SourceView.\allowbreak{}\_\allowbreak{}\_\allowbreak{}init\_\allowbreak{}\_\allowbreak{}, SourceView.\allowbreak{}showEvent .\allowbreak{}.\allowbreak{}.\allowbreak{}\par
+\footnotesize\raggedright\textbf{Selected imports}\quad PyQt6.\allowbreak{}QtCore, PyQt6.\allowbreak{}QtGui, PyQt6.\allowbreak{}QtWidgets, bisect, circuitbench, collections, schematic\_router, statistics\par
+\endgroup
+\clearpage
+\begingroup\plate{Searching a path to a net}{handwritten/schematic\_router.py}{123 lines / 0 classes / 5 functions}
+The search expands four grid neighbors and keeps an incoming direction in its state. Distance to the goal bounding box supplies a lower bound on the Manhattan steps to any goal. A route can attach to an existing tree instead of returning to its first terminal.\par\smallskip\textbf{Reconstruction check.} Route around a blocked rectangle. Verify every segment is orthogonal, clear of obstacles and connected to an allowed goal.
+\subsubsection*{Implementation detail}\small \texttt{path\_to\_tree} \hfill Definition at line 12\par\begin{lstlisting}
+def path_to_tree(start, goals, blocked, bounds, guide):
+    if start in goals:
+        return [start]
+    left,top,right,bottom=bounds
+    index=count()
+    gx,gy=zip(*goals)
+    low_x,high_x,low_y,high_y=min(gx),max(gx),min(gy),max(gy)
+    def h(point):
+        x,y=point
+        return max(low_x-x,0,x-high_x)+max(low_y-y,0,y-high_y)
+    first=(start,-1)
+    queue=[(h(start),0,next(index),first)]
+    costs={first:0}
+    parents={}
+    while queue:
+        _,cost,_,state=heappop(queue)
+        if cost!=costs[state]:
+            continue
+        point,direction=state
+        if point in goals:
+            path=[point]
+            while state in parents:
+                state=parents[state]
+                path.append(state[0])
+            return path[::-1]
+    # excerpt continues in Reference.html
+\end{lstlisting}
+\footnotesize\raggedright\textbf{Related definitions}\quad distance, path\_\allowbreak{}to\_\allowbreak{}tree.\allowbreak{}h, segments, route\_\allowbreak{}nets\par
+\footnotesize\raggedright\textbf{Selected imports}\quad heapq, itertools\par
+\endgroup
+\clearpage
+\begingroup\plate{Inferring source polarity}{handwritten/source\_orientation.py}{53 lines / 0 classes / 2 functions}
+A source rotated by half a turn may occupy the same footprint while reversing its voltage. Orientation evidence needs to survive the conversion from drawing coordinates into the schematic grid.\par\smallskip\textbf{Reconstruction check.} Rotate one marked source through four orientations. Compare the positive terminal and sign of the voltage across a known load.
+\subsubsection*{Implementation detail}\small \texttt{source\_rotation} \hfill Definition at line 5\par\begin{lstlisting}
+def source_rotation(mask, rect, name, rotation):
+    left, top, right, bottom = rect
+    crop = mask[top:bottom, left:right]
+    # Express the first candidate's positive terminal at the top. An opposite
+    # orientation then swaps the two matching leads without changing the axis.
+    upright = np.rot90(crop, rotation - 1)
+    y, x = np.nonzero(upright)
+    x = (2*x + 1)/upright.shape[1] - 1
+    y = (2*y + 1)/upright.shape[0] - 1
+    inner = x*x + y*y < .70**2
+    x, y = x[inner], y[inner]
+    if len(x) < 12:
+        return None
+    if name == "current":
+        # The arrowhead places ink on both sides of the shaft toward its tip.
+        # Ignore the shaft and tolerate an off-center or slightly slanted stem.
+        center = np.median(x)
+        side = abs(x-center) > .12
+        top_wings, bottom_wings = side & (y < -.07), side & (y > .07)
+        a, b = np.count_nonzero(top_wings), np.count_nonzero(bottom_wings)
+        if max(a,b) < 6 or abs(a-b) < max(4, .25*max(a,b)):
+            return None
+        wings = top_wings if a>b else bottom_wings
+        if not (np.any(x[wings]<center-.12) and np.any(x[wings]>center+.12)):
+            return None
+    # excerpt continues in Reference.html
+\end{lstlisting}
+\footnotesize\raggedright\textbf{Related definitions}\quad source\_\allowbreak{}rotation.\allowbreak{}spans\par
+\endgroup
+\clearpage
+\begingroup\plate{Editable vector interchange}{handwritten/vector\_io.py}{169 lines / 0 classes / 6 functions}
+The vector reader targets the subset emitted by the drawing tools. A path can carry several commands and subpaths. Round trips must preserve open ends because closing one path can create an unintended connection.\par\smallskip\textbf{Reconstruction check.} Export two separate strokes and reload them. Compare endpoint coordinates, path count and stroke widths.
+\subsubsection*{Implementation detail}\small \texttt{parse\_path} \hfill Definition at line 90\par\begin{lstlisting}
+def parse_path(data):
+    rings = []
+    command = None
+    closed = False
+    pos = 0
+    for match in TOKEN.finditer(data):
+        if data[pos:match.start()].strip() or (command == "Z" and not match[1]):
+            raise ValueError("Only Studio's straight-line SVG paths can be edited.")
+        pos = match.end()
+        if match[1]:
+            command = match[1]
+            if command == "M":
+                rings.append([])
+            elif not rings or not rings[-1]:
+                raise ValueError("Invalid SVG path.")
+            closed = closed or command == "Z"
+        elif command in ("M", "L"):
+            rings[-1].append([float(match[2]), float(match[3])])
+            command = "L"
+        else:
+            raise ValueError("Invalid SVG path.")
+    if not rings or data[pos:].strip():
+        raise ValueError("Invalid SVG path.")
+    return rings, closed
+\end{lstlisting}
+\footnotesize\raggedright\textbf{Related definitions}\quad split\_\allowbreak{}outline, split\_\allowbreak{}outline.\allowbreak{}cell, erase\_\allowbreak{}outline, individual, read\_\allowbreak{}svg\par
+\footnotesize\raggedright\textbf{Selected imports}\quad PyQt6.\allowbreak{}QtCore, PyQt6.\allowbreak{}QtGui, collections, geometry, xml.\allowbreak{}etree.\allowbreak{}ElementTree\par
+\endgroup
+\clearpage
+\begingroup\plate{Decoding symbol proposals}{handwritten/vision.py}{156 lines / 0 classes / 6 functions}
+An optional detector generates candidates from pixels. Confidence thresholds trade missed symbols against proposals requiring correction. Detection and connection accuracy require different ground truth. Keep the model identity and threshold with each result.\par\smallskip\textbf{Reconstruction check.} Count matched boxes at a fixed overlap threshold, then score pin connectivity independently. Report both denominators.
+\subsubsection*{Implementation detail}\small \texttt{decode} \hfill Definition at line 60\par\begin{lstlisting}
+def decode(output, confidence):
+    import cv2
+    import numpy as np
+
+    if output.ndim != 3 or output.shape[0] != 1:
+        raise ValueError(f"Unsupported detection output shape {output.shape}.")
+    rows = output[0]
+    if rows.shape[1] == 6:
+        return rows[np.all(np.isfinite(rows), axis=1) & (rows[:, 4] >= confidence)]
+    if rows.shape[0] < 5 or rows.shape[1] <= rows.shape[0]:
+        raise ValueError(f"Unsupported detection output shape {output.shape}.")
+    scores = rows[4:].max(axis=0)
+    classes = rows[4:].argmax(axis=0)
+    keep = np.isfinite(scores) & (scores >= confidence) & np.all(np.isfinite(rows[:4]), axis=0)
+    centers = rows[:4, keep].T
+    scores, classes = scores[keep], classes[keep]
+    boxes = np.column_stack((centers[:, :2] - centers[:, 2:] / 2, centers[:, 2:]))
+    valid = np.all(boxes[:, 2:] > 0, axis=1)
+    boxes, scores, classes = boxes[valid], scores[valid], classes[valid]
+    detections = []
+    for class_id in np.unique(classes):
+        indices = np.flatnonzero(classes == class_id)
+        selected = cv2.dnn.NMSBoxes(boxes[indices].tolist(), scores[indices].tolist(), confidence, 0.45)
+    # excerpt continues in Reference.html
+\end{lstlisting}
+\footnotesize\raggedright\textbf{Related definitions}\quad pixels, trace, load\_\allowbreak{}detector, detect\_\allowbreak{}run, detect\par
+\footnotesize\raggedright\textbf{Selected imports}\quad PyQt6.\allowbreak{}QtGui, model\_paths\par
+\endgroup

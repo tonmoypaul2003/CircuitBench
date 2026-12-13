@@ -1,0 +1,25 @@
+\begin{thebibliography}{1}
+
+\bibitem{mna}
+Chung-Wen Ho, Albert~E. Ruehli, and Pierce~A. Brennan.
+\newblock The modified nodal approach to network analysis.
+\newblock {\em IEEE Transactions on Circuits and Systems}, 22(6), 1975.
+\newblock \url{https://web.engr.oregonstate.edu/~karti/ece521/mna.pdf}.
+
+\bibitem{ng}
+{ngspice project}.
+\newblock Documentation and simulator manuals.
+\newblock \url{https://ngspice.sourceforge.io/docs.html}.
+
+\bibitem{icarus}
+{Icarus Verilog project}.
+\newblock Getting started with icarus verilog.
+\newblock
+  \url{https://steveicarus.github.io/iverilog/usage/getting_started.html}.
+
+\bibitem{cb}
+{CircuitBench project}.
+\newblock Desktop and engineering library, source and test suite.
+\newblock \url{https://github.com/tonmoypaul2003/CircuitBench/tree/f84c050}.
+
+\end{thebibliography}
