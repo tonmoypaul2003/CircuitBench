@@ -1712,6 +1712,46 @@ class GuiTests(unittest.TestCase):
         self.window.restore(self.window.undo_stack, self.window.redo_stack)
         self.assertNotIn("OP07", self.window.project.subcircuits)
 
+    def test_label_placement_prompts_and_confirms_existing_net(self):
+        from unittest.mock import patch
+        from PyQt6.QtWidgets import QMessageBox
+        editor = self.window
+        editor.replace(example())
+        editor.set_mode("N")
+        before = editor.project.dump()
+        with patch("circuitbench_gui.app.QInputDialog.getText", return_value=("out", True)), \
+             patch("circuitbench_gui.app.QMessageBox.question", return_value=QMessageBox.StandardButton.No):
+            editor.place_part((40, 40))
+        self.assertEqual(editor.project.dump(), before)
+        with patch("circuitbench_gui.app.QInputDialog.getText", return_value=("fresh", True)):
+            editor.place_part((40, 40))
+        self.assertEqual(editor.project.parts[-1].value, "fresh")
+
+    def test_mapped_transistor_import_diagnostics_and_save(self):
+        from circuitbench_gui.subcircuit_designer import SubcircuitDesigner
+        from circuitbench.model import Part, Project
+        from tests.test_digital_schematic import connect
+        source = Project()
+        transistor = Part("Q1", "Q", 0, 0, "GENERIC_NPN", port_names=["C", "B", "E"])
+        source.parts.append(transistor)
+        for pin, name in zip(transistor.pins(), ("vcc", "inp", "vee")):
+            connect(source, pin, name)
+        dialog = SubcircuitDesigner(self.window, source, Path("core.cwb"), embedded=True)
+        dialog.name.setText("CORE")
+        self.assertIn("Q1 pin 2", dialog.table.cellWidget(1, 1).itemText(
+            dialog.table.cellWidget(1, 1).findData("inp")))
+        dialog.table.setCurrentCell(1, 0)
+        dialog.remove_port()
+        dialog.save_design()
+        self.assertIn("dangling terminal on inp", dialog.message.text())
+        self.assertFalse(dialog.copy_details.isHidden())
+        self.assertEqual(dialog.affected_nets.currentText(), "inp")
+        self.assertIsNone(source.subcircuit_design)
+        dialog.add_port(dict(name="INP", net="inp", side="Left"))
+        dialog.save_design()
+        self.assertEqual(dialog.result(), 1)
+        self.assertEqual(len(source.subcircuit_design["ports"]), 3)
+
     def test_reusable_cwb_import_and_symbol(self):
         from circuitbench_gui.subcircuit_designer import SubcircuitDesigner
 

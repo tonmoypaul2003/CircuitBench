@@ -943,6 +943,13 @@ def _require_analog(parts):
         raise ValueError("Native digital parts use Digital simulation. Use the XSPICE gate models for SPICE circuits.")
 
 
+class ConnectivityError(ValueError):
+    """Electrical validation failure with affected source net names."""
+    def __init__(self, message, nets):
+        super().__init__(message)
+        self.nets = tuple(dict.fromkeys(nets))
+
+
 def compile_circuit(project, measurements, ports=None, scope="", depth=0):
     if not isinstance(project, ElectricalSnapshot):
         _require_analog(project.parts)
@@ -953,6 +960,7 @@ def compile_circuit(project, measurements, ports=None, scope="", depth=0):
     if not devices or (ports is None and "0" not in nodes):
         raise ValueError("Place electrical components and connect a ground reference")
     neighbors = {}
+    pin_locations = {}
     refs, models, pin_counts = set(), set(), {}
     subcircuits = {}
     for ref,overrides in project.instance_variables.items():
@@ -1021,7 +1029,8 @@ def compile_circuit(project, measurements, ports=None, scope="", depth=0):
                 terminals = [terminals[i] for i in pin_indices]
         if part.kind in "RCLVIDEUFHB" and terminals[0] == terminals[1]:
             raise ValueError(f"{ref}: both pins are on the same net")
-        for node in terminals:
+        for pin, node in zip(pin_indices, terminals):
+            pin_locations.setdefault(node, []).append(f"{ref} pin {pin+1}")
             pin_counts.setdefault(node, []).append(ref)
             neighbors.setdefault(node, set()).update(terminals)
         value = part.value.strip()
@@ -1104,8 +1113,8 @@ def compile_circuit(project, measurements, ports=None, scope="", depth=0):
         elif value.upper() in project.device_models or part.kind in "QMJS":
             value = value.upper()
             model = project.device_models.get(value)
-            ports = ("A", "K") if part.kind == "D" else tuple(part.port_names)
-            if not model or (part.kind, ports) != MODEL_PORTS[model["type"]]:
+            model_pins = ("A", "K") if part.kind == "D" else tuple(part.port_names)
+            if not model or (part.kind, model_pins) != MODEL_PORTS[model["type"]]:
                 raise ValueError(f"{ref}: incompatible model or pin order")
             models.add(model_statement(value, model, number))
         else:
@@ -1128,12 +1137,21 @@ def compile_circuit(project, measurements, ports=None, scope="", depth=0):
         for node in neighbors.get(pending.pop(), set()) - reached:
             reached.add(node)
             pending.append(node)
-    if neighbors.keys() - reached:
-        raise ValueError("Circuit contains a group of devices disconnected from ground"
-                         if ports is None else "A group of devices is disconnected from all ports and ground")
-    for node, endpoints in pin_counts.items():
-        if node != "0" and node not in (ports or ()) and len(endpoints) == 1:
-            raise ValueError(f"{endpoints[0]}: dangling terminal on {node}")
+    disconnected = sorted(neighbors.keys() - reached)
+    dangling = [node for node, endpoints in pin_counts.items()
+                if node != "0" and node not in (ports or ()) and len(endpoints) == 1]
+    if disconnected or dangling:
+        context = f"Subcircuit {scope}" if ports is not None else "Top-level circuit"
+        recognized = ", ".join(f"{port.name} → {port.net}" for port in project.ports or ()
+                               if ports is not None and port.net in ports)
+        messages = [f"{context} validation failed.",
+                    f"Recognized ports: {recognized or 'none'}. Ground: {'present' if '0' in neighbors else 'absent'}."]
+        if disconnected:
+            messages.append("Devices disconnected from " + ("all ports and ground" if ports is not None else "ground") + ":")
+            messages.extend(f"  {node}: {', '.join(pin_locations[node])}" for node in disconnected)
+        for node in dangling:
+            messages.append(f"{pin_locations[node][0]}: dangling terminal on {node}")
+        raise ConnectivityError("\n".join(messages), disconnected + dangling)
     definitions = []
     for name in sorted(subcircuits):
         definitions.extend(_emit_electrical_subcircuit(name,subcircuits[name],depth+1))

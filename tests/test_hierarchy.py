@@ -3,11 +3,39 @@ import unittest
 from circuitbench import DigitalSession
 from circuitbench.digital_schematic import compile_design, run_schematic
 from circuitbench.hierarchy import domains, import_definition, new_definition, update_definition
-from circuitbench.model import Project, Part
+from circuitbench.model import Project, Part, reusable_subcircuit, netlist, emit_subcircuit, ConnectivityError
 from tests.test_digital_schematic import block, connect
 
 
 class HierarchyTests(unittest.TestCase):
+    def test_floating_transistor_ports_and_real_errors(self):
+        child = Project()
+        transistor = Part("Q1", "Q", 0, 0, "GENERIC_NPN", port_names=["C", "B", "E"])
+        child.parts.append(transistor)
+        for pin, name in zip(transistor.pins(), ("vcc", "inp", "vee")):
+            connect(child, pin, name)
+        child.subcircuit_design = {"name": "FLOATING", "ports": [
+            dict(name=name, net=name, side="Left") for name in ("vcc", "inp", "vee")]}
+        parent = Project()
+        name = import_definition(parent, child)
+        deck = emit_subcircuit(name, parent.subcircuits[name], 0)
+        self.assertIn("Q1 cbp_1 cbp_2 cbp_3 GENERIC_NPN", deck)
+        with self.assertRaisesRegex(ValueError, "ground reference"):
+            netlist(child)
+        child.subcircuit_design["ports"].pop(1)
+        with self.assertRaises(ConnectivityError) as caught:
+            reusable_subcircuit(child)
+        self.assertIn("Q1 pin 2: dangling terminal on inp", str(caught.exception))
+        self.assertIn("Recognized ports: vcc", str(caught.exception))
+        self.assertIn("inp", caught.exception.nets)
+        child.subcircuit_design["ports"].insert(1, dict(name="inp", net="inp", side="Left"))
+        child.parts.append(Part("R1", "R", 20, 20, "1k"))
+        with self.assertRaises(ConnectivityError) as caught:
+            reusable_subcircuit(child)
+        self.assertIn("disconnected from all ports and ground", str(caught.exception))
+        self.assertIn("R1 pin 1", str(caught.exception))
+
+
     def test_empty_definition_and_cwb_reuse(self):
         parent = Project()
         definition = new_definition(parent)

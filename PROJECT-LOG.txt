@@ -1830,3 +1830,23 @@ entries for substantive historical mistakes.
   including bundled Icarus and, in the installed copy, local recognition.
   Both local EXEs SHA-256 9ee7e384a3de325b217b9f16581496511682504018251c4bd7f5afc9b66a66be.
   Delivery: local executables, source staged for commit and immediate main push.
+
+2026-12-21 (Asia/Dhaka) | Desktop 0.8.1-beta and CB-Engine
+  Fixed analog device model pin-order validation overwriting the external
+  port map in compile_circuit. Floating mapped transistor definitions now
+  validate without a ground leakage resistor or artificial input bias paths.
+  Preserve top-level ground and real dangling/island checks. Diagnostics
+  identify context, recognized ports, net names and component pin numbers.
+  Port dialog shows ordered mappings, source highlights and copyable errors.
+  Label placement requests a name and confirms reuse of a different net.
+  CWB schema and existing file contents unchanged.
+  Verified three supplied op-amp files in memory. Removed R7/R8/R9 and
+  ground from core copy; saved five-port definition through GUI. Top-level
+  DC output 99.8040887 mV at 100 mV input; 508 transient samples over 5 ms,
+  maximum input-output difference 0.608203 mV. Missing INP/INM rejected.
+  All 175 isolated offscreen tests passed; numerical matrix matched d36f965.
+  File index current. Staged and root Windows executable smoke checks passed
+  including bundled Icarus and root local recognition model.
+  Root and versioned binaries match SHA-256:
+  c2ece94aeac5d913a6b1d2ff2b11f0187c3a56d8cca7b2b5c7281b7089d5ba61
+  Delivery: local executable rebuilt; source prepared for commit and push.

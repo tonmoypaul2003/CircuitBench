@@ -1328,10 +1328,41 @@ class Editor(QMainWindow):
         return self.project.subcircuits.get(self.placement_value)
 
     def place_part(self, point, splice=None):
+        label = None
+        if self.mode == "N":
+            from circuitbench.connectivity import normalized_label
+            import re
+
+            nodes = connectivity(self.project)
+            try:
+                current = marker_node(point, self.project, nodes)
+            except ValueError:
+                current = None
+            used = set(nodes.values())
+            index = 1
+            while f"net{index}" in used:
+                index += 1
+            proposed = current if current and current != "0" else f"net{index}"
+            label, accepted = QInputDialog.getText(
+                self, "Place net label", f"Connected net: {current or 'new / unconnected'}\n"
+                "Enter a name. Reusing a name joins those nets.", text=proposed)
+            if not accepted:
+                return
+            label = normalized_label(label.strip())
+            if not re.fullmatch(r"[a-z_][a-z0-9_+-]*", label):
+                self.error("Use a letter or underscore followed by letters, digits, _, + or -.")
+                return
+            if label in used and label != current:
+                response = QMessageBox.question(self, "Connect named nets",
+                    f"Connect this location electrically to existing net {label}?")
+                if response != QMessageBox.StandardButton.Yes:
+                    return
         self.checkpoint()
         self.project.add(self.mode, point)
         part = self.project.parts[-1]
-        if part.kind == "DL":
+        if label is not None:
+            part.value = label
+        elif part.kind == "DL":
             self.digital_placement(part)
         elif self.placement_model is not None:
             part.value = self.project.register_qucs_diode(self.placement_model)

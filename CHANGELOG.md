@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fixed transistor model compilation overwriting mapped external ports. Floating analog definitions validate without artificial bias paths. Added pin/net diagnostics, ordered port mapping and explicit label naming.
+
 - Added schematic copy, cut, paste, duplicate and net wiring selection. Moved Commands to Ctrl+Shift+C.
 - Defaulted digital state graphs and report tables to captured native storage outputs, with all signals available separately.
 

@@ -132,7 +132,7 @@ class SubcircuitDesigner(QDialog):
         self.preview = SymbolPreview(self)
         nodes = connectivity(project)
         self.source_preview = SourcePreview(project, nodes)
-        tabs = QTabWidget()
+        self.preview_tabs = tabs = QTabWidget()
         tabs.addTab(self.preview, "Block symbol")
         tabs.addTab(self.source_preview, "Source schematic")
         layout.addWidget(tabs)
@@ -145,7 +145,17 @@ class SubcircuitDesigner(QDialog):
         self.table.cellChanged.connect(self.update_summary)
         self.message = QLabel()
         self.message.setWordWrap(True)
+        self.message.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        self.copy_details = QPushButton("Copy validation details")
+        self.copy_details.clicked.connect(lambda: QApplication.clipboard().setText(self.message.text()))
+        self.copy_details.hide()
+        self.affected_nets = QComboBox()
+        self.affected_nets.setAccessibleName("Highlight affected net")
+        self.affected_nets.currentTextChanged.connect(self.source_preview.highlight)
+        self.affected_nets.hide()
         layout.addWidget(self.message)
+        layout.addWidget(self.affected_nets)
+        layout.addWidget(self.copy_details)
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel)
         buttons.accepted.connect(self.save_design)
         buttons.rejected.connect(self.reject)
@@ -190,7 +200,10 @@ class SubcircuitDesigner(QDialog):
             if port["net"]:
                 groups.setdefault(port["net"], []).append(port["name"])
         shared = [" and ".join(names) + " share " + net for net, names in groups.items() if len(names) > 1]
-        self.connection_summary.setText(f"{self.table.rowCount()} external pins, {len(groups)} electrical nets. " + ". ".join(shared))
+        ordered = "  ·  ".join(f"{i}: {row['name']} → {row['net'] or '(choose net)'}"
+                              for i, row in enumerate(self.rows(), 1))
+        self.connection_summary.setText(f"{self.table.rowCount()} external pins, {len(groups)} electrical nets. "
+                                        + ". ".join(shared) + "\nPort order: " + ordered)
 
     def highlight_net(self):
         self.update_summary()
@@ -230,11 +243,12 @@ class SubcircuitDesigner(QDialog):
         nets = QComboBox()
         nets.addItem("Choose net", "")
         for net, pins in sorted(self.nets.items()):
-            label = "Ground (0)" if net == "0" else " / ".join(self.aliases.get(net, [net]))
-            hint = ", ".join(pins[:3])
-            nets.addItem(f"{label}  ·  {hint}", net)
+            hint = ", ".join(pins)
+            nets.addItem(f"{net}  ·  {hint}", net)
+            nets.setItemData(nets.count()-1, hint, Qt.ItemDataRole.ToolTipRole)
         nets.setCurrentIndex(max(0, nets.findData(port["net"])))
         nets.currentIndexChanged.connect(self.highlight_net)
+        nets.activated.connect(lambda: self.preview_tabs.setCurrentWidget(self.source_preview))
         side = QComboBox()
         side.addItems(PORT_SIDES)
         side.setCurrentText(port["side"])
@@ -272,12 +286,25 @@ class SubcircuitDesigner(QDialog):
         self.table.setCurrentCell(target, 0)
 
     def save_design(self):
+        previous = self.project.subcircuit_design
         self.project.subcircuit_design = {"name": self.name.text().strip().upper(), "ports": self.rows()}
         try:
             reusable_subcircuit(self.project)
         except ValueError as error:
+            self.project.subcircuit_design = previous
             self.message.setText(str(error))
+            self.copy_details.show()
+            affected = getattr(error, "nets", ())
+            self.affected_nets.clear()
+            self.affected_nets.addItems(list(affected))
+            self.affected_nets.setVisible(bool(affected))
+            if affected:
+                self.source_preview.highlight(affected[0])
+                self.preview_tabs.setCurrentWidget(self.source_preview)
             return
+        self.message.clear()
+        self.copy_details.hide()
+        self.affected_nets.hide()
         if self.embedded:
             self.accept()
             return
