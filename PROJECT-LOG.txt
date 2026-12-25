@@ -1877,3 +1877,10 @@ entries for substantive historical mistakes.
   Verified clipboard and file parity, both plot scopes and cancellation.
   All 183 offscreen tests passed with isolated settings. Index check passed.
   Delivery: source prepared for push to main. Local rebuild in progress.
+
+2026-12-25 (Asia/Dhaka) | Desktop 0.8.2-beta | Build verification
+  Source pushed to main at 6c1f25a. Staged and installed Windows smoke tests
+  passed with PNG/PDF export and bundled Icarus. The root copy also passed
+  local handwriting recognition. Local root and versioned EXEs match SHA-256
+  a0e960dc3baf1ca021263ffb10b2f2aaa1b2740ca5f5521c6e95a2cf9c8c5f30.
+  Local delivery only. No release or migration change.
