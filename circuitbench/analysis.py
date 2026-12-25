@@ -108,6 +108,14 @@ class AnalysisBatch:
 
         self._pending = deque(plan_jobs(project))
 
+    @classmethod
+    def single(cls, project):
+        from collections import deque
+
+        batch = cls.__new__(cls)
+        batch._pending = deque([AnalysisJob(project, "Edited netlist")])
+        return batch
+
     def __bool__(self):
         return bool(self._pending)
 

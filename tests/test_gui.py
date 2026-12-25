@@ -1016,6 +1016,18 @@ class GuiTests(unittest.TestCase):
             QTest.keyClick(self.application.focusWidget(), Qt.Key.Key_Escape)
             self.assertEqual(editor.mode, "Select")
 
+    def test_engineering_annotation_placement_and_undo(self):
+        editor = self.window
+        editor.replace(example())
+        original = editor.project.dump()
+        editor.pending_note = ("I_C", {"engineering":"current","span":[3,0]})
+        editor.set_mode("Engineering")
+        self.click(0,5)
+        self.assertEqual(editor.project.annotations[0][2],"I_C")
+        self.assertFalse(editor.canvas.grab().isNull())
+        editor.restore(editor.undo_stack, editor.redo_stack)
+        self.assertEqual(editor.project.dump(),original)
+
     def test_annotation_is_created_and_edited_in_place(self):
         from PyQt6.QtCore import QPointF
         from circuitbench_gui.analysis_setup import annotation
@@ -2249,6 +2261,34 @@ class GuiTests(unittest.TestCase):
         self.assertIsNotNone(self.window.active_readings)
 
     @unittest.skipUnless(SOLVER, "Set NGSPICE to run the GUI simulation workflow")
+    def test_live_netlist_draft_and_edited_operating_point(self):
+        editor = self.window
+        editor.replace(example())
+        editor.preview()
+        self.assertFalse(editor.deck.isReadOnly())
+        editor.project.parts[2].value = "2k"
+        editor.refresh()
+        self.assertIn("R2 out 0 2k",editor.deck.toPlainText())
+        editor.deck.setPlainText(editor.deck.toPlainText().replace("2k","3k"))
+        with tempfile.TemporaryDirectory() as folder:
+            editor.path = Path(folder)/"divider.cwb"
+            editor.netlist_tab.apply.click()
+            for _ in range(100):
+                if editor.process is None:
+                    break
+                QTest.qWait(50)
+            self.assertIsNone(editor.process)
+            self.assertEqual(editor.engine.latest.voltage("out"), [7.5])
+            self.assertEqual(editor.project.parts[2].value,"2k")
+            self.assertIsNone(editor.active_readings)
+            self.assertIn("R2 out 0 3k",(editor.run_dir/"schematic.cir").read_text())
+            editor.project.parts[2].value = "4k"
+            editor.refresh()
+            self.assertIn("3k",editor.deck.toPlainText())
+            self.assertFalse(editor.netlist_tab.apply.isEnabled())
+            editor.netlist_tab.reset.click()
+            self.assertIn("4k",editor.deck.toPlainText())
+
     def test_run_displays_result_and_persists_snapshot(self):
         self.window.replace(example())
         self.window.output_dock.hide()

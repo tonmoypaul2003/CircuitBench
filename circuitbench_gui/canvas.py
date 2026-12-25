@@ -136,11 +136,15 @@ class Canvas(QWidget):
         project = self.editor.project
         settings = getattr(self.editor, "theme_settings", None)
         self.label_scale = pref("canvas_label_scale", 100, settings) if settings is not None else 100
+        from .engineering_notes import paint
         for i,note in enumerate(project.annotations):
             if self.annotation_draft is not None and i == self.annotation_draft[1]:
                 continue
             x,y,text = note[:3]
             style = note[3] if len(note)>3 else {}
+            if style.get("engineering"):
+                paint(painter, note, self.cell, self.ink("#1d56b3"), i == self.annotation_index)
+                continue
             painter.save()
             painter.translate(x,y)
             painter.scale(1/self.cell,1/self.cell)
@@ -896,6 +900,10 @@ class Canvas(QWidget):
             self.resize_preview = self.resize_target(part, pos, modifiers)
             self.update()
             return
+        if editor.mode == "Engineering":
+            from .engineering_notes import place
+            place(editor, point)
+            return
         if editor.mode == "Text":
             self.begin_annotation(point)
             return
@@ -1009,6 +1017,16 @@ class Canvas(QWidget):
             x, y, text = note[:3]
             style = note[3] if len(note) > 3 else {}
             anchor = self.origin() + QPointF(x, y) * self.cell
+            if style.get("engineering"):
+                dx, dy = style["span"]
+                end = anchor + QPointF(dx,dy)*self.cell
+                box = QRectF(anchor, end).normalized()
+                if style["engineering"] == "stage":
+                    if box.adjusted(-6,-6,6,6).contains(position) and not box.adjusted(6,6,-6,-6).contains(position):
+                        return index
+                elif box.adjusted(-7,-20, max(12, len(text)*7), 7).contains(position):
+                    return index
+                continue
             font = self.font()
             font.setPixelSize(style.get("size", 12))
             font.setBold(style.get("bold", False))
@@ -1083,7 +1101,12 @@ class Canvas(QWidget):
             point = self.grid(event.position())
             index = self.annotation_at(event.position())
             if index is not None:
-                self.begin_annotation(tuple(self.editor.project.annotations[index][:2]), index)
+                note = self.editor.project.annotations[index]
+                if len(note) > 3 and note[3].get("engineering"):
+                    from .engineering_notes import configure
+                    configure(self.editor, note[3]["engineering"], index)
+                else:
+                    self.begin_annotation(tuple(note[:2]), index)
                 return
             hit = self.selection_hit(point)
             if not any(hit) and point not in self.editor.reading_nets:

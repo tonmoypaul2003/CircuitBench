@@ -1,11 +1,8 @@
 """Desktop analysis selection, batch preparation and diagram export."""
 import math
 import re
-from pathlib import Path
 from PyQt6.QtWidgets import (QDialog,QFormLayout,QCheckBox,QPushButton,QDialogButtonBox,
                              QComboBox,QLabel,QLineEdit,QInputDialog,QFileDialog,QMessageBox)
-from PyQt6.QtGui import QPdfWriter,QPainter
-from PyQt6.QtCore import Qt
 from circuitbench.model import Project,Profile,number,resolve_design
 
 
@@ -181,34 +178,6 @@ def annotation(editor):
 
 
 def export_canvas(editor):
-    from .preferences import folder, pref
+    from .publication import PublicationDialog
 
-    formats = ["PNG image (*.png)", "PDF diagram (*.pdf)"]
-    if pref("prefer_pdf_export", False, getattr(editor, "theme_settings", None)):
-        formats.reverse()
-    name,fmt = QFileDialog.getSaveFileName(editor, "Export schematic", folder("export_folder"), ";;".join(formats))
-    if not name:
-        return
-    pdf = fmt.startswith("PDF")
-    path = Path(name)
-    if not path.suffix:
-        path = path.with_suffix(".pdf" if pdf else ".png")
-    canvas = editor.canvas
-    cell,offset = canvas.cell,canvas.offset
-    try:
-        editor.fit_view()
-        image = canvas.grab()
-    finally:
-        canvas.cell,canvas.offset = cell,offset
-        canvas.update()
-    if pdf:
-        writer = QPdfWriter(str(path))
-        painter = QPainter(writer)
-        if painter.isActive():
-            size = image.size().scaled(writer.width(),writer.height(),Qt.AspectRatioMode.KeepAspectRatio)
-            painter.drawPixmap(0,0,size.width(),size.height(),image)
-            painter.end()
-        else:
-            editor.error("Could not write PDF.")
-    elif not image.save(str(path),"PNG"):
-        editor.error("Could not write PNG.")
+    PublicationDialog(editor).exec()

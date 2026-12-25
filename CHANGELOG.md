@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### v0.8.2 beta
+
+- Added publication preview with three styles, editable CircuitikZ, vector SVG, PDF and PNG export.
+- Added non-electrical engineering annotations and an analog motif and net inspector.
+- Added live schematic netlist editing with explicit draft simulation and saved run metadata.
+
 - Fixed transistor model compilation overwriting mapped external ports. Floating analog definitions validate without artificial bias paths. Added pin/net diagnostics, ordered port mapping and explicit label naming.
 
 - Added schematic copy, cut, paste, duplicate and net wiring selection. Moved Commands to Ctrl+Shift+C.

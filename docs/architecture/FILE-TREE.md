@@ -65,6 +65,7 @@ Headless API, electrical models, simulation and results
 - [circuitbench/hdl_live.py](../../circuitbench/hdl_live.py) — A persistent Icarus session for a connected digital schematic.
 - [circuitbench/hierarchy.py](../../circuitbench/hierarchy.py) — Shared typed interfaces for embedded schematic definitions.
 - [circuitbench/model.py](../../circuitbench/model.py) — Versioned schematic, connectivity compiler and SPICE export.
+- [circuitbench/motifs.py](../../circuitbench/motifs.py) — Conservative structural matches. These describe wiring, not operating regions.
 - [circuitbench/net.py](../../circuitbench/net.py) — Public electrical net queries.
 - [circuitbench/netlist.py](../../circuitbench/netlist.py) — Public SPICE compilation and export.
 - [circuitbench/overlays.py](../../circuitbench/overlays.py) — Combining saved and parametric simulation results.
@@ -99,17 +100,21 @@ Qt application, construction, rendering and presentation
 - [circuitbench_gui/digital_lanes.py](../../circuitbench_gui/digital_lanes.py) — Compact digital signal lanes using CircuitBench plot colors and one time axis.
 - [circuitbench_gui/digital_tables.py](../../circuitbench_gui/digital_tables.py) — Bind digital tables to the captured run and its selected state signals.
 - [circuitbench_gui/digital_testbench.py](../../circuitbench_gui/digital_testbench.py) — Edit and present a saved digital testbench in the desktop.
+- [circuitbench_gui/engineering_notes.py](../../circuitbench_gui/engineering_notes.py) — Non-electrical callouts stored with ordinary schematic annotations.
 - [circuitbench_gui/engineering_table.py](../../circuitbench_gui/engineering_table.py) — Sortable tables with common clipboard and CSV actions.
 - [circuitbench_gui/hierarchy_editor.py](../../circuitbench_gui/hierarchy_editor.py) — Edit an embedded definition with the normal schematic editor.
 - [circuitbench_gui/inspector.py](../../circuitbench_gui/inspector.py) — Draw a source's configured waveform independently of simulation results.
 - [circuitbench_gui/inspector_section.py](../../circuitbench_gui/inspector_section.py) — Collapsible sections for the selection inspector.
 - [circuitbench_gui/keyboard_commands.py](../../circuitbench_gui/keyboard_commands.py) — Keyboard commands for the schematic and Simulation windows.
+- [circuitbench_gui/motif_inspector.py](../../circuitbench_gui/motif_inspector.py) — Inspect the active sheet's electrical topology without editing the schematic.
+- [circuitbench_gui/netlist_editor.py](../../circuitbench_gui/netlist_editor.py) — A per-document SPICE draft with explicit, single-analysis execution.
 - [circuitbench_gui/notifications.py](../../circuitbench_gui/notifications.py) — Nonmodal desktop notifications anchored to the active work area.
 - [circuitbench_gui/pinout_view.py](../../circuitbench_gui/pinout_view.py) — Interactive pin layout preview for imported Verilog components.
 - [circuitbench_gui/plotting.py](../../circuitbench_gui/plotting.py) — Interactive simulation plots and export.
 - [circuitbench_gui/plugin_engine.py](../../circuitbench_gui/plugin_engine.py) — Local plugin installation and lazy loading for the desktop edition.
 - [circuitbench_gui/plugin_panel.py](../../circuitbench_gui/plugin_panel.py) — Plugin manager UI for locally supplied, trusted desktop extensions.
 - [circuitbench_gui/preferences.py](../../circuitbench_gui/preferences.py) — Preferences shared by desktop settings and their consumers.
+- [circuitbench_gui/publication.py](../../circuitbench_gui/publication.py) — Publication drawings in grid coordinates, independent of viewport and selection.
 - [circuitbench_gui/settings_dialog.py](../../circuitbench_gui/settings_dialog.py) — Application-wide preferences for the CircuitBench desktop.
 - [circuitbench_gui/settings_pages.py](../../circuitbench_gui/settings_pages.py) — Functional settings pages shared by the desktop preferences dialog.
 - [circuitbench_gui/simulation_worker.py](../../circuitbench_gui/simulation_worker.py) — Qt notification adapters for the headless simulator.
@@ -198,6 +203,7 @@ Verification
 - [tests/test_gui_plugins.py](../../tests/test_gui_plugins.py) — test gui plugins
 - [tests/test_hdl_live.py](../../tests/test_hdl_live.py) — test hdl live
 - [tests/test_hierarchy.py](../../tests/test_hierarchy.py) — test hierarchy
+- [tests/test_publication.py](../../tests/test_publication.py) — test publication
 - [tests/test_state_diagram.py](../../tests/test_state_diagram.py) — test state diagram
 - [tests/test_updater.py](../../tests/test_updater.py) — test updater
 - [tests/test_vcd.py](../../tests/test_vcd.py) — test vcd

@@ -1850,3 +1850,20 @@ entries for substantive historical mistakes.
   Root and versioned binaries match SHA-256:
   c2ece94aeac5d913a6b1d2ff2b11f0187c3a56d8cca7b2b5c7281b7089d5ba61
   Delivery: local executable rebuilt; source prepared for commit and push.
+
+2026-12-25 (Asia/Dhaka) | Desktop and CB-Engine 0.8.2-beta
+  Added an article-ready CircuitikZ fragment, SVG, PDF and PNG with three
+  publication styles, preview, and independent engineering annotations.
+  Added topology inspection for differential pairs, current mirrors, cascode
+  candidates and nets. Added editable SPICE drafts with isolated execution
+  of the active analysis, stale-draft protection and recorded deck metadata.
+  Saved annotations use existing CWB style records. Drafts are session-only.
+  Custom symbols may appear as terminal blocks in publication drawings.
+  181 tests passed with isolated settings. The numerical matrix matched
+  d36f965. Compiled four LaTeX figures using MiKTeX and verified op-amp
+  motif inspection and edited OP, AC and transient simulations.
+  Staged and installed Windows smoke checks passed with bundled Icarus
+  and the installed local recognition model. Root and versioned EXE SHA-256
+  3295a2549b652f3becb3ef42cc16a587c3315f847415dbb3afd0edb1f85e2b45.
+  Delivery: local Windows executable, source prepared for push to main.
+  Public release awaits explicit approval.

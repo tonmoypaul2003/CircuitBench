@@ -135,6 +135,19 @@ def symbol_geometry(sides):
 
 
 
+def valid_annotation_style(style):
+    if not valid_label_style(style):
+        return False
+    kind = style.get("engineering")
+    if kind is None:
+        return True
+    span = style.get("span")
+    return (kind in ("current", "resistance", "voltage", "stage", "math")
+            and isinstance(span, list) and len(span) == 2
+            and all(type(n) is int and abs(n) <= 100 for n in span)
+            and (kind == "math" or any(span)) and (kind != "stage" or all(span)))
+
+
 def valid_label_style(style):
     if not isinstance(style,dict):
         return False
@@ -303,6 +316,12 @@ def schematic_bounds(project):
     """Grid bounds of symbols, routed wires and junctions."""
     points = [point for wire in project.wires for point in wire]
     points.extend(project.junctions)
+    for note in project.annotations:
+        x, y = note[:2]
+        points.append((x,y))
+        if len(note) > 3 and note[3].get("engineering"):
+            dx, dy = note[3]["span"]
+            points.append((x+dx, y+dy))
     for part in project.parts:
         points.extend(part.pins())
         if part.kind == "X" and not part.opamp_symbol:
@@ -468,7 +487,7 @@ class Project:
             raise ValueError("Invalid project geometry, active profile, or symbol")
         if not isinstance(project.annotations,list) or any(
                 not isinstance(note,list) or len(note) not in (3,4) or type(note[0]) is not int or type(note[1]) is not int
-                or not isinstance(note[2],str) or (len(note)==4 and not valid_label_style(note[3])) for note in project.annotations):
+                or not isinstance(note[2],str) or (len(note)==4 and not valid_annotation_style(note[3])) for note in project.annotations):
             raise ValueError("Invalid schematic text annotation")
         if (not isinstance(project.run_measurements,list) or len(project.run_measurements)>32
                 or any(not isinstance(row,list) or len(row) not in (5, 7)

@@ -33,6 +33,20 @@ In Simulation, the response display selector offers magnitude, phase, and decibe
 - In Simulation, **Link X axes** synchronizes pan and zoom horizontally across subplots with the same X signal, scale, and manual limits. Each keeps its Y range and A/B readings. Use **Axes → Include in linked X axes** to exclude a subplot.
 - Select a voltage, current, or power trace to highlight its schematic net or part. Right-click a schematic net and choose **Reveal waveform trace** to locate it in an open plot. Selecting a wire while Simulation is visible also reveals a matching trace.
 
+### Publication figures and engineering annotations
+
+Choose **File → Export → Schematic diagram…**. Pick Textbook color, Analog CMOS or Monochrome, then adjust resistor style, line weight, grid, values, annotations and available operating-point voltages. Export SVG or PDF for vector graphics, PNG for an image, or LaTeX for editable CircuitikZ. The preview follows the current schematic geometry. Some custom and digital devices use labeled terminal blocks.
+
+For LaTeX, add `\usepackage{graphicx,circuitikz}` to the preamble and place `\input{Schematic.tex}` inside your figure. The fragment scales to the current line width. Keep the exported file beside your article or give its relative path.
+
+Choose **Draw → Engineering annotations** for current arrows, polarity, looking-in resistance, shaded stages and math labels. Enter a label such as `V_CC`, set the span in grid units, then click the anchor. Negative spans reverse the direction. Double-click to edit, drag to move and use Delete to remove. These marks do not create electrical connections.
+
+**View → Motifs and nets…** shows differential pairs, current mirrors and possible cascodes. Select a stage or terminal to highlight its devices and nets. Matches describe topology, not bias or gain.
+
+### Live netlist
+
+Open **Simulation output → Netlist**. The generated SPICE text follows schematic changes until you edit it. **Run edited netlist** runs the draft with the active analysis, while the ordinary Run button uses the schematic. Keep one analysis card immediately before `.end`. Control blocks and external includes are unsupported. The draft belongs to the open document and is not stored in the CWB. A schematic change retains the draft but blocks its execution until you regenerate. Copy any edits you want to keep before choosing **Regenerate**. Edited runs retain their deck in the run folder and omit schematic bias readings.
+
 ### Inspector and schematic view
 
 The Inspector always displays each symbol in its standard orientation. Press **Enter** in a reference, value, or inline source field to apply the edit. **Selection appearance** lets you set and reset text and symbol colors independently. Use **View → Show schematic minimap** to control whether the minimap appears when zoomed in.

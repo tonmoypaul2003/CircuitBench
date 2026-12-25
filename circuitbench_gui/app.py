@@ -40,7 +40,7 @@ from circuitbench.simulation import discover_solver, prepare
 from .simulation_worker import SimulationWorker
 
 
-VERSION = "0.8.1-beta"
+VERSION = "0.8.2-beta"
 
 RUNTIME = Path(os.environ.get("CB_RUNTIME", Path(__file__).resolve().parent.parent / "runtime"))
 BUNDLED_SOLVER = RUNTIME / "ngspice" / "bin" / "ngspice_con.exe"
@@ -192,9 +192,15 @@ class Editor(QMainWindow):
         analysis_setup_action = self.action(analysis,"Analysis setup…","analysis",lambda: setup(self))
         self.action(exports,"Schematic diagram…","",lambda: export_canvas(self))
         self.action(draw,"Text annotation…","annotation",lambda: annotation(self))
+        from . import engineering_notes
+        notes = draw.addMenu("Engineering annotations")
+        for kind, title in engineering_notes.KINDS.items():
+            self.action(notes, title + "…", "", lambda kind=kind: engineering_notes.configure(self, kind))
         view = self.menuBar().addMenu("&View")
         from . import diagrams
 
+        from .motif_inspector import MotifInspector
+        self.action(view, "Motifs and nets…", "", lambda: MotifInspector(self).exec())
         diagram_menu = view.addMenu("Diagrams")
         self.action(diagram_menu, "Controller block diagram…", None, lambda: diagrams.controller(self))
         self.action(diagram_menu, "State machine from digital run…", None, lambda: diagrams.state_machine(self))
@@ -463,7 +469,9 @@ class Editor(QMainWindow):
         controls_log.addStretch()
         log_layout.addLayout(controls_log)
         log_layout.addWidget(self.log)
-        self.deck = QPlainTextEdit(readOnly=True)
+        from .netlist_editor import NetlistEditor
+        self.netlist_tab = NetlistEditor(self)
+        self.deck = self.netlist_tab.source
         self.tabs.addTab(self.diagnostics, "Diagnostics")
         self.results_log = QPlainTextEdit(readOnly=True)
         self.results_log.setLineWrapMode(QPlainTextEdit.LineWrapMode.NoWrap)
@@ -503,7 +511,8 @@ class Editor(QMainWindow):
             lambda index: self.results_table.set_table_actions_visible(index == 0))
         results_layout.addWidget(result_views)
         self.tabs.addTab(results_panel, "Results")
-        self.tabs.addTab(self.deck, "Netlist")
+        self.tabs.addTab(self.netlist_tab, "Netlist")
+        self.tabs.currentChanged.connect(self.sync_netlist)
         self.plot_window = QDialog(self)
         self.plot_window.setWindowTitle("CircuitBench Simulation")
         self.plot_window.setWindowFlag(Qt.WindowType.WindowMaximizeButtonHint, True)
@@ -1447,6 +1456,7 @@ class Editor(QMainWindow):
             suffix = "" if page.revision == simulation_revision else " · other revision"
             self.plot_pages.setTabText(index, page.title + suffix)
         self.canvas.update()
+        self.sync_netlist()
 
     def cancel_placement(self):
         self.canvas.finish_annotation(save=False)
@@ -1464,11 +1474,11 @@ class Editor(QMainWindow):
         for key, action in self.mode_actions.items():
             action.setChecked(key == mode)
         self.canvas.begin = None
-        if mode in SYMBOLS or mode == "Text":
+        if mode in SYMBOLS or mode in ("Text", "Engineering"):
             self.canvas.setCursor(Qt.CursorShape.CrossCursor)
         else:
             self.canvas.unsetCursor()
-        messages = {"Text": "Click the schematic and type. Enter to keep it, Escape to cancel.",
+        messages = {"Engineering": "Click to place the annotation. Escape cancels.", "Text": "Click the schematic and type. Enter to keep it, Escape to cancel.",
                     "Select": "Drag empty space to box-select · Shift-drag extends · drag a selection to move",
                     "Mark V": "Click a wire or pin to mark its voltage relative to ground",
                     "Mark VD": "Click the positive wire or pin, then the negative wire or pin",
@@ -1489,6 +1499,10 @@ class Editor(QMainWindow):
         points = [pin for part in self.project.parts for pin in part.pins()]
         points.extend(point for wire in self.project.wires for point in wire)
         points.extend(tuple(note[:2]) for note in self.project.annotations)
+        for note in self.project.annotations:
+            if len(note) > 3 and note[3].get("engineering"):
+                dx, dy = note[3]["span"]
+                points.append((note[0]+dx, note[1]+dy))
         if not points:
             self.reset_view()
             return
@@ -2332,6 +2346,7 @@ class Editor(QMainWindow):
         if controls is not None:
             controls.close()
         self.project, self.path = project, path
+        self.netlist_tab.clear()
         self.session_path = None
         self.report_bias = None
         self.untitled_history = None
@@ -2638,15 +2653,18 @@ class Editor(QMainWindow):
         self.notify("Check the diagnostics", message[:300], level="error",
                     action=("View diagnostics", lambda: self.show_output_tab("Diagnostics")))
 
+    def sync_netlist(self):
+        if self.tabs.currentWidget() is self.netlist_tab:
+            self.netlist_tab.sync()
+
     def preview(self):
         try:
             deck = netlist(self.project)
         except ValueError as error:
             self.error(str(error))
             return None
-        self.deck.setPlainText(deck)
-        self.output_dock.show()
-        self.tabs.setCurrentWidget(self.deck)
+        self.show_output_tab("Netlist")
+        self.netlist_tab.sync()
         return deck
 
     def choose_solver(self):
@@ -2698,6 +2716,10 @@ class Editor(QMainWindow):
         mode = profile.mode
         context = [f"{snapshot.active} — completed",f"Run: {run_title(folder)}",
                    f"Analysis: {profile.directive()}"]
+        if (folder / "edited-netlist.txt").is_file():
+            directive = (folder / "schematic.cir").read_text(encoding="ascii").rstrip().splitlines()[-2]
+            context[0] = "Edited netlist — completed"
+            context[2] = f"Analysis: {directive}"
         if assignment:
             context.append("Sweep: " + ", ".join(f"{key} = {value}" for key,value in assignment.items()))
         scalar = len(plot.rows)==1 and mode in ("OP","TF","PZ","SENS")
@@ -2710,7 +2732,7 @@ class Editor(QMainWindow):
             axis = plot.names[0]
             context.append(f"  {len(plot.rows):,} samples · {axis} from {plot.rows[0][0].real:.7g} to {plot.rows[-1][0].real:.7g}")
         selected = []
-        if snapshot.markers and plot.rows:
+        if snapshot.markers and plot.rows and not (folder / "edited-netlist.txt").is_file():
             from copy import copy
             signals = []
             netlist(snapshot,signals)
@@ -2810,13 +2832,35 @@ class Editor(QMainWindow):
         self.sweep_plan = self.project.analysis_plan.copy()
         self.run_next()
 
-    def run_next(self):
+    def run_edited_netlist(self, text):
+        from circuitbench.simulation import prepare_edited
+        from circuitbench.analysis import AnalysisBatch
+
+        if self.process is not None:
+            self.error("Wait for the current run or cancel it first.")
+            return
+        try:
+            prepared = prepare_edited(self.project, text)
+        except ValueError as error:
+            self.error(str(error))
+            return
+        self.stop_live_dc()
+        self.live_timer.stop()
+        self.results_log.clear()
+        self.results_table.clear()
+        self.sweep_runs = []
+        self.sweep_values = {}
+        self.sweep_plan = {}
+        self.analysis_jobs = AnalysisBatch.single(self.project)
+        self.run_next(prepared)
+
+    def run_next(self, edited=None):
         job = self.analysis_jobs.next_job()
         project, label = job.project, job.label
         self.sweep_job = job.assignment is not None
         self.run_label = label
         try:
-            deck = netlist(project)
+            deck = edited.deck if edited else netlist(project)
         except ValueError as error:
             self.error(str(error))
             self.analysis_jobs.finish("failed")
@@ -2832,7 +2876,7 @@ class Editor(QMainWindow):
             from .analysis_setup import allocate_run
             from .desktop04 import session_folder
             folder = allocate_run(session_folder(self), self.path, label)
-            prepared = prepare(project, capture_bias=True, deck=deck)
+            prepared = edited or prepare(project, capture_bias=True, deck=deck)
             prepared.write(folder)
             revision = prepared.revision
         except (OSError, ValueError) as error:
@@ -2973,6 +3017,9 @@ class Editor(QMainWindow):
         if plot is None:
             plot = load_plot(folder / "result.raw")
         mode = snapshot.profiles[snapshot.active].mode
+        if (folder / "edited-netlist.txt").is_file():
+            snapshot.markers.clear()
+            revision = snapshot.dump()
         if mode in ("PZ","SENS","TF") and len(plot.rows)==1:
             plot.title += " · operating point table"
         if mode=="FOURIER":
