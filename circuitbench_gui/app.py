@@ -252,8 +252,7 @@ class Editor(QMainWindow):
         self.action(simulation, "Show plot", "F6", self.open_plots)
         self.action(imports, "Open saved waveform…", "", self.open_waveform)
         self.action(exports, "CSV data…", "", self.export_waveform)
-        self.action(exports,"Active plot…","",lambda: self.export_plot_page(False))
-        self.action(exports,"Plot page…","",self.export_plot_page)
+        self.action(exports, "Plot…", "", self.export_plot_page)
         from .studies import install_studies
         install_studies(self, simulation, draw, imports)
         from .design_studies import install_design_tools
@@ -3227,7 +3226,7 @@ class Editor(QMainWindow):
             except (OSError, ValueError) as error:
                 self.error(str(error))
 
-    def export_plot_page(self,whole_page=True):
+    def export_plot_page(self, whole_page=None):
         page = self.plot_pages.currentWidget()
         if hasattr(page,"choose_export"):
             page.choose_export(whole_page)

@@ -6,7 +6,7 @@ import re
 from PyQt6.QtCore import QPointF, QRectF, QSize, Qt
 from PyQt6.QtGui import QColor, QFont, QImage, QPainter, QPdfWriter, QPen, QPolygonF
 from PyQt6.QtSvg import QSvgGenerator
-from PyQt6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFileDialog, QFormLayout, QHBoxLayout,
+from PyQt6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialog, QFileDialog, QFormLayout, QHBoxLayout,
                              QLabel, QPushButton, QSpinBox, QVBoxLayout, QWidget)
 
 from circuitbench.model import schematic_bounds
@@ -436,8 +436,13 @@ class PublicationDialog(QDialog):
         self.weight.valueChanged.connect(self.redraw)
         self.redraw()
         buttons = QHBoxLayout()
-        buttons.addWidget(QLabel("LaTeX requires graphicx and circuitikz."))
+        self.export_status = QLabel("LaTeX requires graphicx and circuitikz.")
+        buttons.addWidget(self.export_status)
         buttons.addStretch()
+        self.copy_button = QPushButton("Copy LaTeX")
+        self.copy_button.setToolTip("Copy the current CircuitikZ figure as plain text.")
+        self.copy_button.clicked.connect(self.copy_latex)
+        buttons.addWidget(self.copy_button)
         for label, extension in (("LaTeX", "tex"),("SVG","svg"),("PDF","pdf"),("PNG","png")):
             button = QPushButton("Export "+label)
             button.clicked.connect(lambda checked=False, ext=extension: self.save(ext))
@@ -449,7 +454,13 @@ class PublicationDialog(QDialog):
                           self.values.isChecked(),self.notes.isChecked(),self.grid.isChecked(),
                           self.weight.value()/100,self.volts.isChecked())
         self.preview.drawing = Drawing(self.editor.project,options,dict(self.readings.values()))
+        if hasattr(self, "export_status"):
+            self.export_status.setText("LaTeX requires graphicx and circuitikz.")
         self.preview.update()
+
+    def copy_latex(self):
+        QApplication.clipboard().setText(self.preview.drawing.latex())
+        self.export_status.setText("LaTeX copied · Requires graphicx and circuitikz.")
 
     def save(self, extension):
         from .preferences import folder

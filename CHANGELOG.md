@@ -4,6 +4,8 @@
 
 ### v0.8.2 beta
 
+- Added Copy LaTeX to the publication preview and unified plot export with a scope choice for multi-plot pages.
+
 - Added publication preview with three styles, editable CircuitikZ, vector SVG, PDF and PNG export.
 - Added non-electrical engineering annotations and an analog motif and net inspector.
 - Added live schematic netlist editing with explicit draft simulation and saved run metadata.

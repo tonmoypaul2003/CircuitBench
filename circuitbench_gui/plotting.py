@@ -1562,8 +1562,7 @@ class PlotReportPage(QWidget):
         self.active.setAccessibleName("Active subplot")
         controls.addWidget(self.active)
         for label, action in (("Add subplot", self.add_subplot), ("Remove subplot", self.remove_subplot),
-                              ("Export plot…", lambda: self.choose_export(False)),
-                              ("Export page…", lambda: self.choose_export(True))):
+                              ("Export plot…", self.choose_export)):
             button = QPushButton(label)
             button.clicked.connect(lambda checked=False, callback=action: callback())
             controls.addWidget(button)
@@ -1655,7 +1654,7 @@ class PlotReportPage(QWidget):
             self.expression.setFocus()
             return
         elif command == "export":
-            self.choose_export(False)
+            self.choose_export()
         elif self.subplots:
             self.subplots[self.active.currentIndex()].run_keyboard_command(command)
         if self.subplots:
@@ -1862,9 +1861,19 @@ class PlotReportPage(QWidget):
         self.message.setText(f"Added {column if isinstance(column,str) else self.plot.names[column]}")
         self.expression.clear()
 
-    def choose_export(self, whole_page):
+    def choose_export(self, whole_page=None):
+        if whole_page is None:
+            whole_page = True
+            if len(self.subplots) > 1:
+                page = f"All {len(self.subplots)} subplots in this page"
+                active = f"Selected subplot only · {self.active.currentText()}"
+                choice, accepted = QInputDialog.getItem(
+                    self, "Export plot", "Include", [page, active], 0, False)
+                if not accepted:
+                    return
+                whole_page = choice == page
         filename, file_filter = QFileDialog.getSaveFileName(
-            self, "Export plot page" if whole_page else "Export active plot",
+            self, "Export plot",
             filter="PNG image (*.png);;PDF report (*.pdf)")
         if not filename:
             return

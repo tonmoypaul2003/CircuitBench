@@ -1867,3 +1867,13 @@ entries for substantive historical mistakes.
   3295a2549b652f3becb3ef42cc16a587c3315f847415dbb3afd0edb1f85e2b45.
   Delivery: local Windows executable, source prepared for push to main.
   Public release awaits explicit approval.
+
+2026-12-25 (Asia/Dhaka) | Desktop 0.8.2-beta
+  Added Copy LaTeX to the publication preview using the same CircuitikZ
+  source as the file export. Combined plot and page export into one action
+  across the Simulation toolbar, menu and Ctrl+Shift+E. Single plots open
+  the save dialog directly. Multiple plots offer page or selected subplot.
+  Existing PNG/PDF and LaTeX file exports and programmatic scope remain.
+  Verified clipboard and file parity, both plot scopes and cancellation.
+  All 183 offscreen tests passed with isolated settings. Index check passed.
+  Delivery: source prepared for push to main. Local rebuild in progress.

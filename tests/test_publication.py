@@ -72,6 +72,39 @@ class PublicationGuiTests(unittest.TestCase):
             raise unittest.SkipTest("Requires PyQt6")
         cls.app = QApplication.instance() or QApplication([])
 
+    def test_copy_latex_matches_current_export(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from PyQt6.QtWidgets import QWidget
+        from circuitbench_gui.publication import PublicationDialog
+
+        editor = QWidget()
+        editor.project = example()
+        editor.active_readings = None
+        editor.path = None
+        editor.statusBar = lambda: SimpleNamespace(showMessage=lambda *args: None)
+        dialog = PublicationDialog(editor)
+        dialog.resistor.setCurrentIndex(1)
+        dialog.values.setChecked(False)
+        clipboard = self.app.clipboard()
+        original = clipboard.mimeData()
+        from PyQt6.QtCore import QMimeData
+        saved = QMimeData()
+        for fmt in original.formats() if original else ():
+            saved.setData(fmt, original.data(fmt))
+        try:
+            dialog.copy_button.click()
+            self.assertIn("european resistors", clipboard.text())
+            with tempfile.TemporaryDirectory() as temp:
+                target = Path(temp) / "figure.tex"
+                with patch("circuitbench_gui.publication.QFileDialog.getSaveFileName",
+                           return_value=(str(target), "TEX (*.tex)")):
+                    dialog.save("tex")
+                self.assertEqual(clipboard.text(), target.read_text(encoding="utf8"))
+        finally:
+            clipboard.setMimeData(saved)
+            dialog.close()
+
     def test_vector_exports_and_style_controls(self):
         from circuitbench_gui.publication import Drawing, Options, STYLES
         project = example()

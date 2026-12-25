@@ -67,7 +67,7 @@ PLOT_KEYS = {
     "next_page": ("Select next plot page", ("Ctrl+Tab",)),
     "previous_page": ("Select previous plot page", ("Ctrl+Shift+Tab",)),
     "expression": ("Focus expression input", ("Ctrl+E",)),
-    "export": ("Export active plot", ("Ctrl+Shift+E",)),
+    "export": ("Export plot", ("Ctrl+Shift+E",)),
     "return": ("Return to schematic", ("F6", "Shift+F6")),
 }
 

@@ -2075,6 +2075,38 @@ class GuiTests(unittest.TestCase):
         self.assertFalse(second.wave.grab().isNull())
         self.assertTrue(any("v(out)" in text and "frequency = 10" in text for text in readouts))
 
+    def test_unified_plot_export_scope(self):
+        from unittest.mock import patch
+        from PyQt6.QtWidgets import QPushButton
+
+        plot = Plot("Transient", ["time", "v(out)"], ["time", "voltage"], [[0, 1], [1, 2]])
+        self.window.show_plot(plot, self.window.project.dump())
+        page = self.window.plot_pages.currentWidget()
+        buttons = [b for b in page.page_controls.findChildren(QPushButton) if b.text().startswith("Export")]
+        self.assertEqual([b.text() for b in buttons], ["Export plot…"])
+        with tempfile.TemporaryDirectory() as temp, \
+                patch("circuitbench_gui.plotting.QInputDialog.getItem") as scope, \
+                patch("circuitbench_gui.plotting.QFileDialog.getSaveFileName") as save:
+            save.return_value = (str(Path(temp) / "single"), "PNG image (*.png)")
+            buttons[0].click()
+            scope.assert_not_called()
+            single = QImage(str(Path(temp) / "single.png"))
+            self.assertFalse(single.isNull())
+            page.add_subplot()
+            scope.return_value = ("", False)
+            self.window.export_plot_page()
+            self.assertEqual(save.call_count, 1)
+            options = scope.call_args.args[3]
+            self.assertIn("Plot 2", options[1])
+            scope.return_value = (options[1], True)
+            save.return_value = (str(Path(temp) / "active.png"), "")
+            page.run_keyboard_command("export")
+            self.assertEqual(QImage(str(Path(temp) / "active.png")).size(), single.size())
+            scope.return_value = (options[0], True)
+            save.return_value = (str(Path(temp) / "page.png"), "")
+            self.window.export_plot_page()
+            self.assertGreater(QImage(str(Path(temp) / "page.png")).height(), single.height())
+
     def test_subplot_expression_pin_and_export(self):
         plot = Plot("AC Analysis", ["frequency", "v(in)", "v(out)"],
                     ["frequency", "voltage", "voltage"], [[10, 1, .8-.1j], [100, 1, .3-.4j]])

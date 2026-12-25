@@ -37,7 +37,7 @@ In Simulation, the response display selector offers magnitude, phase, and decibe
 
 Choose **File → Export → Schematic diagram…**. Pick Textbook color, Analog CMOS or Monochrome, then adjust resistor style, line weight, grid, values, annotations and available operating-point voltages. Export SVG or PDF for vector graphics, PNG for an image, or LaTeX for editable CircuitikZ. The preview follows the current schematic geometry. Some custom and digital devices use labeled terminal blocks.
 
-For LaTeX, add `\usepackage{graphicx,circuitikz}` to the preamble and place `\input{Schematic.tex}` inside your figure. The fragment scales to the current line width. Keep the exported file beside your article or give its relative path.
+Use **Copy LaTeX** to paste the current figure directly into your article. **Export LaTeX** saves the same code as a file. For LaTeX, add `\usepackage{graphicx,circuitikz}` to the preamble and place `\input{Schematic.tex}` inside your figure. The fragment scales to the current line width. Keep the exported file beside your article or give its relative path.
 
 Choose **Draw → Engineering annotations** for current arrows, polarity, looking-in resistance, shaded stages and math labels. Enter a label such as `V_CC`, set the span in grid units, then click the anchor. Negative spans reverse the direction. Double-click to edit, drag to move and use Delete to remove. These marks do not create electrical connections.
 
@@ -175,7 +175,7 @@ Open **Help → Keyboard shortcuts** or press **F1** for the in-app reference. C
 | `Ctrl+Tab` | Select next plot page |
 | `Ctrl+Shift+Tab` | Select previous plot page |
 | `Ctrl+E` | Focus expression input |
-| `Ctrl+Shift+E` | Export active plot |
+| `Ctrl+Shift+E` | Export plot |
 | `F6` / `Shift+F6` | Return to schematic |
 | `Left / Right` | Step the live cursor, A, or B |
 | `F1` | Shortcut reference |
@@ -262,7 +262,7 @@ The destination schematic embeds the reusable block and its dependencies. You ca
 - Add a vertical guide with `F_l = vline(81.370)` or `F_l = [81.370, 0]`. Use `hline(y)` for a horizontal guide or `point(x, y)` for a point. Use `minus3db(v(out))` for a half-power level in linear magnitude and `minus3db_db(db(v(out)))` for a peak-relative level on a dB trace.
 - Choose a marker shape before pinning a sample. In **Appearance**, edit the selected trace's line pattern, width, and color, change the title and axis names, or choose plot and grid colors.
 - Use the lower expression box to create as many derived traces as needed, one at a time. For example, enter `gain = db(v(out) / v(in))`, `double = multiply(v(out), 2)`, or `log_frequency = log10(frequency)`. Functions include `log`, `ln`, `loge` (natural log), `log10`, `db` (20 log₁₀ of magnitude), `abs`, `mag`, `real`, `imag`, `phase` (degrees), `sqrt`, `exp`, `sin`, `cos`, `pow`, and `multiply`. Undefined samples are shown as gaps. Use `trace("signal name")` for a signal name containing spaces or punctuation.
-- **Export plot** writes the selected subplot. **Export page** writes every subplot in the current tab. Choose PNG or PDF in the save dialog. PDF reports contain up to two rows of plots per physical page. Exports include the current trace colors, labels, pins, and cursor. Choose **Save layout for active profile** to reuse plot settings when rerunning the analysis.
+- **Export plot** opens the save dialog directly for a single subplot. With multiple subplots, choose the entire page or the selected subplot. Choose PNG or PDF in the save dialog. PDF reports contain up to two rows of plots per physical page. Exports include the current trace colors, labels, pins, and cursor. Choose **Save layout for active profile** to reuse plot settings when rerunning the analysis.
 
 ### Parameterized designs and simulation studies
 
