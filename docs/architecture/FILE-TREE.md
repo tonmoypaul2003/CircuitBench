@@ -214,6 +214,9 @@ Verification
 
 Runnable examples
 
+- [examples/cmos-opamp/CMOS op-amp follower.cwb](../../examples/cmos-opamp/CMOS op-amp follower.cwb) — CMOS op amp follower
+- [examples/cmos-opamp/CMOS op-amp loop gain.cwb](../../examples/cmos-opamp/CMOS op-amp loop gain.cwb) — CMOS op amp loop gain
+- [examples/cmos-opamp/design.py](../../examples/cmos-opamp/design.py) — Generate the editable amplifier and verify both benches with CB-Engine.
 - [examples/digital/alarm_clock.py](../../examples/digital/alarm_clock.py) — Run from the repository root after installing CB-Engine and Icarus Verilog.
 - [examples/digital/alarm_clock.v](../../examples/digital/alarm_clock.v) — alarm clock
 - [examples/digital/alarm_clock_tb.v](../../examples/digital/alarm_clock_tb.v) — alarm clock tb

@@ -1884,3 +1884,12 @@ entries for substantive historical mistakes.
   local handwriting recognition. Local root and versioned EXEs match SHA-256
   a0e960dc3baf1ca021263ffb10b2f2aaa1b2740ca5f5521c6e95a2cf9c8c5f30.
   Local delivery only. No release or migration change.
+
+2026-12-27 (Asia/Dhaka) | Desktop example and CB-Engine verification
+  Added editable two-stage CMOS follower and loop-gain CWB examples
+  with a 5 V supply, 100 kΩ / 10 pF parallel load, and Miller RC network.
+  Verified all pin-to-net mappings, DC and transient, one AC unity crossing
+  at 378 kHz and 89.25 degrees of phase margin using nominal Level 1 models.
+  Both files opened, rendered and generated netlists in the offscreen editor.
+  Existing CWB format. Documentation and reproduction script included.
+  Source prepared for push to main.

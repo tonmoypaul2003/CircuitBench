@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added a verified two-stage CMOS op-amp example with follower and loop-gain testbenches.
+
 ### v0.8.2 beta
 
 - Added Copy LaTeX to the publication preview and unified plot export with a scope choice for multi-plot pages.

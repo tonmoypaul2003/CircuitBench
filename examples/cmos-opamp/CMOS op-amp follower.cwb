@@ -1,0 +1,1154 @@
+{
+  "version": 2,
+  "parts": [
+    {
+      "ref": "M1",
+      "kind": "M",
+      "x": 0,
+      "y": 0,
+      "value": "NMOS_100U",
+      "rotation": 0,
+      "port_names": [
+        "D",
+        "G",
+        "S",
+        "B"
+      ],
+      "legacy_pin_layout": false
+    },
+    {
+      "ref": "M2",
+      "kind": "M",
+      "x": 12,
+      "y": 0,
+      "value": "NMOS_100U",
+      "rotation": 0,
+      "port_names": [
+        "D",
+        "G",
+        "S",
+        "B"
+      ],
+      "legacy_pin_layout": false
+    },
+    {
+      "ref": "M3",
+      "kind": "M",
+      "x": 2,
+      "y": -10,
+      "value": "PMOS_100U",
+      "rotation": 2,
+      "port_names": [
+        "D",
+        "G",
+        "S",
+        "B"
+      ],
+      "legacy_pin_layout": false
+    },
+    {
+      "ref": "M4",
+      "kind": "M",
+      "x": 14,
+      "y": -10,
+      "value": "PMOS_95U",
+      "rotation": 2,
+      "port_names": [
+        "D",
+        "G",
+        "S",
+        "B"
+      ],
+      "legacy_pin_layout": false
+    },
+    {
+      "ref": "N1",
+      "kind": "N",
+      "x": 1,
+      "y": -12,
+      "value": "vdd",
+      "rotation": 0,
+      "port_names": [],
+      "legacy_pin_layout": false
+    },
+    {
+      "ref": "N2",
+      "kind": "N",
+      "x": 13,
+      "y": -12,
+      "value": "vdd",
+      "rotation": 0,
+      "port_names": [],
+      "legacy_pin_layout": false
+    },
+    {
+      "ref": "N3",
+      "kind": "N",
+      "x": -1,
+      "y": -10,
+      "value": "vdd",
+      "rotation": 0,
+      "port_names": [],
+      "legacy_pin_layout": false
+    },
+    {
+      "ref": "N4",
+      "kind": "N",
+      "x": 11,
+      "y": -10,
+      "value": "vdd",
+      "rotation": 0,
+      "port_names": [],
+      "legacy_pin_layout": false
+    },
+    {
+      "ref": "G1",
+      "kind": "G",
+      "x": 3,
+      "y": 0,
+      "value": "",
+      "rotation": 0,
+      "port_names": [],
+      "legacy_pin_layout": false
+    },
+    {
+      "ref": "G2",
+      "kind": "G",
+      "x": 15,
+      "y": 0,
+      "value": "",
+      "rotation": 0,
+      "port_names": [],
+      "legacy_pin_layout": false
+    },
+    {
+      "ref": "M5",
+      "kind": "M",
+      "x": 7,
+      "y": 10,
+      "value": "NMOS_200U",
+      "rotation": 0,
+      "port_names": [
+        "D",
+        "G",
+        "S",
+        "B"
+      ],
+      "legacy_pin_layout": false
+    },
+    {
+      "ref": "N5",
+      "kind": "N",
+      "x": 5,
+      "y": 10,
+      "value": "nbias",
+      "rotation": 0,
+      "port_names": [],
+      "legacy_pin_layout": false
+    },
+    {
+      "ref": "G3",
+      "kind": "G",
+      "x": 8,
+      "y": 12,
+      "value": "",
+      "rotation": 0,
+      "port_names": [],
+      "legacy_pin_layout": false
+    },
+    {
+      "ref": "G4",
+      "kind": "G",
+      "x": 10,
+      "y": 10,
+      "value": "",
+      "rotation": 0,
+      "port_names": [],
+      "legacy_pin_layout": false
+    },
+    {
+      "ref": "N6",
+      "kind": "N",
+      "x": -2,
+      "y": 0,
+      "value": "fb",
+      "rotation": 0,
+      "port_names": [],
+      "legacy_pin_layout": false
+    },
+    {
+      "ref": "N7",
+      "kind": "N",
+      "x": 10,
+      "y": 0,
+      "value": "inp",
+      "rotation": 0,
+      "port_names": [],
+      "legacy_pin_layout": false
+    },
+    {
+      "ref": "N8",
+      "kind": "N",
+      "x": 13,
+      "y": -2,
+      "value": "gain",
+      "rotation": 0,
+      "port_names": [],
+      "legacy_pin_layout": false
+    },
+    {
+      "ref": "N9",
+      "kind": "N",
+      "x": 1,
+      "y": -2,
+      "value": "mirror",
+      "rotation": 0,
+      "port_names": [],
+      "legacy_pin_layout": false
+    },
+    {
+      "ref": "N10",
+      "kind": "N",
+      "x": 1,
+      "y": 2,
+      "value": "tail",
+      "rotation": 0,
+      "port_names": [],
+      "legacy_pin_layout": false
+    },
+    {
+      "ref": "M6",
+      "kind": "M",
+      "x": 29,
+      "y": 0,
+      "value": "NMOS_60U",
+      "rotation": 0,
+      "port_names": [
+        "D",
+        "G",
+        "S",
+        "B"
+      ],
+      "legacy_pin_layout": false
+    },
+    {
+      "ref": "M7",
+      "kind": "M",
+      "x": 31,
+      "y": -10,
+      "value": "PMOS_400U",
+      "rotation": 2,
+      "port_names": [
+        "D",
+        "G",
+        "S",
+        "B"
+      ],
+      "legacy_pin_layout": false
+    },
+    {
+      "ref": "N11",
+      "kind": "N",
+      "x": 27,
+      "y": 0,
+      "value": "gain",
+      "rotation": 0,
+      "port_names": [],
+      "legacy_pin_layout": false
+    },
+    {
+      "ref": "G5",
+      "kind": "G",
+      "x": 30,
+      "y": 2,
+      "value": "",
+      "rotation": 0,
+      "port_names": [],
+      "legacy_pin_layout": false
+    },
+    {
+      "ref": "G6",
+      "kind": "G",
+      "x": 32,
+      "y": 0,
+      "value": "",
+      "rotation": 0,
+      "port_names": [],
+      "legacy_pin_layout": false
+    },
+    {
+      "ref": "N12",
+      "kind": "N",
+      "x": 33,
+      "y": -10,
+      "value": "pbias",
+      "rotation": 0,
+      "port_names": [],
+      "legacy_pin_layout": false
+    },
+    {
+      "ref": "N13",
+      "kind": "N",
+      "x": 30,
+      "y": -12,
+      "value": "vdd",
+      "rotation": 0,
+      "port_names": [],
+      "legacy_pin_layout": false
+    },
+    {
+      "ref": "N14",
+      "kind": "N",
+      "x": 28,
+      "y": -10,
+      "value": "vdd",
+      "rotation": 0,
+      "port_names": [],
+      "legacy_pin_layout": false
+    },
+    {
+      "ref": "N15",
+      "kind": "N",
+      "x": 30,
+      "y": -8,
+      "value": "out",
+      "rotation": 0,
+      "port_names": [],
+      "legacy_pin_layout": false
+    },
+    {
+      "ref": "CC",
+      "kind": "C",
+      "x": 22,
+      "y": -10,
+      "value": "35p",
+      "rotation": 0,
+      "port_names": [],
+      "legacy_pin_layout": false
+    },
+    {
+      "ref": "N16",
+      "kind": "N",
+      "x": 20,
+      "y": -10,
+      "value": "gain",
+      "rotation": 0,
+      "port_names": [],
+      "legacy_pin_layout": false
+    },
+    {
+      "ref": "RZ",
+      "kind": "R",
+      "x": 24,
+      "y": -5,
+      "value": "12k",
+      "rotation": 1,
+      "port_names": [],
+      "legacy_pin_layout": false
+    },
+    {
+      "ref": "N17",
+      "kind": "N",
+      "x": 24,
+      "y": -7,
+      "value": "comp",
+      "rotation": 0,
+      "port_names": [],
+      "legacy_pin_layout": false
+    },
+    {
+      "ref": "N18",
+      "kind": "N",
+      "x": 24,
+      "y": -3,
+      "value": "out",
+      "rotation": 0,
+      "port_names": [],
+      "legacy_pin_layout": false
+    },
+    {
+      "ref": "M8",
+      "kind": "M",
+      "x": -19,
+      "y": 3,
+      "value": "NMOS_100U",
+      "rotation": 0,
+      "port_names": [
+        "D",
+        "G",
+        "S",
+        "B"
+      ],
+      "legacy_pin_layout": false
+    },
+    {
+      "ref": "M9",
+      "kind": "M",
+      "x": -9,
+      "y": 3,
+      "value": "NMOS_100U",
+      "rotation": 0,
+      "port_names": [
+        "D",
+        "G",
+        "S",
+        "B"
+      ],
+      "legacy_pin_layout": false
+    },
+    {
+      "ref": "M10",
+      "kind": "M",
+      "x": -7,
+      "y": -10,
+      "value": "PMOS_200U",
+      "rotation": 2,
+      "port_names": [
+        "D",
+        "G",
+        "S",
+        "B"
+      ],
+      "legacy_pin_layout": false
+    },
+    {
+      "ref": "IREF",
+      "kind": "I",
+      "x": -18,
+      "y": -5,
+      "value": "DC 50u",
+      "rotation": 1,
+      "port_names": [],
+      "legacy_pin_layout": false
+    },
+    {
+      "ref": "N19",
+      "kind": "N",
+      "x": -18,
+      "y": -7,
+      "value": "vdd",
+      "rotation": 0,
+      "port_names": [],
+      "legacy_pin_layout": false
+    },
+    {
+      "ref": "N20",
+      "kind": "N",
+      "x": -18,
+      "y": 1,
+      "value": "nbias",
+      "rotation": 0,
+      "port_names": [],
+      "legacy_pin_layout": false
+    },
+    {
+      "ref": "N21",
+      "kind": "N",
+      "x": -11,
+      "y": 3,
+      "value": "nbias",
+      "rotation": 0,
+      "port_names": [],
+      "legacy_pin_layout": false
+    },
+    {
+      "ref": "N22",
+      "kind": "N",
+      "x": -8,
+      "y": 1,
+      "value": "pbias",
+      "rotation": 0,
+      "port_names": [],
+      "legacy_pin_layout": false
+    },
+    {
+      "ref": "G7",
+      "kind": "G",
+      "x": -18,
+      "y": 5,
+      "value": "",
+      "rotation": 0,
+      "port_names": [],
+      "legacy_pin_layout": false
+    },
+    {
+      "ref": "G8",
+      "kind": "G",
+      "x": -8,
+      "y": 5,
+      "value": "",
+      "rotation": 0,
+      "port_names": [],
+      "legacy_pin_layout": false
+    },
+    {
+      "ref": "G9",
+      "kind": "G",
+      "x": -16,
+      "y": 3,
+      "value": "",
+      "rotation": 0,
+      "port_names": [],
+      "legacy_pin_layout": false
+    },
+    {
+      "ref": "G10",
+      "kind": "G",
+      "x": -6,
+      "y": 3,
+      "value": "",
+      "rotation": 0,
+      "port_names": [],
+      "legacy_pin_layout": false
+    },
+    {
+      "ref": "N23",
+      "kind": "N",
+      "x": -8,
+      "y": -12,
+      "value": "vdd",
+      "rotation": 0,
+      "port_names": [],
+      "legacy_pin_layout": false
+    },
+    {
+      "ref": "N24",
+      "kind": "N",
+      "x": -10,
+      "y": -10,
+      "value": "vdd",
+      "rotation": 0,
+      "port_names": [],
+      "legacy_pin_layout": false
+    },
+    {
+      "ref": "VDD",
+      "kind": "V",
+      "x": -19,
+      "y": 19,
+      "value": "DC 5",
+      "rotation": 1,
+      "port_names": [],
+      "legacy_pin_layout": false
+    },
+    {
+      "ref": "N25",
+      "kind": "N",
+      "x": -19,
+      "y": 17,
+      "value": "vdd",
+      "rotation": 0,
+      "port_names": [],
+      "legacy_pin_layout": false
+    },
+    {
+      "ref": "G11",
+      "kind": "G",
+      "x": -19,
+      "y": 21,
+      "value": "",
+      "rotation": 0,
+      "port_names": [],
+      "legacy_pin_layout": false
+    },
+    {
+      "ref": "VIN",
+      "kind": "V",
+      "x": -8,
+      "y": 19,
+      "value": "DC 2.5 AC 1 PULSE 2.5 2.6 2u 10n 10n 18u 50u",
+      "rotation": 1,
+      "port_names": [],
+      "legacy_pin_layout": false
+    },
+    {
+      "ref": "N26",
+      "kind": "N",
+      "x": -8,
+      "y": 17,
+      "value": "inp",
+      "rotation": 0,
+      "port_names": [],
+      "legacy_pin_layout": false
+    },
+    {
+      "ref": "G12",
+      "kind": "G",
+      "x": -8,
+      "y": 21,
+      "value": "",
+      "rotation": 0,
+      "port_names": [],
+      "legacy_pin_layout": false
+    },
+    {
+      "ref": "VFB",
+      "kind": "V",
+      "x": 5,
+      "y": 19,
+      "value": "DC 0",
+      "rotation": 1,
+      "port_names": [],
+      "legacy_pin_layout": false
+    },
+    {
+      "ref": "N27",
+      "kind": "N",
+      "x": 5,
+      "y": 17,
+      "value": "fb",
+      "rotation": 0,
+      "port_names": [],
+      "legacy_pin_layout": false
+    },
+    {
+      "ref": "N28",
+      "kind": "N",
+      "x": 5,
+      "y": 21,
+      "value": "out",
+      "rotation": 0,
+      "port_names": [],
+      "legacy_pin_layout": false
+    },
+    {
+      "ref": "RL",
+      "kind": "R",
+      "x": 25,
+      "y": 19,
+      "value": "100k",
+      "rotation": 1,
+      "port_names": [],
+      "legacy_pin_layout": false
+    },
+    {
+      "ref": "N29",
+      "kind": "N",
+      "x": 25,
+      "y": 17,
+      "value": "out",
+      "rotation": 0,
+      "port_names": [],
+      "legacy_pin_layout": false
+    },
+    {
+      "ref": "G13",
+      "kind": "G",
+      "x": 25,
+      "y": 21,
+      "value": "",
+      "rotation": 0,
+      "port_names": [],
+      "legacy_pin_layout": false
+    },
+    {
+      "ref": "CL",
+      "kind": "C",
+      "x": 34,
+      "y": 19,
+      "value": "10p",
+      "rotation": 1,
+      "port_names": [],
+      "legacy_pin_layout": false
+    },
+    {
+      "ref": "N30",
+      "kind": "N",
+      "x": 34,
+      "y": 17,
+      "value": "out",
+      "rotation": 0,
+      "port_names": [],
+      "legacy_pin_layout": false
+    },
+    {
+      "ref": "G14",
+      "kind": "G",
+      "x": 34,
+      "y": 21,
+      "value": "",
+      "rotation": 0,
+      "port_names": [],
+      "legacy_pin_layout": false
+    }
+  ],
+  "wires": [
+    [
+      [
+        1,
+        -2
+      ],
+      [
+        1,
+        -8
+      ]
+    ],
+    [
+      [
+        13,
+        -2
+      ],
+      [
+        13,
+        -8
+      ]
+    ],
+    [
+      [
+        4,
+        -10
+      ],
+      [
+        5,
+        -10
+      ]
+    ],
+    [
+      [
+        5,
+        -10
+      ],
+      [
+        5,
+        -8
+      ]
+    ],
+    [
+      [
+        5,
+        -8
+      ],
+      [
+        1,
+        -8
+      ]
+    ],
+    [
+      [
+        4,
+        -10
+      ],
+      [
+        8,
+        -10
+      ]
+    ],
+    [
+      [
+        8,
+        -10
+      ],
+      [
+        8,
+        -14
+      ]
+    ],
+    [
+      [
+        8,
+        -14
+      ],
+      [
+        17,
+        -14
+      ]
+    ],
+    [
+      [
+        17,
+        -14
+      ],
+      [
+        17,
+        -10
+      ]
+    ],
+    [
+      [
+        17,
+        -10
+      ],
+      [
+        16,
+        -10
+      ]
+    ],
+    [
+      [
+        1,
+        2
+      ],
+      [
+        1,
+        5
+      ]
+    ],
+    [
+      [
+        1,
+        5
+      ],
+      [
+        13,
+        5
+      ]
+    ],
+    [
+      [
+        13,
+        5
+      ],
+      [
+        13,
+        2
+      ]
+    ],
+    [
+      [
+        8,
+        8
+      ],
+      [
+        8,
+        5
+      ]
+    ],
+    [
+      [
+        30,
+        -2
+      ],
+      [
+        30,
+        -8
+      ]
+    ],
+    [
+      [
+        24,
+        -10
+      ],
+      [
+        24,
+        -7
+      ]
+    ],
+    [
+      [
+        -18,
+        -3
+      ],
+      [
+        -18,
+        1
+      ]
+    ],
+    [
+      [
+        -21,
+        3
+      ],
+      [
+        -23,
+        3
+      ]
+    ],
+    [
+      [
+        -23,
+        3
+      ],
+      [
+        -23,
+        1
+      ]
+    ],
+    [
+      [
+        -23,
+        1
+      ],
+      [
+        -18,
+        1
+      ]
+    ],
+    [
+      [
+        -8,
+        1
+      ],
+      [
+        -8,
+        -8
+      ]
+    ],
+    [
+      [
+        -5,
+        -10
+      ],
+      [
+        -4,
+        -10
+      ]
+    ],
+    [
+      [
+        -4,
+        -10
+      ],
+      [
+        -4,
+        -8
+      ]
+    ],
+    [
+      [
+        -4,
+        -8
+      ],
+      [
+        -8,
+        -8
+      ]
+    ]
+  ],
+  "junctions": [
+    [
+      1,
+      -8
+    ],
+    [
+      5,
+      -10
+    ],
+    [
+      8,
+      5
+    ],
+    [
+      -18,
+      1
+    ],
+    [
+      -8,
+      -8
+    ]
+  ],
+  "profiles": {
+    "Operating point": {
+      "mode": "OP",
+      "step": "10u",
+      "stop": "5m",
+      "start": "0",
+      "start_hz": "10",
+      "stop_hz": "100k",
+      "points": 50,
+      "sweep_source": "V1",
+      "sweep_start": "0",
+      "sweep_stop": "10",
+      "sweep_step": "1"
+    },
+    "AC sweep": {
+      "mode": "AC",
+      "step": "10u",
+      "stop": "5m",
+      "start": "0",
+      "start_hz": "1",
+      "stop_hz": "1g",
+      "points": 200,
+      "sweep_source": "V1",
+      "sweep_start": "0",
+      "sweep_stop": "10",
+      "sweep_step": "1"
+    },
+    "Transient": {
+      "mode": "TRAN",
+      "step": "2n",
+      "stop": "26u",
+      "start": "0",
+      "start_hz": "10",
+      "stop_hz": "100k",
+      "points": 50,
+      "sweep_source": "V1",
+      "sweep_start": "0",
+      "sweep_stop": "10",
+      "sweep_step": "1"
+    }
+  },
+  "active": "Transient",
+  "diode_models": {
+    "DDEFAULT": [
+      "1e-14",
+      "1"
+    ]
+  },
+  "qucs_models": {},
+  "subcircuits": {},
+  "device_models": {
+    "GENERIC_NPN": {
+      "type": "NPN",
+      "parameters": {
+        "IS": "1e-14",
+        "BF": "100"
+      },
+      "flags": []
+    },
+    "GENERIC_PNP": {
+      "type": "PNP",
+      "parameters": {
+        "IS": "1e-14",
+        "BF": "100"
+      },
+      "flags": []
+    },
+    "GENERIC_NMOS": {
+      "type": "NMOS",
+      "parameters": {
+        "LEVEL": "1",
+        "VTO": "1",
+        "KP": "1m"
+      },
+      "flags": []
+    },
+    "GENERIC_PMOS": {
+      "type": "PMOS",
+      "parameters": {
+        "LEVEL": "1",
+        "VTO": "-1",
+        "KP": "1m"
+      },
+      "flags": []
+    },
+    "GENERIC_NJFET": {
+      "type": "NJF",
+      "parameters": {
+        "VTO": "-2",
+        "BETA": "1m"
+      },
+      "flags": []
+    },
+    "GENERIC_PJFET": {
+      "type": "PJF",
+      "parameters": {
+        "VTO": "2",
+        "BETA": "1m"
+      },
+      "flags": []
+    },
+    "GENERIC_SWITCH": {
+      "type": "SW",
+      "parameters": {
+        "VT": "1",
+        "VH": "0.1",
+        "RON": "1",
+        "ROFF": "1g"
+      },
+      "flags": []
+    },
+    "NMOS_100U": {
+      "type": "NMOS",
+      "flags": [],
+      "parameters": {
+        "LEVEL": "1",
+        "VTO": "0.7",
+        "KP": "100u",
+        "LAMBDA": "0.025"
+      }
+    },
+    "PMOS_100U": {
+      "type": "PMOS",
+      "flags": [],
+      "parameters": {
+        "LEVEL": "1",
+        "VTO": "-0.7",
+        "KP": "100u",
+        "LAMBDA": "0.025"
+      }
+    },
+    "PMOS_95U": {
+      "type": "PMOS",
+      "flags": [],
+      "parameters": {
+        "LEVEL": "1",
+        "VTO": "-0.7",
+        "KP": "95u",
+        "LAMBDA": "0.025"
+      }
+    },
+    "NMOS_200U": {
+      "type": "NMOS",
+      "flags": [],
+      "parameters": {
+        "LEVEL": "1",
+        "VTO": "0.7",
+        "KP": "200u",
+        "LAMBDA": "0.025"
+      }
+    },
+    "NMOS_60U": {
+      "type": "NMOS",
+      "flags": [],
+      "parameters": {
+        "LEVEL": "1",
+        "VTO": "0.7",
+        "KP": "60u",
+        "LAMBDA": "0.025"
+      }
+    },
+    "PMOS_400U": {
+      "type": "PMOS",
+      "flags": [],
+      "parameters": {
+        "LEVEL": "1",
+        "VTO": "-0.7",
+        "KP": "400u",
+        "LAMBDA": "0.025"
+      }
+    },
+    "PMOS_200U": {
+      "type": "PMOS",
+      "flags": [],
+      "parameters": {
+        "LEVEL": "1",
+        "VTO": "-0.7",
+        "KP": "200u",
+        "LAMBDA": "0.025"
+      }
+    }
+  },
+  "markers": [],
+  "annotations": [
+    [
+      -23,
+      -16,
+      "Bias reference and mirrors"
+    ],
+    [
+      -1,
+      -16,
+      "Differential pair and active load"
+    ],
+    [
+      20,
+      -16,
+      "Miller compensation and output stage"
+    ],
+    [
+      -24,
+      14,
+      "5 V follower bench"
+    ],
+    [
+      23,
+      14,
+      "100 k\u03a9 \u2225 10 pF load"
+    ],
+    [
+      1,
+      24,
+      "VIN applies a 100 mV pulse. VFB is a short in normal operation."
+    ]
+  ]
+}

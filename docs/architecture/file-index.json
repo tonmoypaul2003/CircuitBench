@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "source_fingerprint": "467fadadc67fb125204ed716e53a0cab0eae5d66958b2d50602930eb019397ad",
+  "source_fingerprint": "17e11146d54edf23013fd89a6ce5dfa237e9f2878b5879d04fa3fa36155e7003",
   "packages": {
     "circuitbench": "Headless API, electrical models, simulation and results",
     "circuitbench_gui": "Qt application, construction, rendering and presentation",
@@ -125,6 +125,7 @@
         "compat/qucs_library.py",
         "compat/results.py",
         "compat/spice_library.py",
+        "examples/cmos-opamp/design.py",
         "examples/digital/alarm_clock.py",
         "examples/python/bandpass.py",
         "handwritten/schematic_bridge.py",
@@ -1833,6 +1834,7 @@
         "circuitbench_gui/workbench_tools.py",
         "circuitbench_gui/workspace.py",
         "compat/circuit.py",
+        "examples/cmos-opamp/design.py",
         "handwritten/schematic_bridge.py",
         "tests/regression/numerical_matrix.py",
         "tests/test_digital_repairs.py",
@@ -7788,6 +7790,49 @@
       "imports": [
         "circuitbench_gui/__init__.py",
         "circuitbench_gui/workspace_ribbon.py"
+      ],
+      "consumers": [],
+      "tests": []
+    },
+    "examples/cmos-opamp/CMOS op-amp follower.cwb": {
+      "package": "examples",
+      "subsystem": "CMOS op-amp follower",
+      "responsibility": "CMOS op amp follower",
+      "symbols": [],
+      "imports": [],
+      "consumers": [],
+      "tests": []
+    },
+    "examples/cmos-opamp/CMOS op-amp loop gain.cwb": {
+      "package": "examples",
+      "subsystem": "CMOS op-amp loop gain",
+      "responsibility": "CMOS op amp loop gain",
+      "symbols": [],
+      "imports": [],
+      "consumers": [],
+      "tests": []
+    },
+    "examples/cmos-opamp/design.py": {
+      "package": "examples",
+      "subsystem": "design",
+      "responsibility": "Generate the editable amplifier and verify both benches with CB-Engine.",
+      "symbols": [
+        {
+          "name": "circuit",
+          "kind": "function",
+          "line_start": 14,
+          "line_end": 118
+        },
+        {
+          "name": "measure",
+          "kind": "function",
+          "line_start": 121,
+          "line_end": 154
+        }
+      ],
+      "imports": [
+        "circuitbench/__init__.py",
+        "circuitbench/model.py"
       ],
       "consumers": [],
       "tests": []
