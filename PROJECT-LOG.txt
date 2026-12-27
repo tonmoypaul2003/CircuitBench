@@ -1893,3 +1893,9 @@ entries for substantive historical mistakes.
   Both files opened, rendered and generated netlists in the offscreen editor.
   Existing CWB format. Documentation and reproduction script included.
   Source prepared for push to main.
+
+2026-12-27 (Asia/Dhaka) | Desktop workspace cleanup
+  Removed 14 superseded staging and intermediate build directories (12.12 GiB)
+  and ignored LaTeX compiler output. Preserved versioned binaries, toolchains,
+  Android work, research deliverables, and simulation results. Verified root
+  and versioned v0.8.2-beta executable hashes match. Local cleanup only.
