@@ -1899,3 +1899,8 @@ entries for substantive historical mistakes.
   and ignored LaTeX compiler output. Preserved versioned binaries, toolchains,
   Android work, research deliverables, and simulation results. Verified root
   and versioned v0.8.2-beta executable hashes match. Local cleanup only.
+
+2026-12-27 (Asia/Dhaka) | Local workspace cleanup
+  Recycled four simulation history folders and 41 generated PNGs.
+  Verified 22 circuit and Verilog copies in sibling CircuitBench Examples.
+  Recycled sibling Transformer Atlas checkout and three deployment archives.
