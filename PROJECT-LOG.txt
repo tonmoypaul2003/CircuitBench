@@ -1904,3 +1904,9 @@ entries for substantive historical mistakes.
   Recycled four simulation history folders and 41 generated PNGs.
   Verified 22 circuit and Verilog copies in sibling CircuitBench Examples.
   Recycled sibling Transformer Atlas checkout and three deployment archives.
+
+2026-12-27 (Asia/Dhaka) | Web edition
+  Reconnected the existing static editor to the current CB-Engine package.
+  Added desktop CMOS follower parity and GitHub Pages build/test deployment.
+  Browser WASM analog regression passed locally. Web feature parity remains open.
+  Delivery: source prepared for main; Pages workflow supplied.
