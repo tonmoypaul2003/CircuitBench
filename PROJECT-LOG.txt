@@ -1910,3 +1910,10 @@ entries for substantive historical mistakes.
   Added desktop CMOS follower parity and GitHub Pages build/test deployment.
   Browser WASM analog regression passed locally. Web feature parity remains open.
   Delivery: source prepared for main; Pages workflow supplied.
+
+2026-12-27 (Asia/Dhaka) | Web edition
+  Enabled Pages with GitHub Actions as source. Run 52105517562 attempt 2
+  succeeded. Public page and engine manifest returned HTTP 200.
+  Added editable SPICE runs using CB-Engine preparation and browser ngspice.
+  Verified 7.5 V from edited divider and reran browser-runtime regression.
+  Source prepared for main and automatic redeployment.

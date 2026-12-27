@@ -436,8 +436,30 @@ function sourceDialog(part,value,ref,apply){
   });
 }
 function showNetlist(){
-  call('netlist',{project:state.project}).then(({deck})=>dialog('SPICE netlist',panel=>{
-    element('pre',deck,panel);button('Download netlist',panel,()=>download('circuit.cir',deck));
+  const snapshot=JSON.stringify(state.project);
+  call('netlist',{project:JSON.parse(snapshot)}).then(({deck})=>dialog('Edit SPICE netlist',panel=>{
+    element('p','Edit the active analysis deck for one run. The schematic stays unchanged.',panel);
+    const source=element('textarea','',panel);
+    source.value=deck;
+    source.rows=16;
+    source.style.width='100%';
+    source.spellcheck=false;
+    source.setAttribute('aria-label','SPICE netlist');
+    const status=element('p','',panel);
+    button('Run edited netlist',panel,()=>{
+      if(snapshot!==JSON.stringify(state.project)){
+        status.textContent='The schematic changed. Reopen this editor for the current deck.';
+        return;
+      }
+      if($('run').disabled){
+        status.textContent='Wait for the current simulation to finish.';
+        return;
+      }
+      panel.closest('dialog')?.close();
+      run(source.value);
+    });
+    button('Reset draft',panel,()=>{source.value=deck;});
+    button('Download netlist',panel,()=>download('circuit.cir',source.value));
   })).catch(error=>report(error.message));
 }
 
@@ -511,17 +533,18 @@ async function acceptRun(record,isCurrent=()=>true){
   showResult(display,record.mode || (display?.title==='Operating Point'?'OP':undefined));
   $('logs').disabled=false;
 }
-async function run(){
+async function run(draft){
+  const edited=typeof draft==='string';
   if($('run').disabled || !state.project)return;
   const id=++generation;
   const project=structuredClone(state.project);
-  const record={id:crypto.randomUUID(),date:Date.now(),name:project.active,project,
+  const record={id:crypto.randomUUID(),date:Date.now(),name:edited?'Edited netlist · '+project.active:project.active,project,
     status:'Failed',raw:null,log:''};
   const start=performance.now();
   runControls(true);
   report('Compiling schematic…');
   try{
-    Object.assign(record,await call('netlist',{project,annotate:true}));
+    Object.assign(record,await call(edited?'edited_netlist':'netlist',{project,annotate:!edited,deck:edited?draft:undefined}));
     if(id!==generation)return;
     report('Running ngspice in this browser…');
     const response=await new Promise((resolve,reject)=>{

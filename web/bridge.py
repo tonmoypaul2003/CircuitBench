@@ -55,6 +55,11 @@ def action(call):
                      for row in data["rows"]])
         return [pair(value) for value in evaluate(call["expression"], plot)]
     project = Project.load(json.dumps(call["project"]))
+    if op == "edited_netlist":
+        from circuitbench.simulation import prepare_edited
+        prepared = prepare_edited(project, call["deck"])
+        return {"deck": prepared.deck, "input": prepared.solver_deck, "measurements": [],
+                "mode": project.profiles[project.active].mode}
     if op == "netlist":
         measurements = []
         deck = netlist(project, measurements)
