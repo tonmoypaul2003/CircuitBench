@@ -1917,3 +1917,9 @@ entries for substantive historical mistakes.
   Added editable SPICE runs using CB-Engine preparation and browser ngspice.
   Verified 7.5 V from edited divider and reran browser-runtime regression.
   Source prepared for main and automatic redeployment.
+
+2026-12-28 (Asia/Dhaka) | CircuitBench Web Vercel edition
+  Added independent local Flask edition using CB-Engine and the existing web canvas.
+  Verified static assets, HTTP engine calls, divider, edited deck and CMOS CWB.
+  Desktop parity checklist records pending features. CWB format unchanged.
+  Source prepared for GitHub. Vercel deployment deferred.

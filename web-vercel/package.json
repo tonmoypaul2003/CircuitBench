@@ -1,0 +1,12 @@
+{
+  "dependencies": {
+    "@o.z/ngspice-wasm": "0.0.0"
+  },
+  "name": "circuitbench-web-vercel",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node test.mjs"
+  },
+  "private": true
+}
