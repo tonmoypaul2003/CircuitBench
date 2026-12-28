@@ -1923,3 +1923,8 @@ entries for substantive historical mistakes.
   Verified static assets, HTTP engine calls, divider, edited deck and CMOS CWB.
   Desktop parity checklist records pending features. CWB format unchanged.
   Source prepared for GitHub. Vercel deployment deferred.
+
+2026-12-28 (Asia/Dhaka) | Separate Vercel edition
+  Moved the Vercel edition to the local sibling CircuitBench-Web-Vercel.
+  Verified the sibling build, Flask simulation checks and net inspection.
+  Removed the edition from desktop Git tracking in a forward commit.
